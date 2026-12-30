@@ -1,0 +1,3 @@
+Vigil's ears use the English streaming model "Kroko" (2025-08-06) by Banafo, https://huggingface.co/Banafo/Kroko-ASR,
+as published by the k2-fsa / sherpa-onnx project. Licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+The model files are unchanged.

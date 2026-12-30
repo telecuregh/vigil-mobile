@@ -1,0 +1,6 @@
+{
+ "key": "aca6701afddcbd95eea6b6b84dc419881c76783fa1dc81affe27ce15bd1049fc",
+ "release": "{\"manifest\":\"{\\\"kind\\\":\\\"vigil-message-model\\\",\\\"v\\\":1,\\\"version\\\":2,\\\"minApp\\\":167,\\\"sha256\\\":\\\"74c0118a09345e6f626deb1398641084bcc8f942b48ff930cb915cb1d04c99f0\\\",\\\"size\\\":13165707,\\\"words\\\":\\\"07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3\\\",\\\"issued\\\":1798488812159,\\\"state\\\":\\\"release\\\"}\",\"signature\":\"Z04NtJ5Sbl/1N0qQLH67QXksJyUI+oaefCwFQ0hAtI/c8IreNH0tJ7gb6hJftb2myLaP72katyEwzeqFf24sBA==\"}",
+ "withdrawn": "{\"manifest\":\"{\\\"kind\\\":\\\"vigil-message-model\\\",\\\"v\\\":1,\\\"version\\\":2,\\\"minApp\\\":167,\\\"sha256\\\":\\\"74c0118a09345e6f626deb1398641084bcc8f942b48ff930cb915cb1d04c99f0\\\",\\\"size\\\":13165707,\\\"words\\\":\\\"07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3\\\",\\\"issued\\\":1798488812162,\\\"state\\\":\\\"withdrawn\\\"}\",\"signature\":\"rsEM49W5s87l9JVrtssKT8QoqR+2NQip4QgosiCmoPlIa3VVM9zI4n06bnkh/vlXzFQBRbtaueslmcOyWyreAA==\"}",
+ "after": null
+}

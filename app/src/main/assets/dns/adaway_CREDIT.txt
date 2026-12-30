@@ -1,0 +1,12 @@
+Name: AdAway default blocklist
+List date: 2026-12-15
+Copied on: 2026-12-23
+Version: commit 40757f166b5d1534e67400b5b93f5c822ae84319
+Source: https://github.com/AdAway/adaway.github.io/blob/40757f166b5d1534e67400b5b93f5c822ae84319/hosts.txt
+SHA-256: ab12df220d2c20e659b66e65f8a015cb4c6eafa863d7312c605d7efefbe93d55
+License: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/
+Credit: Kicelo, Dominik Schuermann and the AdAway contributors, https://github.com/AdAway/adaway.github.io/commits/master
+
+The file adaway_hosts.txt is an exact copy. Vigil uses it to block ads and trackers when that switch is on. While loading
+it, Vigil leaves out fraud checks, push notifications, support chat, sign-in and cookie-choice services (AdHosts.kt lists
+them), so those keep working. AdAway does not endorse Vigil.

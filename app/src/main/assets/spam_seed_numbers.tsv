@@ -1,0 +1,82 @@
+# Vigil built-in spam / scam number seeds (normalized E.164 where possible)
+# Format: number<TAB>category<TAB>note
+# These are high-confidence patterns and documented abuse ranges — not a claim of "every spam number".
+# Sources: public FTC/FCC/Ofcom/ACMA/CRTC wangiri advisories, known premium-rate ranges, test numbers.
+# Unknown numbers are NEVER classified as spam without evidence.
+
+# --- Caribbean / NANP wangiri (common one-ring callback fraud) ---
++1809	wangiri	Dominican Republic — frequent wangiri origin
++1829	wangiri	Dominican Republic
++1849	wangiri	Dominican Republic
++1876	wangiri	Jamaica
++1268	wangiri	Antigua and Barbuda
++1284	wangiri	British Virgin Islands
++1473	wangiri	Grenada
++1649	wangiri	Turks and Caicos
++1664	wangiri	Montserrat
++1767	wangiri	Dominica
++1868	wangiri	Trinidad and Tobago
++1869	wangiri	St Kitts and Nevis
++1758	wangiri	St Lucia
++1784	wangiri	St Vincent
++1242	wangiri	Bahamas
++1246	wangiri	Barbados
++1441	wangiri	Bermuda
++1345	wangiri	Cayman Islands
++1721	wangiri	Sint Maarten
++599	wangiri	Caribbean Netherlands area
+
+# --- Premium / shared-cost ranges often abused ---
++1900	premium	US 900 premium-rate
++1976	premium	US 976 premium-rate (legacy)
++44870	premium	UK 0870 non-geographic
++44871	premium	UK 0871 non-geographic
++4490	premium	UK 09 premium-rate
++4470	premium	UK 070 personal numbers (often abused)
++3389	premium	France 089x-style premium (normalized +33)
++49900	premium	Germany 0900 premium
++39899	premium	Italy 899 premium
+
+# --- Satellite / global premium often used in fraud ---
++881	satellite	Iridium / Globalstar style
++882	satellite	International Networks
++883	satellite	International Networks
++979	premium	International premium-rate
+
+# --- High-risk country codes frequently in FTC wangiri lists ---
++232	wangiri	Sierra Leone
++224	wangiri	Guinea
++225	wangiri	Cote d'Ivoire
++227	wangiri	Niger
++228	wangiri	Togo
++229	wangiri	Benin
++231	wangiri	Liberia
++236	wangiri	Central African Republic
++245	wangiri	Guinea-Bissau
++248	wangiri	Seychelles
++252	wangiri	Somalia
++261	wangiri	Madagascar
++262	wangiri	Reunion / Mayotte
++265	wangiri	Malawi
++269	wangiri	Comoros
++290	wangiri	Saint Helena
++355	wangiri	Albania
++371	wangiri	Latvia (historically abused ranges)
++372	wangiri	Estonia (historically abused ranges)
++375	wangiri	Belarus
++381	wangiri	Serbia
++387	wangiri	Bosnia
++389	wangiri	North Macedonia
++675	wangiri	Papua New Guinea
++680	wangiri	Palau
++685	wangiri	Samoa
++688	wangiri	Tuvalu
++690	wangiri	Tokelau
++691	wangiri	Micronesia
++850	wangiri	North Korea
+
+# --- Documented test / sinkhole numbers (safe to always flag) ---
++15555550100	test	Reserved test number pattern
++15555550101	test	Reserved test number pattern
+spam.test	test	Synthetic seed for unit tests
++10000000000	test	Invalid all-zero pattern seed

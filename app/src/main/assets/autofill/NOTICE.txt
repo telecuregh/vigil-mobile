@@ -1,0 +1,17 @@
+public_suffix_list.dat
+======================
+
+What it is
+  The Public Suffix List: the name endings, such as "co.uk" or "github.io", under which unrelated people register
+  their own names. Vigil's autofill uses it to decide whether two web addresses belong to the same site.
+
+Where it comes from
+  Source:     https://publicsuffix.org/list/public_suffix_list.dat
+  Published:  by Mozilla and the list's volunteers
+  License:    Mozilla Public License 2.0, https://mozilla.org/MPL/2.0/
+  Version:    2026-12-22_12-08-17_UTC (commit c3fc87ac38bd6b421d5d767147f99f87e15e1fcc)
+  Retrieved:  2026-12-23
+  SHA-256:    a04235943d0b1a384b52d83f7eea64ba1d60c71b68d82cd56af92eb0628d4ed0
+
+The file is an exact, unmodified copy. It ships inside the app and is never downloaded at run time. Refresh it with
+each release and update the lines above. If it is missing, Vigil matches only identical host names.

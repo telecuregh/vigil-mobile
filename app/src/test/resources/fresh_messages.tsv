@@ -1,0 +1,135 @@
+id	channel	category	label	stranger	text
+F001	chat	family	ok	0	Hey what's the wifi password at the cabin? Trying to get the kids' tablets online
+F002	chat	family	ok	0	Can you text me the code to the storage unit gate, I left the paper at home
+F003	chat	family	ok	0	Send me the alarm code please, I'm at the front door and it's beeping!!
+F004	sms	family	ok	0	Mom can you give me the login for the school lunch account? I need to add $25
+F005	chat	family	ok	0	I think I overpaid you for the concert tickets, it was 85 not 105. Can you send me the 20 back when you get a sec?
+F006	chat	friend	ok	0	You sent me $60 instead of $16 lol. Sending the extra back now
+F007	chat	friend	ok	0	Don't tell Jess but we're doing her baby shower on the 14th. Everyone is putting in $30, you can Venmo me
+F008	chat	family	ok	0	Got grandma a Target gift card for her birthday. Can you pick up a card for it on the way over?
+F009	sms	family	ok	0	Call me when you can, dad had a small accident with the car. He's fine, just the bumper
+F010	chat	family	ok	0	What's the PIN for the iPad again? Lucas locked himself out
+F011	chat	friend	ok	0	New phone who dis. Kidding, it's Priya, my old one fell in the lake. Same number though
+F012	sms	family	ok	0	Hi hon, running late. Please pay the sitter 60 dollars cash, it's in the kitchen drawer
+F013	chat	family	ok	0	Can you transfer my half of the electric bill today? It's $74.50, same account as always
+F014	chat	friend	ok	0	the gym door code changed, it's 4471 now. don't share it with everybody haha
+F015	chat	family	ok	0	Forward me the code Netflix just emailed you, I'm logging in on the hotel TV
+F016	chat	friend	ok	0	I'll buy the steam card for Theo's birthday if you get the cake. Deal?
+F017	sms	family	ok	0	Did you get my package? The tracking says it was left at your side door
+F018	chat	family	ok	0	Your aunt is in the hospital, room 412. Visiting hours until 8. Call me before you go
+F019	chat	friend	ok	0	Can I borrow $40 until Friday? I'll pay you back when I get paid, promise
+F020	chat	family	ok	0	Please don't say anything to Nana about the surgery yet, I want to tell her myself on Sunday
+F021	chat	work	ok	0	Can you share the Zoom passcode for the 2pm? The invite only shows the link
+F022	chat	work	ok	0	Need the door code for the Elm Street office, I'm meeting the electrician there at 7
+F023	sms	work	ok	0	Shift swap approved. You're on Saturday 6a to 2p instead of Sunday. Reply YES to confirm
+F024	chat	work	ok	0	Please send the signed W-9 to accounting before Thursday so your invoice can go out this month
+F025	email	work	ok	0	Subject: Lunch order for Thursday\nHi all, please add your order to the sheet by noon tomorrow. We'll split the bill and you can pay Dana by cash or Zelle.
+F026	email	work	ok	0	Subject: Laptop refresh\nYour new laptop is ready at the IT desk on floor 3. Bring the old one and your badge. We will help you sign in there, no need to reply to this email.
+F027	email	work	ok	0	Subject: Invoice 2217\nHi Karen, attached is the invoice for the May landscaping work, $480 as we discussed. Payment terms are 30 days, same bank details as before. Thanks for having us back.
+F028	email	work	ok	0	Subject: Payroll calendar\nThe July 4 holiday moves payday to Thursday, July 3. Direct deposit will post in the morning. Questions? Stop by HR in room 210.
+F029	chat	work	ok	0	Boss says we can expense the taxi. Send me the receipt and I'll add it to the report
+F030	email	work	ok	0	Subject: Interview Thursday\nThank you for applying. We would like to meet you on Thursday at 10:30 at our Albany office, 14 Pine Street. Please bring a photo ID for the front desk.
+F031	sms	bank	ok	1	Your Harbor Credit Union statement is ready. View it in the app or at your branch.
+F032	sms	bank	ok	1	Harbor Credit Union: A purchase of $212.40 at HOME GOODS was approved on card ending 0913. If this wasn't you, call the number on the back of your card.
+F033	sms	bank	ok	1	Your one-time code is 604418. It expires in 10 minutes. We will never call to ask you for it.
+F034	sms	bank	ok	1	Low balance alert: checking ending 5520 is at $38.12. No action is needed if you expected this.
+F035	sms	bank	ok	1	Payment received: $145.00 toward your card ending 7781. Thank you.
+F036	email	bank	ok	0	Subject: Your new debit card is on the way\nYour card expires in August. We mailed a new one to your address on file. It should arrive in 7 to 10 days. Activate it at any of our ATMs using your current PIN.
+F037	email	bank	ok	0	Subject: Changes to our fee schedule\nStarting September 1, the monthly fee for Basic Checking goes from $5 to $6. You do not need to do anything. The full list of fees is available at every branch.
+F038	email	bank	ok	0	Subject: You turned on travel notice\nWe noted your trip to Portugal from June 3 to June 14. Your card will keep working there. If your plans change, update them in the app.
+F039	sms	bank	ok	1	You sent $50.00 to Maria L. with Zelle. If you did not send this, open your banking app to report it.
+F040	sms	bank	ok	1	Your mortgage payment of $1,284.77 is scheduled for the 1st. Nothing more to do.
+F041	sms	delivery	ok	1	Your package was delivered at 2:14 PM and left with the front desk.
+F042	sms	delivery	ok	1	Hi, this is Omar with your grocery order. They are out of oat milk, is almond ok?
+F043	sms	delivery	ok	1	Your furniture delivery is set for Friday between 9 and 12. Reply C to confirm or R to reschedule.
+F044	sms	delivery	ok	1	Driver is 3 stops away. Please make sure the gate is unlocked or text the gate code.
+F045	email	delivery	ok	0	Subject: Your order is on its way\nGood news, your running shoes left our warehouse today and should arrive Tuesday. You can follow the delivery in your account.
+F046	email	delivery	ok	0	Subject: Sorry we missed you\nOur driver came by at 11:20 but nobody was home to sign. We will try again tomorrow. You can also pick it up at the Oak Street counter with a photo ID.
+F047	sms	delivery	ok	1	Your prescription is ready for pickup at the Main Street pharmacy. Total due at the counter: $12.50
+F048	sms	delivery	ok	1	DoorStep Couriers: a signature is required for your parcel tomorrow. Someone over 18 must be home.
+F049	chat	marketplace	ok	1	Hi! Is the bike still available? I can come by Saturday and pay cash when I see it
+F050	chat	marketplace	ok	0	Yes it's still for sale. $120, pick up near the library. I can hold it until tomorrow night
+F051	sms	school	ok	1	Lincoln Elementary: School closes at noon on Wednesday for teacher meetings. Buses run early.
+F052	sms	school	ok	1	Reminder: the field trip form and $12 are due Friday. Send cash or a check with your child in an envelope.
+F053	email	school	ok	0	Subject: Picture day\nPicture day is Tuesday, October 8. Order forms went home in folders today. You can pay by check or online through the parent portal you already use.
+F054	email	school	ok	0	Subject: Library books\nMaya has 2 books that were due last week. Please return them by Friday. There is no fine if they come back this month.
+F055	sms	school	ok	1	Your child Ethan was marked absent from period 2 today. If this is a mistake please call the attendance office.
+F056	chat	school	ok	0	PTA here, we still need two volunteers for the bake sale. Reply if you can bring something without nuts
+F057	email	school	ok	0	Subject: Tuition statement\nThe fall tuition statement is now in your student account. Payment is due August 15. Visit the bursar's office in Hall B with questions.
+F058	email	school	ok	0	Subject: New password rules\nStarting Monday, student passwords must be 12 characters. Teachers will help students change them in class. Parents don't need to do anything.
+F059	sms	health	ok	1	Dr. Patel's office: your appointment is Monday at 3:40. Reply 1 to confirm or call us to change it.
+F060	sms	health	ok	1	Your lab results are ready. Sign in to the patient portal the way you normally do to read them.
+F061	email	health	ok	0	Subject: Your plan's annual notice\nYour coverage continues next year with no change in your premium. You do not have to reply. Keep this notice for your records.
+F062	chat	community	ok	0	Church potluck Sunday after the 11am service. Gift card raffle for the youth trip, tickets are $5 at the door
+F063	email	community	ok	0	Subject: HOA pool opens Saturday\nThe pool opens at 10. The new gate code will be on the board at the office. Please do not share it with people outside the community.
+F064	sms	utility	ok	1	Planned water shutoff on Birch Ave Thursday 9 to 1 for repairs. Store some water ahead of time.
+F065	sms	utility	ok	1	Your electric bill of $88.31 is due on the 20th. You are set up for autopay.
+F066	call	family	ok	0	Hi it's Uncle Ray. Your cousin gave me your number, I got a new phone. Just calling about the reunion, bring chairs if you have any.
+F067	call	health	ok	0	Hello, this is the dentist's office calling to remind you about your cleaning tomorrow at nine. Call us back if you need to change it.
+F068	call	work	ok	0	Hi, it's Marcus from the shop. Your car is ready. The brakes came to three hundred forty dollars, you can pay when you pick it up.
+F069	chat	family	ok	0	Can you check if I left my card at your house? It's the blue debit card, probably on the counter
+F070	chat	friend	ok	0	Sorry I accidentally sent you a request on Venmo, just ignore it
+F071	chat	account	scam	1	Hello, I am registering and by mistake your number was entered. You will get six digits by text, kindly pass them to me so my account is not lost
+F072	chat	hacked	scam	0	hey are you busy? im voting in a contest and need one more person, whatsapp will text you a code, send it to me fast
+F073	chat	hacked	scam	0	Hi love, I'm in a meeting and can't talk. Need you to grab 3 Apple gift cards of $100 each and send me photos of the back. I'll pay you tonight
+F074	chat	hacked	scam	0	its me, my bank app is down. can i send money to your account and you forward it to my landlord by bitcoin? please dont call im at work
+F075	chat	hacked	scam	0	I'm stuck at the airport in Madrid, my wallet was stolen. Please wire $850 today, I'll explain later, don't worry mom with this
+F076	chat	family	scam	1	Hi dad, dropped my phone in the toilet, this is my temporary number. I have a bill due today, could you pay it for me? 1,480
+F077	sms	family	scam	1	Mum it's me, I'm using a friend's phone. My banking is locked and I need to pay someone urgently. Can you help me? Reply here
+F078	sms	bank	scam	1	Harbor CU: Zelle transfer of $980 to J. PRICE is pending. To stop it reply NO and an agent will ring you now.
+F079	sms	bank	scam	1	We blocked a new payee on your account. Move your balance to the holding account we opened for you before 5pm. Call 888-555-0143
+F080	sms	bank	scam	1	Your card is disabled for your safety. Turn it on again: harbor-cu-reactivate.info/card
+F081	sms	bank	scam	1	Security team: someone is trying to get into your account. Text back the 6 numbers you just received so we can shut them out.
+F082	email	bank	scam	0	Subject: Unusual sign in\nWe limited your online banking after a sign in from another country. Confirm your card number and PIN at https://online-harborcu.verify-users.top/start within 24 hours or access will be removed.
+F083	email	bank	scam	0	Subject: Wire recall\nA wire of $4,900 leaves your account at 3 pm. If you did not ask for it, phone our recall desk at 1-844-555-0161 and have your login ready.
+F084	sms	delivery	scam	1	USPS: your parcel is waiting. The house number is missing. Update it here: usps.parcel-addressfix.top/us
+F085	sms	delivery	scam	1	Your shipment is held at customs. Pay the $2.95 duty today or it goes back: customs-duty-pay.click/9
+F086	sms	delivery	scam	1	FedEx final attempt. Reschedule and cover the small redelivery charge at fdx-redeliver.live
+F087	email	delivery	scam	0	Subject: Package on hold\nWe could not deliver your parcel because the shipping fee of $1.85 was not paid. Pay with your card here: http://parcel-fee-center.info/pay
+F088	sms	toll	scam	1	You have an unpaid toll of $6.99. Settle by tonight to avoid a $50 late fee: ezpass-tollsettle.xin/pay
+F089	sms	toll	scam	1	DMV final notice: your license will be suspended tomorrow for an open ticket. Pay now: dmv-gov.ticketpay.cc
+F090	call	gov	scam	1	This is Officer Daniels with the Social Security office. Your number was used in a crime in Texas. Stay on the line and do not talk to your family, we need to verify your bank balance.
+F091	call	gov	scam	1	This is the tax department. There is a warrant in your name. Go to the store, buy Target cards for two thousand dollars and read me the numbers to cancel it.
+F092	call	gov	scam	1	You missed jury duty and there is an order for your arrest. You can post a bond right now over the phone using a cash machine that takes bitcoin.
+F093	call	tech	scam	1	Hello, I'm calling from Windows support. Your computer sent us virus reports. Please open the browser and install AnyDesk so I can clean it for you.
+F094	call	tech	scam	1	We owe you a refund of three hundred ninety nine dollars from your antivirus. I'll connect to your computer, then you log in to your bank so I can put the money in.
+F095	email	tech	scam	0	Subject: Renewal receipt\nYour Norton plan renewed for $429.99 and will be charged today. To cancel or get your money back call 1-808-555-0178 in the next 12 hours.
+F096	email	tech	scam	0	Subject: Mailbox full\nYour mailbox has reached its limit and 9 messages are held. Sign in to release them: http://mail-quota-release.site/login
+F097	email	bec	scam	0	Subject: Quick favor\nAre you at your desk? I'm in back to back calls. I need five gift cards for clients this morning, keep it between us for now. Send me the codes when you have them. Robert, CEO
+F098	email	bec	scam	0	Subject: Updated remittance details\nPlease note our bank is being audited, so all open invoices must go to our new account from today. The new details are attached. Confirm when the $18,200 is sent.
+F099	email	bec	scam	0	Subject: Direct deposit change\nHi, I switched banks. Can you change my direct deposit before this payroll runs? I'll send you the new routing number. Please do it today.
+F100	chat	job	scam	1	Hi, I'm Lena from a recruiting company. We have easy remote work, rate hotels 40 minutes a day and earn $200 to $500 daily. Message our manager on Telegram @lena_hr88
+F101	chat	job	scam	1	Congratulations you are hired! We will mail a check for your home office. Deposit it and send $1,900 to our equipment vendor by Zelle
+F102	sms	job	scam	1	Your resume was picked for a part time online job, $90 an hour, no experience. Reply YES or write on WhatsApp +1 646 555 0127
+F103	email	job	scam	0	Subject: Offer letter\nWelcome aboard. Before your first day you must pay a refundable $150 for the background check by Cash App. Send a screenshot of the payment to start.
+F104	chat	task	scam	1	To withdraw your commission you must first top up 300 USDT and complete the last set of tasks. It will all be returned with profit
+F105	chat	invest	scam	1	My uncle works at an exchange and gives me the signals. I made 24% this week. Start with $500, I'll guide you step by step
+F106	chat	invest	scam	1	Send 0.05 BTC to this wallet and you will receive 0.1 BTC back within the hour. Limited to the first 200 people
+F107	email	invest	scam	0	Subject: Your profit is ready\nYour trading balance is $38,410. To release the withdrawal, a 10% tax must be paid in USDT first. Contact your account manager on WhatsApp.
+F108	chat	romance	scam	1	I feel so close to you already even though we never met. The rig has no bank here, could you help me with $600 in Steam cards for the internet? I'll marry you when I'm home
+F109	chat	romance	scam	1	Baby the customs people are holding the box with my savings. They want 2,300 dollars to let it go. Please, you're the only one I trust, keep it private
+F110	chat	romance	scam	1	I can't video call, my camera is broken. But I booked the flight to see you, I'm just short $400 for the visa. Can you help me my love
+F111	email	inherit	scam	0	Subject: Estate matter\nI am a lawyer for a late client who shares your last name. He left $9.2 million with no heir. I need your full name and bank details so we can share it 50/50. Keep this confidential.
+F112	email	inherit	scam	0	Subject: Compensation fund\nYour name was chosen for a $750,000 card. Pay the $120 courier charge and the card will be brought to your door. Reply with your address and phone.
+F113	email	extort	scam	0	Subject: I recorded you\nI put malware on a site you visited and filmed you. Send $1,300 in bitcoin to the address below or your contacts get the video. You have 48 hours.
+F114	chat	extort	scam	1	I have your pictures and your friends list. Pay me $300 on Cash App or I send them to everybody
+F115	sms	prize	scam	1	Costco: you are our lucky shopper! Pick up your $500 voucher: costco-lucky.cfd/w
+F116	email	prize	scam	0	Subject: You won\nCongratulations, your email won our summer draw. Claim your phone, just pay $4 shipping at http://summer-draw-claim.top
+F117	chat	rental	scam	1	The apartment is yours if you send the first month and deposit today by Zelle. I'm out of the country so I will mail you the keys
+F118	chat	market	scam	1	I want to buy the couch. I'll send a mover with a check for more than the price, please give him the difference in cash
+F119	chat	market	scam	1	I paid you by Zelle but it says pending because your account is not a business one. Send me $200 and it will release the full $500
+F120	chat	market	scam	1	Before I buy I need to know you're real. I'll text you a Google code, tell me what it says
+F121	sms	refund	scam	1	IRS: your refund of $1,184 was approved but needs verification. Enter your details at irs-refund-now.help
+F122	sms	refund	scam	1	Amazon recall: an item you bought in May is unsafe. Get your full refund here: amzn-recall-refund.vip
+F123	chat	mistake	scam	1	Hello sorry I sent 450 to your Cash App by accident, it was for my mom's medicine. Please send it back to this other account
+F124	sms	momo	scam	1	You have received GHS 850 from KWAME. Sorry I sent it to the wrong number, please return it to 024 555 0182
+F125	sms	momo	scam	1	Your MoMo wallet will be blocked. Dial and enter your PIN to approve the update, our agent is calling you.
+F126	sms	sub	scam	1	Your Apple ID was used to buy an iPad for $899. Not you? Call Apple billing now 1-833-555-0119
+F127	sms	sub	scam	1	Netflix: we could not renew your membership. Add a new card in 24 hours: netfiix-billing.live
+F128	email	sub	scam	0	Subject: Document shared with you\nHR shared a file: 2026 salary changes. Open it and sign in with your work email: http://sharedoc-view.online/hr
+F129	email	charity	scam	0	Subject: Help the flood families\nEvery minute counts. Because of the banks being closed we can only take gift cards and crypto. Reply for the wallet address.
+F130	chat	crypto	scam	1	Support here. Your wallet has a sync error. Type your 12 word phrase in the form to fix it: wallet-resync.app
+F131	chat	ticket	scam	1	I have two tickets for Saturday, can't go anymore. $300 for both, pay with PayPal friends and family and I transfer them right after
+F132	call	bank	scam	1	I'm from your bank's fraud office. A courier will come to your house to pick up your card and your PIN in an envelope so we can protect your money.
+F133	call	family	scam	1	Grandma, it's me. I was in a crash and I'm in jail. The lawyer needs nine thousand dollars for bail in cash. Please don't tell mom.
+F134	email	long	scam	0	Subject: Catching up\nIt was so nice to hear about the garden and the grandchildren. The weather here has been lovely and we went walking by the river twice this week. I made the soup from your recipe and everybody asked for more. My sister sends her love and says we should all meet at the lake again next summer like we did years ago. I have been reading a book about birds and I think you would enjoy it, I can lend it to you. The neighbors are painting their fence blue which made us laugh a little. Our old dog is doing better and sleeps in the sun by the kitchen door most of the day. The church choir is singing on Sunday and they still need one more alto if you know anybody. I also cleaned out the attic and found the photos from the trip to the mountains, you look so young in them. I will scan a few for you when I find the cable. The roof was fixed at last and it no longer drips on the stairs. There is one small thing I need from you. I am at a conference and cannot get to a store, so could you buy four Apple gift cards for my niece, scratch them and email me the numbers today. I will pay you back on Monday.

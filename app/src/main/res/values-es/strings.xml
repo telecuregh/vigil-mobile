@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts Android itself shows in Spanish. Everything else is in assets/i18n/es.json. Not yet checked by a native speaker. -->
+<resources>
+    <string name="accessibility_label">Vigil</string>
+    <string name="accessibility_description">Vigil revisa si el correo que usted abre en su app de correo es una estafa o trae una factura falsa, revisa si los mensajes que usted abre en las apps de texto y de chat tienen palabras típicas de estafa, revisa los enlaces que aparecen en las apps de correo y de chat, bloquea las ventanas superpuestas que se dibujan sobre las apps de bancos y hace una pausa antes de que se abra una app de banco durante una llamada de un número que usted no conoce. Si usted activa el control del teléfono, también toca, escribe y se desplaza cuando usted lo pide. Si usted le pide revisar una pantalla, lee esa pantalla una vez. En la edición del sitio de Vigil, lee las páginas web de su navegador en sitios que no conoce, para detectar estafas. Lee la página de suscripciones de Google Play cuando usted la abre. Estas revisiones se hacen en este dispositivo. El texto de la pantalla solo sale de él si usted activa aparte el cerebro avanzado.</string>
+    <string name="notif_channel_alerts">Alertas de seguridad</string>
+    <string name="notif_channel_service">Protección en segundo plano</string>
+    <string name="notif_channel_updates">Actualizaciones de la app</string>
+    <string name="passkey_provider_subtitle">Llaves de acceso en su bóveda cifrada</string>
+    <string name="remote_control_desc">Permite que un familiar que usted apruebe toque y escriba en este teléfono durante una sesión de ayuda remota que usted autoriza y puede detener en cualquier momento. Si activa el acceso sin supervisión para uno de sus propios teléfonos, también permite que ese teléfono vea esta pantalla (y la controle, si usted lo autorizó) mientras se muestra un aviso con el botón Detener. No hace nada más.</string>
+    <string name="label_scan_with_vigil">Analizar con Vigil</string>
+    <string name="label_safe_to_share">Revisar antes de compartir</string>
+    <string name="label_remote_help">Ayuda remota de Vigil</string>
+</resources>

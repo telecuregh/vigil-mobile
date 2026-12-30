@@ -1,0 +1,15 @@
+Name: Stalkerware Indicators of Compromise
+Authors: Echap (https://echap.eu.org), Julien Voisin, Tek and the contributors named in the project's README
+Source: https://github.com/AssoEchap/stalkerware-indicators
+Version: commit 426156175adc84af7fbdd41486c046f9ecb40436, dated 2026-10-20
+Copied on: 2026-12-23
+Original files: ioc.yaml (SHA-256 e4b16e6044c73ca144385a5fb00f26c755dac7408d07cf9fa3a2d971b652133d)
+                watchware.yaml (SHA-256 e1e54f8bcd762aa6309b297153b7aa6e55267fc6bac7f77a9347467b30967708)
+License: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+
+What Vigil changed: echap.tsv holds only the app IDs, the SHA-1 of each signing certificate and the name of each app
+family, rewritten as one table (643 app IDs, 486 certificates). Websites, servers and name patterns were left out.
+Families that the source lists both as stalkerware and as visible monitoring apps (FindMyKids, WiseMo) are marked M,
+visible monitoring, and never raise an alert.
+
+The authors say the list is not complete and give no guarantee that it is accurate. They do not endorse Vigil.

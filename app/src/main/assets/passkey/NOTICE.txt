@@ -1,0 +1,36 @@
+privileged_browsers.json
+========================
+
+What it is
+  The list of Android browsers (and a few system apps that act for a browser, such as the service
+  that handles "use your phone to sign in" from a computer) that Vigil trusts to say which website
+  is asking for a passkey. Each entry is a package name with the SHA-256 fingerprints of the
+  certificates that package is signed with. A caller that names a website but is not on this list,
+  or is not signed with a listed certificate, is refused.
+
+Where it comes from
+  Source:        https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json
+  Published by:  Google, as the list Google Password Manager itself uses. Android's guide for
+                 credential providers says other providers may use it as is:
+                 https://developer.android.com/identity/sign-in/credential-provider#obtain-allowlist
+  Retrieved:     2026-12-23 04:57 UTC
+  Last-Modified: Wed, 23 Dec 2026 00:48:00 GMT (as reported by the server)
+  Entries:       79 packages, 104 certificate fingerprints
+  SHA-256:       44f03ba0c65c76a71854e3da681e18e066fdd50e593a124a344ae7f3325ec7ed
+
+The file is an exact, unmodified copy. Do not edit it by hand.
+
+How it is kept current
+  The list ships inside the app and is never downloaded at run time, so the phone makes no request
+  for it and a network attacker cannot swap it. Refresh it with every release:
+
+    curl -fsS -o app/src/main/assets/passkey/privileged_browsers.json \
+         https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json
+    sha256sum app/src/main/assets/passkey/privileged_browsers.json
+
+  then update "Retrieved", "Last-Modified", "Entries" and "SHA-256" above. The unit test
+  PrivilegedBrowsersAssetTest fails when the file and this notice disagree or when the file is not
+  in the form the Jetpack Credentials library reads.
+
+  A browser that Google adds after a release works with Vigil from the next Vigil release on.
+  Until then Vigil refuses that browser with a plain message; it never guesses.

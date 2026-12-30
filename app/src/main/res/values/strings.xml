@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vigil</string>
+    <string name="accessibility_label">Vigil</string>
+    <string name="accessibility_description">Vigil checks the email you open in your mail app for scams and fake invoices, checks the messages you open in text and chat apps for scam wording, scans links shown in mail and chat apps, blocks overlay windows drawn over banking apps, and pauses before a bank app opens during a call from a number you don\'t know. If you turn on phone control, it also taps, types and scrolls when you ask. If you ask it to check a screen, it reads that screen once. In the edition from Vigil\'s own site, it reads web pages in your browser on sites it doesn\'t know, to spot scam pages. It reads Google Play\'s subscriptions page when you open it. These checks happen on this device. Screen text leaves it only if you turn on the separate advanced brain.</string>
+    <string name="notif_channel_alerts">Security alerts</string>
+    <string name="notif_channel_service">Background protection</string>
+    <string name="notif_channel_updates">App updates</string>
+</resources>

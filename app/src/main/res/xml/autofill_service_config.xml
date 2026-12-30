@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No settings activity: autofill is switched on and off in Vigil, under Settings.
+     No compatibility packages: Chrome, Firefox and the other trusted browsers support autofill themselves, and
+     Chrome dropped compatibility mode in version 137. -->
+<autofill-service xmlns:android="http://schemas.android.com/apk/res/android" />

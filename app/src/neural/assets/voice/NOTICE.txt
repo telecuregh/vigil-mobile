@@ -1,0 +1,16 @@
+Natural voice (not in the Google Play edition)
+
+sherpa-onnx 2.0.4, copyright Xiaomi Corporation and the sherpa-onnx authors. Apache License 2.0 (LICENSE-Apache-2.0.txt).
+https://github.com/k2-fsa/sherpa-onnx
+  Built into its library: ONNX Runtime 1.28.2, copyright Microsoft Corporation, MIT License (LICENSE-onnxruntime-MIT.txt);
+  OpenFst, kaldifst and kaldi-native-fbank (Apache License 2.0); Eigen (Mozilla Public License 2.0, https://gitlab.com/libeigen/eigen);
+  KissFFT (BSD 3-Clause); nlohmann/json and utf8proc (MIT); and the other parts listed in sherpa-onnx's cmake folder.
+
+Kokoro-82M voice model and voices, copyright hexgrad. Apache License 2.0. https://huggingface.co/hexgrad/Kokoro-82M
+  Downloaded on request, not inside the app. Trained partly on Koniwa (CC BY 3.0) and SIWIS (CC BY 4.0) audio.
+  English word list built by the sherpa-onnx project from the misaki dictionaries (Apache License 2.0).
+
+Apache Commons Compress, copyright The Apache Software Foundation. Apache License 2.0.
+
+No eSpeak NG code is built into this app. The downloaded archive contains an eSpeak NG data folder (GPL v3); Vigil does
+not unpack, keep or use it.

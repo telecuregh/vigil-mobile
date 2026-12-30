@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown under "Vigil" in Android's list of passkey providers (Settings, Passwords, passkeys and accounts). -->
+    <string name="passkey_provider_subtitle">Passkeys in your encrypted vault</string>
+</resources>

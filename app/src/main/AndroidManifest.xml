@@ -1,0 +1,504 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+    </queries>
+
+    <!-- Call & SMS screening -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- File scanner: check new downloads/documents as they are saved (direct build; removed from the Play build) -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
+    <!-- QR code scanning for license activation -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Deepfake voice analysis (mic, speakerphone path) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Privacy dashboard needs the full app list -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- Overlay protection -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Self-update (only used if the user enables an update channel) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 12+: Vigil installs its own verified updates without a second confirmation screen. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Protection watch: is Android's Advanced Protection on? It switches some Vigil features off. -->
+    <uses-permission android:name="android.permission.QUERY_ADVANCED_PROTECTION_MODE" />
+    <!-- Anti-theft "find my device" (task #3) and family location sharing (task #16) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Background location for family location sharing (requested at runtime only when user opts in) -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- Family location service foreground type -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- SOS emergency button (task #18) -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Lets the Decline button on a Wear OS watch end a ringing scam call. Asked for in Settings > Vigil on your watch. -->
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- Parental controls / screen time (task #17) needs PACKAGE_USAGE_STATS, already declared above for the privacy dashboard -->
+    <!-- Local VPN anomaly detector (task #13) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Autofill (task #23) and secure browser (task #15) need no extra permission beyond INTERNET, already declared above -->
+
+    <!-- IoT / smart-device scanner: passive discovery only, never a login attempt.
+         Wi-Fi scan results (including nearby unconfigured setup SSIDs) require ACCESS_FINE_LOCATION,
+         already declared above. BLE scan permission differs pre/post Android 12. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <!-- neverForLocation: this scan only reads advertised device NAMES, never derives physical
+         location from BLE signal — so it doesn't need to be treated as a location-access permission. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" tools:targetApi="33" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" tools:targetApi="31" />
+
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <!-- Permissions imply hardware; none of it is required, so the store doesn't hide Vigil from tablets and Chromebooks. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
+
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <application
+        android:name=".VigilApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:localeConfig="@xml/locales_config"
+        android:theme="@style/Theme.Vigil"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config">
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- The phone's assistant: holding the side button opens Vigil listening, once the person has chosen it in the phone's settings -->
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <!-- Link Safety Checker: act as a browser so links are checked locally before handoff -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+            <!-- Deep links: vigil://enroll and vigil://family/join -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="vigil" />
+            </intent-filter>
+            <!-- Email / message scanner: share-target for text, .eml and message/rfc822 -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="message/rfc822" />
+                <data android:mimeType="text/html" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- OAuth2 redirect handler for email sign-in (Google + Microsoft) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="app.vigil.security" />
+            </intent-filter>
+        </activity>
+
+        <!-- Guide through Android's "Allow restricted settings" step for Accessibility -->
+        <activity
+            android:name=".core.A11yHelpActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Says what Accessibility lets Vigil read, and asks, before sending the person to turn it on -->
+        <activity
+            android:name=".core.A11yConsentActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- File & document scanner: "Scan with Vigil" from the share sheet and "Open with" -->
+        <activity
+            android:name=".ui.screens.ScanFileActivity"
+            android:exported="true"
+            android:label="@string/label_scan_with_vigil"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Vigil">
+            <intent-filter android:label="@string/label_scan_with_vigil">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/*" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter android:label="@string/label_scan_with_vigil">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/msword" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <data android:mimeType="application/vnd.ms-powerpoint" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/vnd.android.package-archive" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+        </activity>
+
+        <!-- "Safe to share" in the share sheet: finds private details in photos or a PDF and makes a copy without them -->
+        <activity
+            android:name=".safeshare.SafeShareActivity"
+            android:exported="true"
+            android:label="@string/label_safe_to_share"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Vigil">
+            <intent-filter android:label="@string/label_safe_to_share">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <intent-filter android:label="@string/label_safe_to_share">
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Per-app biometric lock (task #1): drawn by VigilAccessibilityService on top of a locked
+             app's own task, so it must not merge into Vigil's main task or linger in recents. -->
+        <activity
+            android:name=".lock.LockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:theme="@style/Theme.Vigil" />
+
+        <!-- 1. Real-time call screening -->
+        <service
+            android:name=".screening.VigilCallScreeningService"
+            android:exported="true"
+            android:permission="android.permission.BIND_SCREENING_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
+
+        <receiver android:name=".screening.SmsReceiver" android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Screens messaging/email notifications (WhatsApp, Telegram, Gmail, Outlook...) locally -->
+        <service
+            android:name=".screening.VigilNotificationListener"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- 2. Deepfake detection: analyses call audio in a foreground service -->
+        <service
+            android:name=".remote.RemoteCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|shortService" />
+        <service
+            android:name=".remote.RemoteControlService"
+            android:exported="true"
+            android:label="@string/label_remote_help"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/remote_control_config" />
+        </service>
+        <service
+            android:name=".push.VigilPushService"
+            android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
+        <service
+            android:name=".deepfake.CallAudioService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|shortService" />
+
+        <!-- Reads the words of one speakerphone call for scam talk, started by a tap. -->
+        <service
+            android:name=".deepfake.CallWordsService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+        <!-- "Keep listening in the background", off unless turned on. Removed from the Play edition. -->
+        <service
+            android:name=".voice.VigilListenService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|shortService" />
+
+        <!-- Only senders holding READ_PHONE_STATE (the phone system) can deliver call-state changes here. -->
+        <receiver android:name=".deepfake.PhoneStateReceiver" android:exported="true"
+            android:permission="android.permission.READ_PHONE_STATE">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 6. Overlay protection + 4. on-screen link scanning in mail apps -->
+        <service
+            android:name=".overlay.VigilAccessibilityService"
+            android:exported="true"
+            android:label="@string/accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- 8. Honeypot: a deliberately exported, tempting provider. Any access = alert. -->
+        <provider
+            android:name=".honeypot.HoneypotProvider"
+            android:authorities="${applicationId}.wallet.backup;${applicationId}.passwords"
+            android:exported="true"
+            android:grantUriPermissions="false"
+            tools:ignore="ExportedContentProvider" />
+
+        <!-- 9. Updates -->
+        <receiver android:name=".update.UpdateReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
+
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Texts Vigil sends: Android's answer whether they left the phone. Only Vigil's own request reaches it. -->
+        <receiver android:name=".agent.SentReceiver" android:exported="false" />
+        <!-- The same for emergency texts, plus the alarm that tries again and the buttons of the SOS notice. -->
+        <receiver android:name=".sos.SosReceiver" android:exported="false" />
+        <!-- A SIM became ready or went away. Only the system can send this, and nothing in it is trusted: Vigil just looks. -->
+        <receiver android:name=".guardian.SimReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.telephony.action.CARRIER_CONFIG_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Anti-theft (task #3): user must explicitly activate this in Settings — Vigil only ever
+             calls lockNow()/wipeData() in response to a LOCK_DEVICE/WIPE_DEVICE command from an org admin. -->
+        <receiver android:name=".antitheft.LostPhoneAlarm$StopReceiver" android:exported="false" />
+
+        <receiver android:name=".antitheft.VigilDeviceAdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin_policies" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Local VPN anomaly detector (task #13): off by default, user must tap "enable" which
+             triggers Android's own VPN confirmation dialog — Vigil cannot skip it. -->
+        <service android:name=".vpnguard.LocalVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="local-network-threat-detection" />
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+
+        <!-- Password-manager autofill (task #23): while the vault is locked it offers only Unlock Vigil. -->
+        <service android:name=".autofill.VigilAutofillService"
+            android:exported="true"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data android:name="android.autofill" android:resource="@xml/autofill_service_config" />
+        </service>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- === NEW v2.0 SERVICES === -->
+
+        <!-- Family location sharing: foreground service for continuous GPS -->
+        <!-- microphone: lets the crash SOS record audio while the phone is in a pocket (only used if SOS audio is on). -->
+        <service android:name=".driving.DriveMonitorService"
+            android:exported="false"
+            android:foregroundServiceType="location|microphone|shortService" />
+
+        <!-- Cell Guard: fake cell tower / forced 2G watch from the status bar (reads cell info, which Android treats as location) -->
+        <service android:name=".radar.CellGuardService"
+            android:exported="false"
+            android:foregroundServiceType="location|shortService" />
+
+        <!-- Tracker watch: Bluetooth tracker-tag following detection while Vigil isn't on screen -->
+        <service android:name=".radar.TrackerWatchService"
+            android:exported="false"
+            android:foregroundServiceType="location|shortService" />
+
+        <service android:name=".family.FamilyLocationService"
+            android:exported="false"
+            android:foregroundServiceType="location|shortService" />
+
+        <!-- Full VPN service (replaces LocalVpnService for privacy VPN + DNS blocking) -->
+        <service android:name=".vpnguard.VigilVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="privacy-vpn-and-threat-detection" />
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+
+        <!-- Parental controls: new app install listener -->
+        <receiver android:name=".parental.AppCategoryManager$AppInstallReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <data android:scheme="package" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Disable WorkManager auto-init so we can init lazily with our own config -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup" tools:node="remove" />
+        </provider>
+            <!-- Shizuku: lets remote help tap and type without Accessibility when the user runs the free Shizuku app. -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <!-- Requests from Vigil on a Wear OS watch (SOS, ring my phone, decline a call), delivered by Google Play services. -->
+        <service
+            android:name=".watch.PhoneWearService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/vigil" />
+            </intent-filter>
+        </service>
+        <!-- Scanner for authenticator setup codes; blocks screenshots while a code is in view. -->
+        <activity android:name=".vault.OtpScanActivity" android:exported="false" android:screenOrientation="fullSensor"
+            android:stateNotNeeded="true" android:theme="@style/zxing_CaptureTheme"
+            android:windowSoftInputMode="stateAlwaysHidden" tools:ignore="DiscouragedApi" />
+
+        <!-- Passkey provider (Android 14+). Only the system can bind it. -->
+        <service android:name=".passkey.VigilCredentialProviderService" android:exported="true"
+            android:icon="@mipmap/ic_launcher" android:label="@string/app_name"
+            android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE" tools:targetApi="34">
+            <intent-filter>
+                <action android:name="android.service.credentials.CredentialProviderService" />
+            </intent-filter>
+            <meta-data android:name="android.credentials.provider" android:resource="@xml/vigil_credential_provider" />
+        </service>
+        <activity android:name=".passkey.PasskeyCreateActivity" android:exported="false" android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|locale|layoutDirection"
+            android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.Vigil" tools:targetApi="34" />
+        <activity android:name=".passkey.PasskeyGetActivity" android:exported="false" android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|locale|layoutDirection"
+            android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.Vigil" tools:targetApi="34" />
+        <activity android:name=".passkey.PasskeyUnlockActivity" android:exported="false" android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|locale|layoutDirection"
+            android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.Vigil" tools:targetApi="34" />
+
+        <!-- Unlock, card choice and save for autofill. Android waits for its result: no singleTask or noHistory. -->
+        <activity android:name=".autofill.AutofillAuthActivity" android:exported="false" android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:theme="@style/Theme.Vigil" />
+
+        <!-- Protection watch: the pause before a bank app during a call, and one-tap fixes. -->
+        <activity android:name=".guardian.BankPauseActivity" android:exported="false" android:excludeFromRecents="true"
+            android:taskAffinity="" android:launchMode="singleInstance" android:theme="@style/Theme.Vigil" />
+        <activity android:name=".guardian.FixActivity" android:exported="false" android:excludeFromRecents="true"
+            android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service android:name=".motion.MotionWatchService" android:exported="false" android:foregroundServiceType="specialUse|location|shortService">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="on-device motion watch the user turns on: locks the app's vault when the phone is snatched, and detects falls to alert the user's emergency contacts" />
+        </service>
+        <activity android:name=".motion.FallAlertActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTask" />
+        <!-- The phone's graphics libraries, for the on-device AI. Optional: without them it runs on the processor. -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+    </application>
+</manifest>

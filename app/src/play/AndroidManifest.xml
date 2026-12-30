@@ -1,0 +1,38 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- Google Play edition. What it leaves out, and the Google rule for each, is in docs/PLAY-STORE.md. tools/audit-play.py checks
+         the merged result, so a new permission or service has to be decided on there before it can ship.
+         isMonitoringTool is deliberately absent: Google allows that flag only for apps made solely for parents or companies. -->
+
+    <!-- Apps on Play may not install other APKs or update themselves outside Play. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" tools:node="remove" />
+    <!-- All files access: only for file managers, antivirus apps and the like, after Google's approval. People scan by Share / Open with. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:node="remove" />
+    <!-- Store scans use only packages Android makes visible. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:node="remove" />
+    <!-- Vigil never reads stored texts; new ones arrive through RECEIVE_SMS. -->
+    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
+    <!-- Background location was for the family map. The watches that need location are started while Vigil is open. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove" />
+    <!-- No service here uses this foreground type, and Play asks for a declaration for every type that is listed. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" tools:node="remove" />
+    <!-- Comes with the Shizuku library, which only remote control uses. -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" tools:node="remove" />
+
+    <application>
+        <!-- Nobody can control, locate, lock or erase this phone through Vigil. -->
+        <service android:name=".remote.RemoteControlService" tools:node="remove" />
+        <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="${applicationId}.shizuku" tools:node="remove" />
+        <receiver android:name=".antitheft.VigilDeviceAdminReceiver" tools:node="remove" />
+        <!-- No family map. -->
+        <service android:name=".family.FamilyLocationService" tools:node="remove" />
+        <!-- No background "Hey Vigil" listening. -->
+        <service android:name=".deepfake.CallWordsService" tools:node="remove" />
+        <service android:name=".voice.VigilListenService" tools:node="remove" />
+        <!-- No self-updater. -->
+        <receiver android:name=".update.UpdateReceiver" tools:node="remove" />
+        <receiver android:name=".update.InstallResultReceiver" tools:node="remove" />
+        <!-- SOS audio belongs to the family map screen, so drive detection needs location only. -->
+        <service android:name=".driving.DriveMonitorService" android:foregroundServiceType="location|shortService" tools:replace="android:foregroundServiceType" />
+    </application>
+</manifest>

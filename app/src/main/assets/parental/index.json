@@ -1,0 +1,20 @@
+{
+ "ADULT": {
+  "count": 47626,
+  "source": "StevenBlack/hosts (adult)",
+  "date": "18 December 2026 03:38:56 (UTC)",
+  "sha256": "dd9e2c6df02903b18c17a152f46f1b82113edc563277a09f6f5731d5c1d3dfe9"
+ },
+ "GAMBLING": {
+  "count": 4382,
+  "source": "StevenBlack/hosts (gambling) and The Block List Project",
+  "date": "18 December 2026 03:38:52 (UTC)",
+  "sha256": "87f3332c5d2412347b45ba780b716e2784aa64ca1fafd8739d0c95e1054fe673"
+ },
+ "SOCIAL_MEDIA": {
+  "count": 584,
+  "source": "StevenBlack/hosts (social)",
+  "date": "18 December 2026 03:38:58 (UTC)",
+  "sha256": "76ef824c29eaa20e7359fb6bb9137985af6b887e327fcc6a46f6484836169c73"
+ }
+}

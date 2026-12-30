@@ -1,0 +1,42 @@
+Website lists used by Vigil's parental web filter
+Lists dated December 18, 2026. Built with tools/build_parental_lists.py.
+
+ADULT CONTENT
+StevenBlack/hosts, "porn" extension. Copyright (c) Steven Black. MIT License.
+https://github.com/StevenBlack/hosts
+It gathers these lists:
+- hostsVN adult list, copyright (c) BigDargon, MIT License. https://github.com/bigdargon/hostsVN
+- host-sources adult list, by brijrajparmar27, CC BY 4.0. https://github.com/brijrajparmar27/host-sources
+- pornhosts, by Clefspeare13 and contributors, MIT License. https://github.com/Clefspeare13/pornhosts
+- Adult and snuff (graphic violence) lists, copyright (c) 2016 Sinfonietta, MIT License. https://github.com/Sinfonietta/hostfiles
+- hosts adult list, by tiuxo, CC BY 4.0. https://github.com/tiuxo/hosts
+
+GAMBLING
+StevenBlack/hosts, "gambling" extension. Copyright (c) Steven Black. MIT License.
+It gathers the gambling lists of BigDargon and Sinfonietta (both MIT License, links above).
+Fourteen large betting brands were added from The Block List Project, gambling list dated July 20, 2026,
+released into the public domain (Unlicense). https://github.com/blocklistproject/Lists
+
+SOCIAL MEDIA
+StevenBlack/hosts, "social" extension. Copyright (c) Steven Black. MIT License.
+It uses the social media list of Sinfonietta (MIT License, link above).
+
+CHANGES MADE BY VIGIL
+Site names were made lowercase, a leading "www." was removed, names already covered by a listed parent name were
+left out, and each name was replaced by a one-way fingerprint (the first 8 bytes of its SHA-256). A few names that
+are ordinary websites, shared hosting, a bank security service or public institutions were removed.
+The authors of these lists do not endorse Vigil.
+
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+MIT License (applies to each MIT work above, with its copyright notice):
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

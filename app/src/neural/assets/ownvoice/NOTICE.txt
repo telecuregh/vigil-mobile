@@ -1,0 +1,5 @@
+Listening to one person uses two models, downloaded when the person asks for it:
+
+VoxLock 1.2.0, by Arbaz Siddiqui. Apache License 2.0. https://github.com/arbazsiddiqui/voxlock
+WeSpeaker CAM++ (VoxCeleb), by the WeSpeaker authors. Creative Commons Attribution 4.0. https://github.com/wenet-e2e/wespeaker
+Both run in sherpa-onnx (Apache License 2.0). Neither was changed.

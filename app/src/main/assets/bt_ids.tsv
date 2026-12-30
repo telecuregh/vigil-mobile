@@ -1,0 +1,4401 @@
+# Bluetooth company identifiers, service names and appearance values. Source: Nordic Semiconductor bluetooth-numbers-database (BSD-3-Clause, see bt_ids_LICENSE.txt), from the Bluetooth SIG assigned numbers.
+C	0	Ericsson AB
+C	1	Nokia Mobile Phones
+C	2	Intel Corp.
+C	3	IBM Corp.
+C	4	Toshiba Corp.
+C	5	3Com
+C	6	Microsoft
+C	7	Lucent
+C	8	Motorola
+C	9	Infineon Technologies AG
+C	10	Qualcomm Technologies International, Ltd. (QTIL)
+C	11	Silicon Wave
+C	12	Digianswer A/S
+C	13	Texas Instruments Inc.
+C	14	Parthus Technologies Inc.
+C	15	Broadcom Corporation
+C	16	Mitel Semiconductor
+C	17	Widcomm, Inc.
+C	18	Zeevo, Inc.
+C	19	Atmel Corporation
+C	20	Mitsubishi Electric Corporation
+C	21	RTX A/S
+C	22	KC Technology Inc.
+C	23	Newlogic
+C	24	Transilica, Inc.
+C	25	Rohde & Schwarz GmbH & Co. KG
+C	26	TTPCom Limited
+C	27	Signia Technologies, Inc.
+C	28	Conexant Systems Inc.
+C	29	Qualcomm
+C	30	Inventel
+C	31	AVM Berlin
+C	32	BandSpeed, Inc.
+C	33	Mansella Ltd
+C	34	NEC Corporation
+C	35	WavePlus Technology Co., Ltd.
+C	36	Alcatel
+C	37	NXP B.V.
+C	38	C Technologies
+C	39	Open Interface
+C	40	R F Micro Devices
+C	41	Hitachi Ltd
+C	42	Symbol Technologies, Inc.
+C	43	Tenovis
+C	44	Macronix International Co. Ltd.
+C	45	GCT Semiconductor
+C	46	Norwood Systems
+C	47	MewTel Technology Inc.
+C	48	ST Microelectronics
+C	49	Synopsys, Inc.
+C	50	Red-M (Communications) Ltd
+C	51	Commil Ltd
+C	52	Computer Access Technology Corporation (CATC)
+C	54	Renesas Electronics Corporation
+C	55	Mobilian Corporation
+C	56	Syntronix Corporation
+C	57	Integrated System Solution Corp.
+C	58	Panasonic Holdings Corporation
+C	59	Gennum Corporation
+C	60	BlackBerry Limited
+C	61	IPextreme, Inc.
+C	62	Systems and Chips, Inc
+C	63	Bluetooth SIG, Inc
+C	64	Seiko Epson Corporation
+C	65	Integrated Silicon Solution Taiwan, Inc.
+C	66	CONWISE Technology Corporation Ltd
+C	67	PARROT AUTOMOTIVE SAS
+C	68	Socket Mobile
+C	69	Atheros Communications, Inc.
+C	70	MediaTek, Inc.
+C	71	Bluegiga
+C	72	Marvell Technology Group Ltd.
+C	73	3DSP Corporation
+C	74	Accel Semiconductor Ltd.
+C	75	AUMOVIO Systems, Inc.
+C	76	Apple, Inc.
+C	77	Staccato Communications, Inc.
+C	78	Avago Technologies
+C	79	APT Ltd.
+C	80	SiRF Technology, Inc.
+C	81	Tzero Technologies, Inc.
+C	82	J&M Corporation
+C	83	Free2move AB
+C	84	3DiJoy Corporation
+C	85	Plantronics, Inc.
+C	86	Sony Ericsson Mobile Communications
+C	87	Harman International Industries, Inc.
+C	88	Vizio, Inc.
+C	89	Nordic Semiconductor ASA
+C	90	EM Microelectronic-Marin SA
+C	91	Ralink Technology Corporation
+C	92	Belkin International, Inc.
+C	93	Realtek Semiconductor Corporation
+C	94	Stonestreet One, LLC
+C	95	Wicentric, Inc.
+C	96	RivieraWaves S.A.S
+C	97	RDA Microelectronics
+C	98	Gibson Guitars
+C	99	MiCommand Inc.
+C	100	Band XI International, LLC
+C	101	HP, Inc.
+C	103	GN Hearing
+C	104	General Motors
+C	105	A&D Engineering, Inc.
+C	106	LTM Limited
+C	107	Polar Electro OY
+C	108	Beautiful Enterprise Co., Ltd.
+C	110	Summit Data Communications, Inc.
+C	111	Sound ID
+C	112	Monster, LLC
+C	113	connectBlue AB
+C	114	ShangHai Super Smart Electronics Co. Ltd.
+C	115	Group Sense Ltd.
+C	116	Zomm, LLC
+C	117	Samsung Electronics Co. Ltd.
+C	118	Creative Technology Ltd.
+C	119	Laird Connectivity LLC
+C	120	Nike, Inc.
+C	121	lesswire AG
+C	122	MStar Semiconductor, Inc.
+C	123	Hanlynn Technologies
+C	125	Seers Technology Co., Ltd.
+C	127	Autonet Mobile
+C	128	DeLorme Publishing Company, Inc.
+C	129	WuXi Vimicro
+C	130	DSEA A/S
+C	131	TimeKeeping Systems, Inc.
+C	132	Ludus Helsinki Ltd.
+C	133	BlueRadios, Inc.
+C	134	Equinux AG
+C	135	Garmin International, Inc.
+C	137	GN Hearing A/S
+C	138	Jawbone
+C	139	Topcon Positioning Systems, LLC
+C	140	Gimbal Inc.
+C	141	Zscan Software
+C	142	Quintic Corp
+C	143	Telit Wireless Solutions GmbH
+C	144	Funai Electric Co., Ltd.
+C	145	Advanced PANMOBIL systems GmbH & Co. KG
+C	146	ThinkOptics, Inc.
+C	147	Universal Electronics, Inc.
+C	148	Airoha Technology Corp.
+C	149	NEC Lighting, Ltd.
+C	150	ODM Technology, Inc.
+C	151	ConnecteDevice Ltd.
+C	152	zero1.tv GmbH
+C	153	i.Tech Dynamic Global Distribution Ltd.
+C	154	Alpwise
+C	155	Jiangsu Toppower Automotive Electronics Co., Ltd.
+C	156	Colorfy, Inc.
+C	157	Geoforce Inc.
+C	158	Bose Corporation
+C	159	Suunto Oy
+C	160	Kensington Computer Products Group
+C	161	SR-Medizinelektronik
+C	162	Vertu Corporation Limited
+C	163	Meta Watch Ltd.
+C	164	LINAK A/S
+C	165	OTL Dynamics LLC
+C	166	Panda Ocean Inc.
+C	167	Visteon Corporation
+C	168	ARP Devices Limited
+C	169	MARELLI EUROPE S.P.A.
+C	170	CAEN RFID srl
+C	171	Ingenieur-Systemgruppe Zahn GmbH
+C	172	Green Throttle Games
+C	173	Peter Systemtechnik GmbH
+C	174	Omegawave Oy
+C	175	Cinetix
+C	176	Passif Semiconductor Corp
+C	177	Saris Cycling Group, Inc
+C	178	Bekey A/S
+C	179	Clarinox Technologies Pty. Ltd.
+C	180	BDE Technology Co., Ltd.
+C	181	Swirl Networks
+C	182	Meso international
+C	183	TreLab Ltd
+C	184	Qualcomm Innovation Center, Inc. (QuIC)
+C	185	Johnson Controls, Inc.
+C	186	Starkey Hearing Technologies
+C	187	S-Power Electronics Limited
+C	188	Ace Sensor Inc
+C	189	Aplix Corporation
+C	190	AAMP of America
+C	191	Stalmart Technology Limited
+C	192	AMICCOM Electronics Corporation
+C	193	Shenzhen Excelsecu Data Technology Co.,Ltd
+C	194	Geneq Inc.
+C	195	adidas AG
+C	196	LG Electronics
+C	197	Onset Computer Corporation
+C	198	Selfly BV
+C	199	Quuppa Oy.
+C	200	GeLo Inc
+C	201	Evluma
+C	202	MC10
+C	203	Binauric SE
+C	204	Beats Electronics
+C	205	Microchip Technology Inc.
+C	206	Eve Systems GmbH
+C	207	ARCHOS SA
+C	208	Dexcom, Inc.
+C	209	Polar Electro Europe B.V.
+C	210	Renesas Design Netherlands B.V.
+C	211	Taixingbang Technology (HK) Co,. LTD.
+C	213	Austco Communication Systems
+C	214	Timex Group USA, Inc.
+C	215	Qualcomm Technologies, Inc.
+C	216	Qualcomm Connected Experiences, Inc.
+C	217	Voyetra Turtle Beach
+C	218	txtr GmbH
+C	219	Snuza (Pty) Ltd
+C	220	Procter & Gamble
+C	221	Hosiden Corporation
+C	222	Muzik LLC
+C	223	Misfit Wearables Corp
+C	224	Google
+C	225	Danlers Ltd
+C	226	Semilink Inc
+C	227	inMusic Brands, Inc
+C	228	L.S. Research, Inc.
+C	229	Eden Software Consultants Ltd.
+C	231	KS Technologies
+C	232	ACTS Technologies
+C	233	Vtrack Systems
+C	234	Nielsen-Kellerman
+C	235	Server Technology Inc.
+C	236	BioResearch Associates
+C	237	Jolly Logic, LLC
+C	238	Above Average Outcomes, Inc.
+C	239	Bitsplitters GmbH
+C	240	PayPal, Inc.
+C	241	Witron Technology Limited
+C	242	Morse Project Inc.
+C	243	Kent Displays Inc.
+C	244	Nautilus Inc.
+C	245	Smartifier Oy
+C	247	VSN Technologies, Inc.
+C	248	AceUni Corp., Ltd.
+C	250	Crystal Alarm AB
+C	251	KOUKAAM a.s.
+C	252	Delphi Corporation
+C	253	ValenceTech Limited
+C	254	Stanley Black and Decker
+C	255	Typo Products, LLC
+C	256	TomTom International BV
+C	257	Fugoo, Inc.
+C	258	Keiser Corporation
+C	259	Bang & Olufsen A/S
+C	260	PLUS Location Systems Pty Ltd
+C	261	Ubiquitous Computing Technology Corporation
+C	262	Innovative Yachtter Solutions
+C	263	Demant A/S
+C	264	Chicony Electronics Co., Ltd.
+C	265	Atus BV
+C	266	Codegate Ltd
+C	267	ERi, Inc
+C	268	Transducers Direct, LLC
+C	269	DENSO TEN Limited
+C	270	Audi AG
+C	271	HiSilicon Technologies CO., LIMITED
+C	272	Nippon Seiki Co., Ltd.
+C	273	Steelseries ApS
+C	274	Visybl Inc.
+C	275	Openbrain Technologies, Co., Ltd.
+C	277	e.solutions
+C	278	10AK Technologies
+C	279	Wimoto Technologies Inc
+C	280	Radius Networks, Inc.
+C	282	Qualcomm Labs, Inc.
+C	283	Hewlett Packard Enterprise
+C	284	Baidu
+C	285	Arendi AG
+C	286	Skoda Auto a.s.
+C	287	Volkswagen AG
+C	288	Porsche AG
+C	289	Sino Wealth Electronic Ltd.
+C	290	AirTurn, Inc.
+C	291	Kinsa, Inc
+C	292	HID Global
+C	293	SEAT es
+C	294	Promethean Ltd.
+C	295	Salutica Allied Solutions
+C	296	GPSI Group Pty Ltd
+C	297	Nimble Devices Oy
+C	298	Changzhou Yongse Infotech  Co., Ltd.
+C	299	SportIQ
+C	300	TEMEC Instruments B.V.
+C	301	Sony Corporation
+C	302	ASSA ABLOY
+C	303	Clarion Co. Inc.
+C	304	Warehouse Innovations
+C	305	Cypress Semiconductor
+C	306	MADS Inc
+C	307	Blue Maestro Limited
+C	308	Resolution Products, Ltd.
+C	309	Aireware LLC
+C	310	Silvair, Inc.
+C	311	Prestigio Plaza Ltd.
+C	312	NTEO Inc.
+C	313	Focus Systems Corporation
+C	314	Tencent Holdings Ltd.
+C	315	Allegion
+C	316	Murata Manufacturing Co., Ltd.
+C	317	WirelessWERX
+C	318	Nod, Inc.
+C	320	Alpine Electronics (China) Co., Ltd
+C	321	FedEx Services
+C	322	Grape Systems Inc.
+C	323	Bkon Connect
+C	324	Lintech GmbH
+C	325	Novatel Wireless
+C	326	Ciright
+C	327	Mighty Cast, Inc.
+C	328	Ambimat Electronics
+C	329	Perytons Ltd.
+C	330	Tivoli Audio, LLC
+C	331	Master Lock
+C	332	Mesh-Net Ltd
+C	333	HUIZHOU DESAY SV AUTOMOTIVE CO., LTD.
+C	334	Tangerine, Inc.
+C	335	B&W Group Ltd.
+C	336	Pioneer Corporation
+C	337	OnBeep
+C	338	Vernier Software & Technology
+C	339	ROL Ergo
+C	340	Pebble Technology
+C	341	NETATMO
+C	342	Accumulate AB
+C	343	Anhui Huami Information Technology Co., Ltd.
+C	344	Inmite s.r.o.
+C	345	ChefSteps, Inc.
+C	346	micas AG
+C	347	Biomedical Research Ltd.
+C	348	Pitius Tec S.L.
+C	349	Estimote, Inc.
+C	350	Unikey Technologies, Inc.
+C	351	Timer Cap Co.
+C	352	AwoX
+C	353	yikes
+C	354	MADSGlobalNZ Ltd.
+C	355	PCH International
+C	356	Qingdao Yeelink Information Technology Co., Ltd.
+C	357	Milwaukee Electric Tools
+C	358	MISHIK Pte Ltd
+C	359	Ascensia Diabetes Care US Inc.
+C	360	Spicebox LLC
+C	361	emberlight
+C	362	Copeland Cold Chain LP
+C	363	Qblinks
+C	364	MYSPHERA
+C	365	LifeScan Inc
+C	366	Volantic AB
+C	367	Podo Labs, Inc
+C	368	Roche Diabetes Care AG
+C	369	Amazon.com Services LLC
+C	370	Connovate Technology Private Limited
+C	371	Kocomojo, LLC
+C	372	Everykey Inc.
+C	373	Dynamic Controls
+C	374	SentriLock
+C	375	I-SYST inc.
+C	376	CASIO COMPUTER CO., LTD.
+C	377	LAPIS Semiconductor Co.,Ltd
+C	378	Telemonitor, Inc.
+C	379	taskit GmbH
+C	380	Mercedes-Benz Group AG
+C	381	BatAndCat
+C	382	BluDotz Ltd
+C	383	XTel Wireless ApS
+C	384	Gigaset Technologies GmbH
+C	385	Gecko Health Innovations, Inc.
+C	387	Walt Disney
+C	388	Nectar
+C	391	Seraphim Sense Ltd
+C	392	Unico RBC
+C	393	Physical Enterprises Inc.
+C	394	Able Trend Technology Limited
+C	395	Konica Minolta, Inc.
+C	396	Wilo SE
+C	397	Extron Design Services
+C	398	Google LLC
+C	400	Intelletto Technologies Inc.
+C	401	FDK CORPORATION
+C	402	Cloudleaf, Inc
+C	403	Maveric Automation LLC
+C	404	Acoustic Stream Corporation
+C	405	Zuli
+C	406	Paxton Access Ltd
+C	407	WiSilica Inc.
+C	408	VENGIT Korlatolt Felelossegu Tarsasag
+C	409	SALTO SYSTEMS S.L.
+C	410	TRON Forum
+C	411	CUBETECH s.r.o.
+C	412	Cokiya Incorporated
+C	413	CVS Health
+C	414	Ceruus
+C	415	Strainstall Ltd
+C	416	Channel Enterprises (HK) Ltd.
+C	417	FIAMM
+C	418	GIGALANE.CO.,LTD
+C	420	MSA Innovation, LLC
+C	421	Icon Health and Fitness
+C	422	Wille Engineering
+C	423	ENERGOUS CORPORATION
+C	424	Taobao
+C	425	Canon Inc.
+C	426	Geophysical Technology Inc.
+C	427	Meta Platforms, Inc.
+C	428	Trividia Health, Inc.
+C	429	FlightSafety International
+C	431	Sunrise Micro Devices, Inc.
+C	432	Star Micronics Co., Ltd.
+C	433	Netizens Sp. z o.o.
+C	434	Nymi Inc.
+C	435	Nytec, Inc.
+C	436	Trineo Sp. z o.o.
+C	437	Nest Labs Inc.
+C	438	LM Technologies Ltd
+C	439	General Electric Company
+C	440	i+D3 S.L.
+C	441	HANA Micron
+C	442	SPIA Cycling Inc.
+C	443	Cochlear Bone Anchored Solutions AB
+C	444	SenionLab AB
+C	445	Syszone Co., Ltd
+C	446	Pulsate Mobile Ltd.
+C	447	Hongkong OnMicro Electronics Limited
+C	449	BRADATECH Corp.
+C	450	Transenergooil AG
+C	452	DME Microelectronics
+C	453	Bitcraze AB
+C	454	HASWARE Inc.
+C	455	Abiogenix Inc.
+C	456	Poly-Control ApS
+C	457	Avi-on
+C	458	Laerdal Medical AS
+C	459	Fetch My Pet
+C	460	Sam Labs Ltd.
+C	461	Chengdu Synwing Technology Ltd
+C	462	HOUWA SYSTEM DESIGN, k.k.
+C	463	BSH
+C	464	Primus Inter Pares Ltd
+C	465	August Home, Inc
+C	466	Gill Electronics
+C	467	Sky Wave Design
+C	468	Newlab S.r.l.
+C	469	ELAD srl
+C	470	G-wearables inc.
+C	472	Code Corporation
+C	473	Savant Systems LLC
+C	474	Logitech International SA
+C	475	Innblue Consulting
+C	477	Koninklijke Philips N.V.
+C	478	Minelab Electronics Pty Limited
+C	479	Bison Group Ltd.
+C	480	WS Audiology Denmark A/S
+C	481	Jolla Ltd
+C	483	Caterpillar Inc
+C	484	Freedom Innovations
+C	485	Dynamic Devices Ltd
+C	486	Technology Solutions (UK) Ltd
+C	490	Advanced Application Design, Inc.
+C	492	Spreadtrum Communications Shanghai Ltd
+C	494	Valeo Service
+C	495	Fullpower Technologies, Inc.
+C	496	KloudNation
+C	497	Zebra Technologies Corporation
+C	498	Itron, Inc.
+C	499	The University of Tokyo
+C	500	UTC Fire and Security
+C	501	Cool Webthings Limited
+C	502	DJO Global
+C	503	Gelliner Limited
+C	504	Anyka (Guangzhou) Microelectronics Technology Co, LTD
+C	505	Medtronic Inc.
+C	506	Gozio Inc.
+C	507	Form Lifting, LLC
+C	508	Wahoo Fitness, LLC
+C	509	Kontakt Micro-Location Sp. z o.o.
+C	510	Radio Systems Corporation
+C	511	Freescale Semiconductor, Inc.
+C	512	Verifone Systems Pte Ltd. Taiwan Branch
+C	513	AR Timing
+C	514	Rigado LLC
+C	515	Kemppi Oy
+C	518	Otter Products, LLC
+C	519	STEMP Inc.
+C	520	LumiGeek LLC
+C	521	InvisionHeart Inc.
+C	522	Macnica Inc.
+C	523	Jaguar Land Rover Limited
+C	524	CoroWare Technologies, Inc
+C	526	Omron Healthcare Co., LTD
+C	527	Comodule GMBH
+C	528	ikeGPS
+C	529	Telink Semiconductor Co. Ltd
+C	530	Interplan Co., Ltd
+C	531	Wyler AG
+C	532	IK Multimedia Production srl
+C	533	Lukoton Experience Oy
+C	534	MTI Ltd
+C	535	Tech4home, Lda
+C	537	DOTT Limited
+C	538	Blue Speck Labs, LLC
+C	539	Cisco Systems, Inc
+C	540	Mobicomm Inc
+C	541	Edamic
+C	542	Goodnet, Ltd
+C	543	Luster Leaf Products  Inc
+C	544	Manus Machina BV
+C	545	Mobiquity Networks Inc
+C	546	Praxis Dynamics
+C	547	Philip Morris Products S.A.
+C	548	Comarch SA
+C	549	Nestlé Nespresso S.A.
+C	550	Merlinia A/S
+C	551	LifeBEAM Technologies
+C	552	Twocanoes Labs, LLC
+C	553	Muoverti Limited
+C	554	Stamer Musikanlagen GMBH
+C	555	Tesla, Inc.
+C	556	Pharynks Corporation
+C	557	Lupine
+C	558	Siemens AG
+C	560	Foster Electric Company, Ltd
+C	561	ETA SA
+C	562	x-Senso Solutions Kft
+C	564	FengFan (BeiJing) Technology Co, Ltd
+C	565	Qrio Inc
+C	566	Pitpatpet Ltd
+C	567	MSHeli s.r.l.
+C	568	Trakm8 Ltd
+C	569	JIN CO, Ltd
+C	570	Alatech Tehnology
+C	571	Beijing CarePulse Electronic Technology Co, Ltd
+C	573	ViCentra B.V.
+C	574	Raven Industries
+C	575	WaveWare Technologies Inc.
+C	576	Argenox Technologies
+C	577	Bragi GmbH
+C	579	Masimo Corp
+C	580	Iotera Inc
+C	581	Endress+Hauser
+C	582	ACKme Networks, Inc.
+C	583	FiftyThree Inc.
+C	584	Parker Hannifin Corp
+C	586	Uwatec AG
+C	587	Orlan LLC
+C	588	Blue Clover Devices
+C	589	M-Way Solutions GmbH
+C	590	Microtronics Engineering GmbH
+C	591	Schneider Schreibgeräte GmbH
+C	592	Sapphire Circuits LLC
+C	593	Lumo Bodytech Inc.
+C	594	Restar Corporation
+C	595	Xicato Inc.
+C	596	Playbrush
+C	597	Dai Nippon Printing Co., Ltd.
+C	598	G24 Power Limited
+C	599	AdBabble Local Commerce Inc.
+C	600	Devialet SA
+C	601	ALTYOR
+C	602	University of Applied Sciences Valais/Haute Ecole Valaisanne
+C	603	Five Interactive, LLC dba Zendo
+C	604	NetEase（Hangzhou）Network co.Ltd.
+C	605	Lexmark International Inc.
+C	606	Fluke Corporation
+C	607	Yardarm Technologies
+C	609	SECVRE GmbH
+C	610	Glacial Ridge Technologies
+C	612	DDS, Inc.
+C	613	SMK Corporation
+C	614	Schawbel Technologies LLC
+C	615	XMI Systems SA
+C	616	Cerevo
+C	617	Torrox GmbH & Co KG
+C	618	Gemalto
+C	619	DEKA Research & Development Corp.
+C	620	Domster Tadeusz Szydlowski
+C	621	Technogym SPA
+C	622	FLEURBAEY BVBA
+C	623	Aptcode Solutions
+C	624	LSI ADL Technology
+C	625	Animas Corp
+C	626	Alps Alpine Co., Ltd.
+C	627	OCEASOFT
+C	628	Motsai Research
+C	629	Geotab
+C	630	E.G.O. Elektro-Geraetebau GmbH
+C	631	bewhere inc
+C	632	Johnson Outdoors Inc
+C	633	steute Schaltgerate GmbH & Co. KG
+C	634	Ekomini inc.
+C	635	DEFA AS
+C	636	Aseptika Ltd
+C	637	HUAWEI Technologies Co., Ltd.
+C	638	HabitAware, LLC
+C	639	ruwido austria gmbh
+C	640	ITEC corporation
+C	641	StoneL
+C	642	Sonova AG
+C	643	Maven Machines, Inc.
+C	644	Synapse Electronics
+C	645	WOWTech Canada Ltd.
+C	646	RF Code, Inc.
+C	647	Wally Ventures S.L.
+C	649	SK Telecom
+C	650	Jetro AS
+C	651	Code Gears LTD
+C	652	NANOLINK APS
+C	654	RF Digital Corp
+C	655	Church & Dwight Co., Inc
+C	656	Multibit Oy
+C	657	CliniCloud Inc
+C	659	Blue Bite
+C	660	ELIAS GmbH
+C	661	Sivantos GmbH
+C	662	Petzl
+C	663	storm power ltd
+C	664	EISST Ltd
+C	665	Inexess Technology Simma KG
+C	666	Currant, Inc.
+C	667	C2 Development, Inc.
+C	668	Blue Sky Scientific, LLC
+C	669	ALOTTAZS LABS, LLC
+C	670	Kupson spol. s r.o.
+C	671	Areus Engineering GmbH
+C	672	Impossible Camera GmbH
+C	674	Sera4 Ltd.
+C	675	Itude
+C	676	Pacific Lock Company
+C	677	Tendyron Corporation
+C	678	Robert Bosch GmbH
+C	679	Illuxtron international B.V.
+C	680	miSport Ltd.
+C	681	Chargelib
+C	682	Doppler Lab
+C	683	BBPOS Limited
+C	685	Rx Networks, Inc.
+C	686	WeatherFlow, Inc.
+C	687	Technicolor USA Inc.
+C	688	Bestechnic(Shanghai),Ltd
+C	689	Raden Inc
+C	690	Oura Health Oy
+C	691	CLABER S.P.A.
+C	692	Hyginex, Inc.
+C	693	HANSHIN ELECTRIC RAILWAY CO.,LTD.
+C	694	Schneider Electric
+C	695	Oort Technologies LLC
+C	696	Chrono Therapeutics
+C	697	Rinnai Corporation
+C	698	Swissprime Technologies AG
+C	699	YOKOWO CO., LTD.
+C	700	Genevac Ltd
+C	701	Chemtronics
+C	702	Seguro Technology Sp. z o.o.
+C	704	Dash Robotics
+C	705	LINE Corporation
+C	706	Guillemot Corporation
+C	707	Techtronic Power Tools Technology Limited
+C	708	Wilson Sporting Goods
+C	709	Lenovo (Singapore) Pte Ltd.
+C	710	Ayatan Sensors
+C	711	Electronics Tomorrow Limited
+C	712	OneSpan
+C	713	PayRange Inc.
+C	714	ABOV Semiconductor
+C	715	AINA-Wireless Inc.
+C	717	BMA ergonomics b.v.
+C	718	Teva Branded Pharmaceutical Products R&D, Inc.
+C	719	Anima
+C	720	3M
+C	721	Empatica Srl
+C	722	Afero, Inc.
+C	723	Powercast Corporation
+C	724	Secuyou ApS
+C	725	OMRON Corporation
+C	726	Send Solutions
+C	727	NIPPON SYSTEMWARE CO.,LTD.
+C	728	Neosfar
+C	729	Fliegl Agrartechnik GmbH
+C	730	Gilvader
+C	731	Digi International Inc (R)
+C	732	DeWalch Technologies, Inc.
+C	733	Flint Rehabilitation Devices, LLC
+C	734	Samsung SDS Co., Ltd.
+C	735	Blur Product Development
+C	736	University of Michigan
+C	737	Victron Energy BV
+C	738	NTT docomo
+C	739	Carmanah Technologies Corp.
+C	740	Bytestorm Ltd.
+C	741	Espressif Systems (Shanghai) Co., Ltd.
+C	742	Unwire
+C	743	Connected Yard, Inc.
+C	744	American Music Environments
+C	745	Sensogram Technologies, Inc.
+C	746	Fujitsu Limited
+C	747	Ardic Technology
+C	749	HTC Corporation
+C	750	Citizen Holdings Co., Ltd.
+C	751	SMART-INNOVATION.inc
+C	752	Blackrat Software
+C	753	The Idea Cave, LLC
+C	754	GoPro, Inc.
+C	755	AuthAir, Inc
+C	756	Vensi, Inc.
+C	757	Indagem Tech LLC
+C	758	Intemo Technologies
+C	760	Runteq Oy Ltd
+C	761	IMAGINATION TECHNOLOGIES LTD
+C	763	Clarius Mobile Health Corp.
+C	764	Shanghai Frequen Microelectronics Co., Ltd.
+C	766	Lierda Science & Technology Group Co., Ltd.
+C	767	Silicon Laboratories
+C	768	World Moto Inc.
+C	769	Giatec Scientific Inc.
+C	770	Loop Devices, Inc
+C	771	IACA electronique
+C	772	Oura Health Ltd
+C	773	Swipp ApS
+C	774	Life Laboratory Inc.
+C	775	FUJI INDUSTRIAL CO.,LTD.
+C	776	Surefire, LLC
+C	777	Dolby Labs
+C	778	Ellisys
+C	779	Magnitude Lighting Converters
+C	780	Hilti AG
+C	781	Devdata S.r.l.
+C	783	Shortcut Labs
+C	784	SGL Italia S.r.l.
+C	785	PEEQ DATA
+C	786	Ducere Technologies Pvt Ltd
+C	787	DiveNav, Inc.
+C	788	RIIG AI Sp. z o.o.
+C	789	Thermo Fisher Scientific
+C	790	AG Measurematics Pvt. Ltd.
+C	791	CHUO Electronics CO., LTD.
+C	792	Aspenta International
+C	793	Eugster Frismag AG
+C	794	Wurth Elektronik eiSos GmbH & Co. KG
+C	795	HQ Inc
+C	796	Lab Sensor Solutions
+C	797	Enterlab ApS
+C	798	Eyefi, Inc.
+C	799	MetaSystem S.p.A.
+C	800	SONO ELECTRONICS. CO., LTD
+C	803	Rotor Bike Components
+C	804	Astro, Inc.
+C	806	Healthwear Technologies (Changzhou)Ltd
+C	807	Essex Electronics
+C	808	Grundfos A/S
+C	809	Eargo, Inc.
+C	810	Electronic Design Lab
+C	811	ESYLUX
+C	812	NIPPON SMT.CO.,Ltd
+C	813	BM innovations GmbH
+C	814	indoormap
+C	815	OttoQ Inc
+C	816	North Pole Engineering
+C	817	3flares Technologies Inc.
+C	819	Mul-T-Lock
+C	820	Airthings ASA
+C	821	Enlighted Inc
+C	822	GISTIC
+C	823	AJP2 Holdings, LLC
+C	824	COBI GmbH
+C	825	Blue Sky Scientific, LLC
+C	826	Appception, Inc.
+C	827	Courtney Thorne Limited
+C	829	TPV Technology Limited
+C	830	Monitra SA
+C	831	Automation Components, Inc.
+C	833	Etesian Technologies LLC
+C	834	GERTEC BRASIL LTDA.
+C	835	Drekker Development Pty. Ltd.
+C	836	Whirl Inc
+C	837	Locus Positioning
+C	838	Acuity Brands Lighting, Inc
+C	839	Prevent Biometrics
+C	841	VersaMe
+C	843	Libratone A/S
+C	844	HM Electronics, Inc.
+C	845	TASER International, Inc.
+C	847	Heartland Payment Systems
+C	848	Bitstrata Systems Inc.
+C	849	Pieps GmbH
+C	850	iRiding(Xiamen)Technology Co.,Ltd.
+C	851	Alpha Audiotronics, Inc.
+C	852	TOPPAN, Inc.
+C	853	Sigma Designs, Inc.
+C	854	Spectrum Brands, Inc.
+C	855	Polymap Wireless
+C	856	MagniWare Ltd.
+C	857	Novotec Medical GmbH
+C	858	Phillips-Medisize A/S
+C	859	Matrix Inc.
+C	860	Eaton Corporation
+C	861	KYS
+C	862	Naya Health, Inc.
+C	863	Acromag
+C	864	Insulet Corporation
+C	865	Wellinks Inc.
+C	866	ON Semiconductor
+C	867	FREELAP SA
+C	868	Favero Electronics Srl
+C	869	BioMech Sensor LLC
+C	870	BOLTT Sports technologies Private limited
+C	872	Metormote AB
+C	873	littleBits
+C	874	SetPoint Medical
+C	875	BRControls Products BV
+C	876	Zipcar
+C	877	AirBolt Pty Ltd
+C	878	MOTIVE TECHNOLOGIES, INC.
+C	879	Motiv, Inc.
+C	880	Wazombi Labs OÜ
+C	882	Nixie Labs, Inc.
+C	883	AppNearMe Ltd
+C	884	Holman Industries
+C	885	Expain AS
+C	886	Electronic Temperature Instruments Ltd
+C	887	Plejd AB
+C	888	Propeller Health
+C	889	Shenzhen iMCO Electronic Technology Co.,Ltd
+C	890	Algoria
+C	891	Apption Labs Inc.
+C	892	Cronologics Corporation
+C	893	MICRODIA Ltd.
+C	894	lulabytes S.L.
+C	895	Société des Produits Nestlé S.A.
+C	896	LLC "MEGA-F service"
+C	897	Sharp Corporation
+C	898	Precision Outcomes Ltd
+C	899	Kronos Incorporated
+C	901	Embedded Electronic Solutions Ltd. dba e2Solutions
+C	902	Aterica Inc.
+C	903	BluStor PMC, Inc.
+C	904	Kapsch TrafficCom AB
+C	905	ActiveBlu Corporation
+C	906	Kohler Mira Limited
+C	907	Noke
+C	908	Appion Inc.
+C	909	Resmed Ltd
+C	910	Crownstone B.V.
+C	911	Xiaomi Inc.
+C	912	INFOTECH s.r.o.
+C	913	Thingsquare AB
+C	914	T&D
+C	915	LAVAZZA S.p.A.
+C	917	SDATAWAY
+C	918	BLOKS GmbH
+C	919	LEGO System A/S
+C	920	Thetatronics Ltd
+C	921	Nikon Corporation
+C	922	NeST
+C	923	South Silicon Valley Microelectronics
+C	924	ALE International
+C	925	CareView Communications, Inc.
+C	926	SchoolBoard Limited
+C	927	Molex Corporation
+C	928	IVT Wireless Limited
+C	929	Alpine Labs LLC
+C	930	Candura Instruments
+C	931	SmartMovt Technology Co., Ltd
+C	932	Token Zero Ltd
+C	933	ACE CAD Enterprise Co., Ltd. (ACECAD)
+C	934	Medela, Inc
+C	935	AeroScout
+C	936	Esrille Inc.
+C	938	Exon Sp. z o.o.
+C	939	Meizu Technology Co., Ltd.
+C	941	XiQ
+C	942	Allswell Inc.
+C	943	Comm-N-Sense Corp DBA Verigo
+C	944	VIBRADORM GmbH
+C	945	Otodata Wireless Network Inc.
+C	946	Propagation Systems Limited
+C	947	Midwest Instruments & Controls
+C	948	Alpha Nodus, inc.
+C	949	petPOMM, Inc
+C	950	Mattel
+C	951	Airbly Inc.
+C	952	A-Safe Limited
+C	953	FREDERIQUE CONSTANT SA
+C	954	Maxscend Microelectronics Company Limited
+C	955	Abbott
+C	956	ASB Bank Ltd
+C	957	amadas
+C	958	Applied Science, Inc.
+C	959	iLumi Solutions Inc.
+C	960	Arch Systems Inc.
+C	961	Ember Technologies, Inc.
+C	962	Snapchat Inc
+C	963	Casambi Technologies Oy
+C	964	Pico Technology Inc.
+C	965	St. Jude Medical, Inc.
+C	966	Intricon
+C	967	Structural Health Systems, Inc.
+C	968	Avvel International
+C	969	Gallagher Group
+C	970	In2things Automation Pvt. Ltd.
+C	971	SYSDEV Srl
+C	972	Vonkil Technologies Ltd
+C	973	Wynd Technologies, Inc.
+C	974	CONTRINEX S.A.
+C	975	MIRA, Inc.
+C	976	Watteam Ltd
+C	977	Density Inc.
+C	978	IOT Pot India Private Limited
+C	979	Sigma Connectivity AB
+C	980	PEG PEREGO SPA
+C	981	Wyzelink Systems Inc.
+C	982	Yota Devices LTD
+C	983	FINSECUR
+C	984	Zen-Me Labs Ltd
+C	985	3IWare Co., Ltd.
+C	986	EnOcean GmbH
+C	987	Instabeat, Inc
+C	988	Nima Labs
+C	989	Andreas Stihl AG & Co. KG
+C	990	Nathan Rhoades LLC
+C	991	Grob Technologies, LLC
+C	992	Actions Technology Co.,Ltd
+C	993	SPD Development Company Ltd
+C	994	Sensoan Oy
+C	995	Qualcomm Life Inc
+C	996	Chip-ing AG
+C	997	ffly4u
+C	998	IoT Instruments Oy
+C	999	TRUE Fitness Technology
+C	1001	SHENZHEN LEMONJOY TECHNOLOGY CO., LTD.
+C	1002	Hello Inc.
+C	1003	Ozo Edu, Inc.
+C	1004	Jigowatts Inc.
+C	1005	BASIC MICRO.COM,INC.
+C	1006	CUBE TECHNOLOGIES
+C	1008	CLINK
+C	1009	Hestan Smart Cooking Inc.
+C	1010	WindowMaster A/S
+C	1012	PAL Technologies Ltd
+C	1013	WHERE, Inc.
+C	1014	Iton Technology Corp.
+C	1015	Owl Labs Inc.
+C	1016	Rockford Corp.
+C	1017	Becon Technologies Co.,Ltd.
+C	1018	Vyassoft Technologies Inc
+C	1019	Nox Medical
+C	1020	Kimberly-Clark
+C	1021	Trimble Inc.
+C	1022	Littelfuse
+C	1023	Withings
+C	1024	i-developer IT Beratung UG
+C	1025	Relations Inc.
+C	1026	Sears Holdings Corporation
+C	1027	Gantner Electronic GmbH
+C	1028	Authomate Inc
+C	1029	Vertex International, Inc.
+C	1031	Swiss Audio SA
+C	1032	ToGetHome Inc.
+C	1034	ZF OPENMATICS s.r.o.
+C	1035	Jana Care Inc.
+C	1037	NorthStar Battery Company, LLC
+C	1038	SKF (U.K.) Limited
+C	1039	CO-AX Technology, Inc.
+C	1040	Fender Musical Instruments
+C	1041	Luidia Inc
+C	1042	SEFAM
+C	1043	Wireless Cables Inc
+C	1046	SODA GmbH
+C	1047	Fatigue Science
+C	1049	Novalogy LTD
+C	1050	Friday Labs Limited
+C	1051	OrthoAccel Technologies
+C	1052	WaterGuru, Inc.
+C	1053	Benning Elektrotechnik und Elektronik GmbH & Co. KG
+C	1054	Dell Computer Corporation
+C	1055	Kopin Corporation
+C	1056	TecBakery GmbH
+C	1057	Backbone Labs, Inc.
+C	1058	DELSEY SA
+C	1059	Chargifi Limited
+C	1060	Trainesense Ltd.
+C	1061	Unify Software and Solutions GmbH & Co. KG
+C	1062	Husqvarna AB
+C	1063	Focus fleet and fuel management inc
+C	1064	SmallLoop, LLC
+C	1065	Prolon Inc.
+C	1066	BD Medical
+C	1067	iMicroMed Incorporated
+C	1068	Ticto N.V.
+C	1069	Meshtech AS
+C	1070	MemCachier Inc.
+C	1071	Danfoss A/S
+C	1072	SnapStyk Inc.
+C	1073	Alticor Inc.
+C	1074	Silk Labs, Inc.
+C	1075	Pillsy Inc.
+C	1076	Hatch Baby, Inc.
+C	1077	Blocks Wearables Ltd.
+C	1078	Drayson Technologies (Europe) Limited
+C	1079	eBest IOT Inc.
+C	1080	Helvar Ltd
+C	1081	Radiance Technologies
+C	1082	Nuheara Limited
+C	1083	Appside co., ltd.
+C	1085	Coiler Corporation
+C	1086	Thermomedics, Inc.
+C	1087	Tentacle Sync GmbH
+C	1088	Valencell, Inc.
+C	1090	SECOM CO., LTD.
+C	1091	Tucker International LLC
+C	1092	Metanate Limited
+C	1093	Kobian Canada Inc.
+C	1094	NETGEAR, Inc.
+C	1095	Fabtronics Australia Pty Ltd
+C	1096	Grand Centrix GmbH
+C	1097	1UP USA.com llc
+C	1098	SHIMANO INC.
+C	1099	Nain Inc.
+C	1100	LifeStyle Lock, LLC
+C	1101	VEGA Grieshaber KG
+C	1102	Xtrava Inc.
+C	1103	TTS Tooltechnic Systems AG & Co. KG
+C	1104	Teenage Engineering AB
+C	1105	Tunstall Nordic AB
+C	1106	Svep Design Center AB
+C	1107	Qorvo Utrecht B.V.
+C	1108	Sphinx Electronics GmbH & Co KG
+C	1110	Nemik Consulting Inc
+C	1111	RF INNOVATION
+C	1112	Mini Solution Co., Ltd.
+C	1114	2048450 Ontario Inc
+C	1116	Delta T Corporation
+C	1117	Boston Scientific Corporation
+C	1118	Nuviz, Inc.
+C	1119	Real Time Automation, Inc.
+C	1120	Kolibree
+C	1121	vhf elektronik GmbH
+C	1122	Bonsai Systems GmbH
+C	1123	Fathom Systems Inc.
+C	1124	Bellman & Symfon Group AB
+C	1125	International Forte Group LLC
+C	1127	Codenex Oy
+C	1128	Kynesim Ltd
+C	1129	Palago AB
+C	1130	INSIGMA INC.
+C	1131	PMD Solutions
+C	1132	Qingdao Realtime Technology Co., Ltd.
+C	1133	BEGA Gantenbrink-Leuchten KG
+C	1134	Pambor Ltd.
+C	1135	Develco Products A/S
+C	1136	iDesign s.r.l.
+C	1137	TiVo Corp
+C	1138	Control-J Pty Ltd
+C	1139	Steelcase, Inc.
+C	1140	iApartment co., ltd.
+C	1141	Icom inc.
+C	1143	Blue Spark Technologies
+C	1144	FarSite Communications Limited
+C	1145	mywerk system GmbH
+C	1146	Sinosun Technology Co., Ltd.
+C	1147	MIYOSHI ELECTRONICS CORPORATION
+C	1149	Occly LLC
+C	1150	OurHub Dev IvS
+C	1151	Pro-Mark, Inc.
+C	1153	Quintrax Limited
+C	1154	POS Tuning Udo Vosshenrich GmbH & Co. KG
+C	1156	Revol Technologies Inc
+C	1157	SKIDATA AG
+C	1158	DEV TECNOLOGIA INDUSTRIA, COMERCIO E MANUTENCAO DE EQUIPAMENTOS LTDA. - ME
+C	1159	Centrica Connected Home
+C	1160	Automotive Data Solutions Inc
+C	1161	Igarashi Engineering
+C	1162	Taelek Oy
+C	1164	Vectronix AG
+C	1165	S-Labs Sp. z o.o.
+C	1166	Companion Medical, Inc.
+C	1167	BlueKitchen GmbH
+C	1168	Matting AB
+C	1169	SOREX - Wireless Solutions GmbH
+C	1170	ADC Technology, Inc.
+C	1171	Lynxemi Pte Ltd
+C	1172	SENNHEISER electronic GmbH & Co. KG
+C	1174	Polymorphic Labs LLC
+C	1175	Cochlear Limited
+C	1176	METER Group, Inc. USA
+C	1177	Ruuvi Innovations Ltd.
+C	1178	Situne AS
+C	1179	nVisti, LLC
+C	1180	DyOcean
+C	1181	Uhlmann & Zacher GmbH
+C	1182	AND!XOR LLC
+C	1183	Popper Pay AB
+C	1186	ovrEngineered, LLC
+C	1187	GT-tronics HK Ltd
+C	1188	Herbert Waldmann GmbH & Co. KG
+C	1189	Guangzhou FiiO Electronics Technology Co.,Ltd
+C	1190	Vinetech Co., Ltd
+C	1191	Dallas Logic Corporation
+C	1192	BioTex, Inc.
+C	1194	LINKIO SAS
+C	1195	Harbortronics, Inc.
+C	1196	Undagrid B.V.
+C	1197	Shure Inc
+C	1198	ERM Electronic Systems LTD
+C	1199	BIOROWER Handelsagentur GmbH
+C	1201	Kartographers Technologies Pvt. Ltd.
+C	1202	The Shadow on the Moon
+C	1203	mobike (Hong Kong) Limited
+C	1204	Inuheat Group AB
+C	1205	Swiftronix AB
+C	1206	Diagnoptics Technologies
+C	1207	Analog Devices, Inc.
+C	1208	Soraa Inc.
+C	1209	CSR Building Products Limited
+C	1210	Crestron Electronics, Inc.
+C	1211	Neatebox Ltd
+C	1212	Draegerwerk AG & Co. KGaA
+C	1213	AlbynMedical
+C	1214	Averos FZCO
+C	1215	VIT Initiative, LLC
+C	1216	Statsports International
+C	1217	Sospitas, s.r.o.
+C	1218	Dmet Products Corp.
+C	1219	Mantracourt Electronics Limited
+C	1220	TeAM Hutchins AB
+C	1221	Seibert Williams Glass, LLC
+C	1222	Insta GmbH
+C	1223	Svantek Sp. z o.o.
+C	1224	Shanghai Flyco Electrical Appliance Co., Ltd.
+C	1225	Thornwave Labs Inc
+C	1226	Steiner-Optik GmbH
+C	1227	Novo Nordisk A/S
+C	1229	Safetech Products LLC
+C	1230	GOOOLED S.R.L.
+C	1231	DOM Sicherheitstechnik GmbH & Co. KG
+C	1232	Olympus Corporation
+C	1233	KTS GmbH
+C	1234	Anloq Technologies Inc.
+C	1235	Queercon, Inc
+C	1236	TASKA PROSTHETICS LIMITED
+C	1237	Gooee Limited
+C	1238	LUGLOC LLC
+C	1239	Blincam, Inc.
+C	1240	FUJIFILM Corporation
+C	1241	RM Acquisition LLC
+C	1242	Franceschi Marina snc
+C	1243	Engineered Audio, LLC.
+C	1244	IOTTIVE (OPC) PRIVATE LIMITED
+C	1245	4MOD Technology
+C	1246	Lutron Electronics Co., Inc.
+C	1247	Emerson Electric Co.
+C	1248	Guardtec, Inc.
+C	1249	REACTEC LIMITED
+C	1251	Under Armour
+C	1252	Woodenshark
+C	1253	Avack Oy
+C	1254	Smart Solution Technology, Inc.
+C	1256	STABILO International
+C	1257	Busch Jaeger Elektro GmbH
+C	1258	Pacific Bioscience Laboratories, Inc
+C	1259	Bird Home Automation GmbH
+C	1260	Motorola Solutions
+C	1262	Auxivia
+C	1263	DaisyWorks, Inc
+C	1264	Kosi Limited
+C	1265	Theben AG
+C	1266	InDreamer Techsol Private Limited
+C	1267	Cerevast Medical
+C	1268	ZanCompute Inc.
+C	1269	Pirelli Tyre S.P.A.
+C	1270	McLear Limited
+C	1271	Shenzhen Goodix Technology Co., Ltd
+C	1272	Convergence Systems Limited
+C	1273	Interactio
+C	1274	Androtec GmbH
+C	1275	Benchmark Drives GmbH & Co. KG
+C	1276	SwingLync L. L. C.
+C	1277	Tapkey GmbH
+C	1278	Woosim Systems Inc.
+C	1279	Microsemi Corporation
+C	1280	Wiliot LTD.
+C	1281	Polaris IND
+C	1282	Specifi-Kali LLC
+C	1283	Locoroll, Inc
+C	1284	PHYPLUS Inc
+C	1285	InPlay, Inc.
+C	1286	Hager
+C	1288	Axes System sp. z o. o.
+C	1289	Garage Smart, Inc.
+C	1290	Shake-on B.V.
+C	1291	Vibrissa Inc.
+C	1292	OSRAM GmbH
+C	1293	TRSystems GmbH
+C	1294	Yichip Microelectronics (Hangzhou) Co.,Ltd.
+C	1295	Foundation Engineering LLC
+C	1296	UNI-ELECTRONICS, INC.
+C	1297	Brookfield Equinox LLC
+C	1298	Soprod SA
+C	1299	9974091 Canada Inc.
+C	1300	FIBRO GmbH
+C	1301	RB Controls Co., Ltd.
+C	1302	Footmarks
+C	1303	Amtronic Sverige AB
+C	1304	MAMORIO.inc
+C	1305	Tyto Life LLC
+C	1306	Leica Camera AG
+C	1308	EDPS
+C	1309	OFF Line Co., Ltd.
+C	1310	Detect Blue Limited
+C	1311	Setec Pty Ltd
+C	1312	Target Corporation
+C	1313	IAI Corporation
+C	1314	NS Tech, Inc.
+C	1315	MTG Co., Ltd.
+C	1316	Hangzhou iMagic Technology Co., Ltd
+C	1317	HONGKONG NANO IC TECHNOLOGIES  CO., LIMITED
+C	1318	Honeywell International Inc.
+C	1319	Albrecht JUNG
+C	1320	Lunera Lighting Inc.
+C	1321	Lumen UAB
+C	1322	Keynes Controls Ltd
+C	1323	Novartis AG
+C	1324	Geosatis SA
+C	1325	EXFO, Inc.
+C	1326	LEDVANCE GmbH
+C	1327	Center ID Corp.
+C	1328	Adolene, Inc.
+C	1329	D&M Holdings Inc.
+C	1330	CRESCO Wireless, Inc.
+C	1331	Nura Operations Pty Ltd
+C	1332	Frontiergadget, Inc.
+C	1333	Smart Component Technologies Limited
+C	1334	ZTR Control Systems LLC
+C	1335	MetaLogics Corporation
+C	1336	Medela AG
+C	1337	OPPLE Lighting Co., Ltd
+C	1338	Savitech Corp.,
+C	1339	prodigy
+C	1340	Screenovate Technologies Ltd
+C	1341	TESA SA
+C	1342	CLIM8 LIMITED
+C	1343	Silergy Corp
+C	1344	SilverPlus, Inc
+C	1345	Sharknet srl
+C	1346	Mist Systems, Inc.
+C	1347	MIWA LOCK CO.,Ltd
+C	1348	OrthoSensor, Inc.
+C	1350	Apexar Technologies S.A.
+C	1351	LOGICDATA Electronic & Software Entwicklungs GmbH
+C	1352	Knick Elektronische Messgeraete GmbH & Co. KG
+C	1353	Smart Technologies and Investment Limited
+C	1354	Linough Inc.
+C	1355	Advanced Electronic Designs, Inc.
+C	1356	Carefree Scott Fetzer Co Inc
+C	1357	Sensome
+C	1358	FORTRONIK storitve d.o.o.
+C	1359	Sinnoz
+C	1361	Sylero
+C	1362	Avempace SARL
+C	1363	Nintendo Co., Ltd.
+C	1364	National Instruments
+C	1365	KROHNE Messtechnik GmbH
+C	1366	Otodynamics Ltd
+C	1367	Arwin Technology Limited
+C	1368	benegear, inc.
+C	1369	Newcon Optik
+C	1370	CANDY HOUSE, Inc.
+C	1371	FRANKLIN TECHNOLOGY INC
+C	1372	Lely
+C	1373	Valve Corporation
+C	1374	Hekatron Vertriebs GmbH
+C	1375	PROTECH S.A.S. DI GIRARDI ANDREA & C.
+C	1376	Sarita CareTech APS
+C	1377	Finder S.p.A.
+C	1378	Thalmic Labs Inc.
+C	1379	Steinel GmbH
+C	1380	Beghelli Spa
+C	1382	CORE TRANSPORT TECHNOLOGIES NZ LIMITED
+C	1383	Xiamen Everesports Goods Co., Ltd
+C	1384	Bodyport Inc.
+C	1386	Flipnavi Co.,Ltd.
+C	1387	Rion Co., Ltd.
+C	1388	Long Range Systems, LLC
+C	1389	Redmond Industrial Group LLC
+C	1390	VIZPIN INC.
+C	1391	BikeFinder AS
+C	1392	Consumer Sleep Solutions LLC
+C	1393	PSIKICK, INC.
+C	1394	AntTail.com
+C	1395	Lighting Science Group Corp.
+C	1396	AFFORDABLE ELECTRONICS INC
+C	1397	Integral Memroy Plc
+C	1398	Globalstar, Inc.
+C	1399	True Wearables, Inc.
+C	1400	Wellington Drive Technologies Ltd
+C	1402	OMNI Remotes
+C	1403	Duracell U.S. Operations Inc.
+C	1404	Toor Technologies LLC
+C	1405	Instinct Performance
+C	1406	Beco, Inc
+C	1407	Scuf Gaming International, LLC
+C	1409	LYS TECHNOLOGIES LTD
+C	1410	Breakwall Analytics, LLC
+C	1411	Code Blue Communications
+C	1412	Gira Giersiepen GmbH & Co. KG
+C	1413	Hearing Lab Technology
+C	1414	LEGRAND
+C	1415	Derichs GmbH
+C	1416	ALT-TEKNIK LLC
+C	1417	Star Technologies
+C	1418	START TODAY CO.,LTD.
+C	1419	Maxim Integrated Products
+C	1420	Fracarro Radioindustrie SRL
+C	1421	Jungheinrich Aktiengesellschaft
+C	1422	Meta Platforms Technologies, LLC
+C	1423	HENDON SEMICONDUCTORS PTY LTD
+C	1424	Pur3 Ltd
+C	1425	Viasat Group S.p.A.
+C	1426	IZITHERM
+C	1427	Spaulding Clinical Research
+C	1428	Kohler Company
+C	1429	Inor Process AB
+C	1430	My Smart Blinds
+C	1431	RadioPulse Inc
+C	1432	rapitag GmbH
+C	1433	Lazlo326, LLC.
+C	1434	Teledyne Lecroy, Inc.
+C	1435	Dataflow Systems Limited
+C	1436	Macrogiga Electronics
+C	1437	Tandem Diabetes Care
+C	1438	Polycom, Inc.
+C	1439	Fisher & Paykel Healthcare
+C	1440	Dream Devices Technologies Oy
+C	1441	Shanghai Xiaoyi Technology Co.,Ltd.
+C	1442	ADHERIUM(NZ) LIMITED
+C	1443	Axiomware Systems Incorporated
+C	1444	O. E. M. Controls, Inc.
+C	1445	Kiiroo BV
+C	1446	Telecon Mobile Limited
+C	1447	Sonos Inc
+C	1448	Tom Allebrandi Consulting
+C	1449	Monidor
+C	1450	Tramex Limited
+C	1451	Nofence AS
+C	1452	GoerTek Dynaudio Co., Ltd.
+C	1453	INIA
+C	1454	CARMATE MFG.CO.,LTD
+C	1455	OV LOOP, INC.
+C	1456	NewTec GmbH
+C	1457	Medallion Instrumentation Systems
+C	1458	CAREL INDUSTRIES S.P.A.
+C	1459	Parabit Systems, Inc.
+C	1460	White Horse Scientific ltd
+C	1461	verisilicon
+C	1462	Elecs Industry Co.,Ltd.
+C	1463	Beijing Pinecone Electronics Co.,Ltd.
+C	1464	Ambystoma Labs Inc.
+C	1465	Suzhou Pairlink Network Technology
+C	1466	igloohome
+C	1467	Oxford Metrics plc
+C	1468	Leviton Mfg. Co., Inc.
+C	1469	ULC Robotics Inc.
+C	1471	Real-World-Systems Corporation
+C	1472	Nalu Medical, Inc.
+C	1473	P.I.Engineering
+C	1474	Grote Industries
+C	1475	Runtime, Inc.
+C	1476	Codecoup sp. z o.o. sp. k.
+C	1477	SELVE GmbH & Co. KG
+C	1479	Lippert Components, INC
+C	1480	SOMFY SAS
+C	1481	TBS Electronics B.V.
+C	1482	MHL Custom Inc
+C	1483	LucentWear LLC
+C	1484	WATTS ELECTRONICS
+C	1485	RJ Brands LLC
+C	1486	V-ZUG Ltd
+C	1487	Biowatch SA
+C	1488	Anova Applied Electronics
+C	1489	Lindab AB
+C	1490	frogblue TECHNOLOGY GmbH
+C	1491	Acurable Limited
+C	1492	LAMPLIGHT Co., Ltd.
+C	1493	TEGAM, Inc.
+C	1494	Zhuhai Jieli technology Co.,Ltd
+C	1495	modum.io AG
+C	1496	Farm Jenny LLC
+C	1497	Toyo Electronics Corporation
+C	1498	Applied Neural Research Corp
+C	1499	Avid Identification Systems, Inc.
+C	1500	Petronics Inc.
+C	1501	essentim GmbH
+C	1502	QT Medical INC.
+C	1503	VIRTUALCLINIC.DIRECT LIMITED
+C	1504	Viper Design LLC
+C	1505	Human, Incorporated
+C	1506	stAPPtronics GmbH
+C	1507	Elemental Machines, Inc.
+C	1508	Taiyo Yuden Co., Ltd
+C	1509	INEO ENERGY& SYSTEMS
+C	1510	Motion Instruments Inc.
+C	1511	PressurePro
+C	1512	COWBOY
+C	1513	iconmobile GmbH
+C	1514	ACS-Control-System GmbH
+C	1515	Bayerische Motoren Werke AG
+C	1516	Gycom Svenska AB
+C	1517	Fuji Xerox Co., Ltd
+C	1519	SIKOM AS
+C	1520	beken
+C	1521	The Linux Foundation
+C	1522	Try and E CO.,LTD.
+C	1523	SeeScan
+C	1524	Clearity, LLC
+C	1525	GS TAG
+C	1526	DPTechnics
+C	1527	TRACMO, INC.
+C	1528	Anki Inc.
+C	1529	Hagleitner Hygiene International GmbH
+C	1530	Konami Sports Life Co., Ltd.
+C	1531	Arblet Inc.
+C	1532	Masbando GmbH
+C	1533	Innoseis
+C	1534	Niko nv
+C	1535	Wellnomics Ltd
+C	1536	iRobot Corporation
+C	1537	Schrader Electronics
+C	1538	Geberit International AG
+C	1539	Fourth Evolution Inc
+C	1541	FMW electronic Futterer u. Maier-Wolf OHG
+C	1542	John Deere
+C	1543	Rookery Technology Ltd
+C	1544	KeySafe-Cloud
+C	1545	BUCHI Labortechnik AG
+C	1546	IQAir AG
+C	1547	Triax Technologies Inc
+C	1548	Vuzix Corporation
+C	1549	TDK Corporation
+C	1550	Blueair AB
+C	1551	Signify Netherlands B.V.
+C	1552	ADH GUARDIAN USA LLC
+C	1553	Beurer GmbH
+C	1554	Playfinity AS
+C	1555	Hans Dinslage GmbH
+C	1556	OnAsset Intelligence, Inc.
+C	1557	INTER ACTION Corporation
+C	1558	OS42 UG (haftungsbeschraenkt)
+C	1560	Audio-Technica Corporation
+C	1561	Six Guys Labs, s.r.o.
+C	1562	R.W. Beckett Corporation
+C	1563	silex technology, inc.
+C	1564	Univations Limited
+C	1565	SENS Innovation ApS
+C	1566	Diamond Kinetics, Inc.
+C	1567	Phrame Inc.
+C	1568	Forciot Oy
+C	1569	Noordung d.o.o.
+C	1570	Beam Labs, LLC
+C	1572	Biovotion AG
+C	1573	Square Panda, Inc.
+C	1574	Amplifico
+C	1575	WEG S.A.
+C	1576	Ensto Oy
+C	1577	PHONEPE PVT LTD
+C	1579	MinebeaMitsumi Inc.
+C	1580	ASPion GmbH
+C	1581	Vossloh-Schwabe Deutschland GmbH
+C	1582	Procept
+C	1583	ONKYO Corporation
+C	1584	Asthrea D.O.O.
+C	1585	Fortiori Design LLC
+C	1586	Hugo Muller GmbH & Co KG
+C	1587	Wangi Lai PLT
+C	1588	Fanstel Corp
+C	1589	Crookwood
+C	1590	ELECTRONICA INTEGRAL DE SONIDO S.A.
+C	1591	GiP Innovation Tools GmbH
+C	1592	LX SOLUTIONS PTY LIMITED
+C	1593	Shenzhen Minew Technologies Co., Ltd.
+C	1594	Prolojik Limited
+C	1595	Kromek Group Plc
+C	1596	Contec Medical Systems Co., Ltd.
+C	1597	Xradio Technology Co.,Ltd.
+C	1598	The Indoor Lab, LLC
+C	1599	LDL TECHNOLOGY
+C	1600	Dish Network LLC
+C	1601	Revenue Collection Systems FRANCE SAS
+C	1602	Bluetrum Technology Co.,Ltd
+C	1603	makita corporation
+C	1604	Apogee Instruments
+C	1605	BM3
+C	1606	SGV Group Holding GmbH & Co. KG
+C	1607	MED-EL
+C	1608	Ultune Technologies
+C	1609	Ryeex Technology Co.,Ltd.
+C	1610	Open Research Institute, Inc.
+C	1611	Scale-Tec, Ltd
+C	1612	Zumtobel Group AG
+C	1613	iLOQ Oy
+C	1614	KRUXWorks Technologies Private Limited
+C	1615	Digital Matter Pty Ltd
+C	1616	Coravin, Inc.
+C	1617	Stasis Labs, Inc.
+C	1618	ITZ Innovations- und Technologiezentrum GmbH
+C	1619	Meggitt SA
+C	1620	Ledlenser GmbH & Co. KG
+C	1621	Renishaw PLC
+C	1622	ZhuHai AdvanPro Technology Company Limited
+C	1623	Meshtronix Limited
+C	1624	Payex Norge AS
+C	1625	UnSeen Technologies Oy
+C	1626	Marshall Group AB
+C	1627	Sesam Solutions BV
+C	1628	PixArt Imaging Inc.
+C	1629	Panduit Corp.
+C	1630	Alo AB
+C	1631	Ricoh Company Ltd
+C	1632	RTC Industries, Inc.
+C	1633	Mode Lighting Limited
+C	1634	Particle Industries, Inc.
+C	1635	Advanced Telemetry Systems, Inc.
+C	1636	RHA TECHNOLOGIES LTD
+C	1637	Pure International Limited
+C	1638	WTO Werkzeug-Einrichtungen GmbH
+C	1640	Bleb Technology srl
+C	1641	Livanova USA, Inc.
+C	1642	Brady Worldwide Inc.
+C	1643	DewertOkin GmbH
+C	1644	Ztove ApS
+C	1645	Venso EcoSolutions AB
+C	1646	Eurotronik Kranj d.o.o.
+C	1647	Hug Technology Ltd
+C	1648	Gema Switzerland GmbH
+C	1649	Buzz Products Ltd.
+C	1650	Kopi
+C	1651	Innova Ideas Limited
+C	1652	BeSpoon
+C	1654	Expai Solutions Private Limited
+C	1655	Innovation First, Inc.
+C	1656	SABIK Offshore GmbH
+C	1657	4iiii Innovations Inc.
+C	1658	The Energy Conservatory, Inc.
+C	1659	I.FARM, INC.
+C	1660	Tile, Inc.
+C	1661	Form Athletica Inc.
+C	1663	NETGRID S.N.C. DI BISSOLI MATTEO, CAMPOREALE SIMONE, TOGNETTI FEDERICO
+C	1664	Mannkind Corporation
+C	1665	Trade FIDES a.s.
+C	1666	Photron Limited
+C	1667	Eltako GmbH
+C	1668	Dermalapps, LLC
+C	1669	Greenwald Industries
+C	1670	inQs Co., Ltd.
+C	1671	Cherry GmbH
+C	1672	Amsted Digital Solutions Inc.
+C	1673	Tacx b.v.
+C	1674	Raytac Corporation
+C	1675	Jiangsu Teranovo Tech Co., Ltd.
+C	1678	Razer Inc.
+C	1679	JRM Group Limited
+C	1680	Eccrine Systems, Inc.
+C	1681	Curie Point AB
+C	1682	Georg Fischer AG
+C	1683	Hach - Danaher
+C	1684	T&A Laboratories LLC
+C	1685	Koki Holdings Co., Ltd.
+C	1686	Gunakar Private Limited
+C	1687	Stemco Products Inc
+C	1688	Wood IT Security, LLC
+C	1689	RandomLab SAS
+C	1690	Adero, Inc.
+C	1691	Dragonchip Limited
+C	1692	Noomi AB
+C	1694	Delta Electronics, Inc.
+C	1695	FlowMotion Technologies AS
+C	1696	OBIQ Location Technology Inc.
+C	1697	Cardo Systems, Ltd
+C	1698	Globalworx GmbH
+C	1699	Nymbus, LLC
+C	1700	LIMNO Co. Ltd.
+C	1701	TEKZITEL PTY LTD
+C	1702	Roambee Corporation
+C	1703	Chipsea Technologies (ShenZhen) Corp.
+C	1704	GD Midea Air-Conditioning Equipment Co., Ltd.
+C	1705	Soundmax Electronics Limited
+C	1706	Produal Oy
+C	1707	HMS Industrial Networks AB
+C	1708	Ingchips Technology Co., Ltd.
+C	1709	InnovaSea Systems Inc.
+C	1710	SenseQ Inc.
+C	1711	Shoof Technologies
+C	1712	BRK Brands, Inc.
+C	1713	SimpliSafe, Inc.
+C	1714	Tussock Innovation 2013 Limited
+C	1716	Sencilion Oy
+C	1717	Wabilogic Ltd.
+C	1718	Sociometric Solutions, Inc.
+C	1719	iCOGNIZE GmbH
+C	1720	ShadeCraft, Inc
+C	1721	Beflex Inc.
+C	1722	Beaconzone Ltd
+C	1723	Leaftronix Analogic Solutions Private Limited
+C	1724	TWS Srl
+C	1725	ABB Oy
+C	1726	HitSeed Oy
+C	1728	CAME S.p.A.
+C	1729	Alarm.com Holdings, Inc
+C	1730	Measurlogic Inc.
+C	1731	King I Electronics.Co.,Ltd
+C	1732	Dream Labs GmbH
+C	1733	Urban Compass, Inc
+C	1734	Simm Tronic Limited
+C	1736	Storz & Bickel GmbH & Co. KG
+C	1737	MYLAPS B.V.
+C	1738	Shenzhen Zhongguang Infotech Technology Development Co., Ltd
+C	1739	Dyeware, LLC
+C	1740	Dongguan SmartAction Technology Co.,Ltd.
+C	1741	DIG Corporation
+C	1742	FIOR & GENTZ
+C	1744	Etekcity Corporation
+C	1745	Meyer Sound Laboratories, Incorporated
+C	1746	CeoTronics AG
+C	1749	Sensirion AG
+C	1750	JCT Healthcare Pty Ltd
+C	1751	FUBA Automotive Electronics GmbH
+C	1752	AW Company
+C	1753	Shanghai Mountain View Silicon Co.,Ltd.
+C	1754	Zliide Technologies ApS
+C	1755	Automatic Labs, Inc.
+C	1756	Industrial Network Controls, LLC
+C	1757	Intellithings Ltd.
+C	1758	Navcast, Inc.
+C	1759	HLI Solutions Inc.
+C	1760	Avaya Inc.
+C	1761	Milestone AV Technologies LLC
+C	1762	Alango Technologies Ltd
+C	1763	Spinlock Ltd
+C	1764	Aluna
+C	1765	OPTEX CO.,LTD.
+C	1766	NIHON DENGYO KOUSAKU
+C	1767	VELUX A/S
+C	1768	Almendo Technologies GmbH
+C	1769	Zmartfun Electronics, Inc.
+C	1770	SafeLine Sweden AB
+C	1771	Houston Radar LLC
+C	1773	J Neades Ltd
+C	1775	ALCARE Co., Ltd.
+C	1776	Chargy Technologies, SL
+C	1777	Shibutani Co., Ltd.
+C	1778	Trapper Data AB
+C	1779	Alfred International Inc.
+C	1780	Touché Technology Ltd
+C	1781	Vigil Technologies Inc.
+C	1782	Vitulo Plus BV
+C	1783	WILKA Schliesstechnik GmbH
+C	1784	BodyPlus Technology Co.,Ltd
+C	1785	happybrush GmbH
+C	1786	Enequi AB
+C	1787	Sartorius AG
+C	1788	Tom Communication Industrial Co.,Ltd.
+C	1789	ESS Embedded System Solutions Inc.
+C	1790	Mahr GmbH
+C	1791	Redpine Signals Inc
+C	1792	TraqFreq LLC
+C	1793	PAFERS TECH
+C	1794	Akciju sabiedriba "SAF TEHNIKA"
+C	1795	Beijing Jingdong Century Trading Co., Ltd.
+C	1796	JBX Designs Inc.
+C	1797	AB Electrolux
+C	1798	Wernher von Braun Center for ASdvanced Research
+C	1799	Essity Hygiene and Health Aktiebolag
+C	1800	Be Interactive Co., Ltd
+C	1801	Carewear Corp.
+C	1803	Element Products, Inc.
+C	1804	Beijing Winner Microelectronics Co.,Ltd
+C	1805	SmartSnugg Pty Ltd
+C	1806	FiveCo Sarl
+C	1807	California Things Inc.
+C	1808	Audiodo AB
+C	1809	ABAX AS
+C	1810	Bull Group Company Limited
+C	1811	Respiri Limited
+C	1812	MindPeace Safety LLC
+C	1813	MBARC LABS Inc
+C	1814	Altonics
+C	1816	IDIBAIX enginneering
+C	1817	COREIOT PTY LTD
+C	1818	REVSMART WEARABLE HK CO LTD
+C	1819	Precor
+C	1820	F5 Sports, Inc
+C	1821	exoTIC Systems
+C	1822	DONGGUAN HELE ELECTRONICS CO., LTD
+C	1823	Dongguan Liesheng Electronic Co.Ltd
+C	1824	Oculeve, Inc.
+C	1825	Clover Network, Inc.
+C	1826	Xiamen Eholder Electronics Co.Ltd
+C	1827	Ford Motor Company
+C	1828	Guangzhou SuperSound Information Technology Co.,Ltd
+C	1829	Tedee Sp. z o.o.
+C	1830	PHC Corporation
+C	1832	Eli Lilly and Company
+C	1833	SwaraLink Technologies
+C	1834	JMR embedded systems GmbH
+C	1835	Bitkey Inc.
+C	1836	GWA Hygiene GmbH
+C	1837	Safera Oy
+C	1838	Open Platform Systems LLC
+C	1839	OnePlus Electronics (Shenzhen) Co., Ltd.
+C	1840	Wildlife Acoustics, Inc.
+C	1841	ABLIC Inc.
+C	1842	Dairy Tech, LLC
+C	1843	Iguanavation, Inc.
+C	1844	DiUS Computing Pty Ltd
+C	1845	UpRight Technologies LTD
+C	1846	Luna XIO, Inc.
+C	1847	LLC Navitek
+C	1848	Glass Security Pte Ltd
+C	1849	Jiangsu Qinheng Co., Ltd.
+C	1850	Chandler Systems Inc.
+C	1851	Fantini Cosmi s.p.a.
+C	1853	Beijing Hao Heng Tian Tech Co., Ltd.
+C	1854	Bluepack S.R.L.
+C	1855	Beijing Unisoc Technologies Co., Ltd.
+C	1857	MAC SRL
+C	1858	DML LLC
+C	1859	Sanofi
+C	1860	SOCOMEC
+C	1861	WIZNOVA, Inc.
+C	1862	Seitec Elektronik GmbH
+C	1863	OR Technologies Pty Ltd
+C	1864	GuangZhou KuGou Computer Technology Co.Ltd
+C	1865	DIAODIAO (Beijing) Technology Co., Ltd.
+C	1866	Illusory Studios LLC
+C	1867	Sarvavid Software Solutions LLP
+C	1869	Amtech Systems, LLC
+C	1870	EAGLE DETECTION SA
+C	1871	MEDIATECH S.R.L.
+C	1872	Hamilton Professional Services of Canada Incorporated
+C	1873	Changsha JEMO IC Design Co.,Ltd
+C	1874	Elatec GmbH
+C	1875	JLG Industries, Inc.
+C	1876	Michael Parkin
+C	1877	Brother Industries, Ltd
+C	1878	Lumens For Less, Inc
+C	1879	ELA Innovation
+C	1880	umanSense AB
+C	1881	Shanghai InGeek Cyber Security Co., Ltd.
+C	1882	HARMAN CO.,LTD.
+C	1883	Smart Sensor Devices AB
+C	1884	Antitronics Inc.
+C	1885	RHOMBUS SYSTEMS, INC.
+C	1886	Katerra Inc.
+C	1887	Remote Solution Co., LTD.
+C	1888	Vimar SpA
+C	1889	Mantis Tech LLC
+C	1890	TerOpta Ltd
+C	1891	PIKOLIN S.L.
+C	1892	WWZN Information Technology Company Limited
+C	1893	Voxx International
+C	1894	ART AND PROGRAM, INC.
+C	1895	NITTO DENKO ASIA TECHNICAL CENTRE PTE. LTD.
+C	1896	Peloton Interactive Inc.
+C	1897	Force Impact Technologies
+C	1898	Dmac Mobile Developments, LLC
+C	1899	Engineered Medical Technologies
+C	1900	Noodle Technology inc
+C	1901	Graesslin GmbH
+C	1902	WuQi technologies, Inc.
+C	1903	Successful Endeavours Pty Ltd
+C	1904	InnoCon Medical ApS
+C	1905	Corvex Connected Safety
+C	1906	Thirdwayv Inc.
+C	1908	C-MAX Asia Limited
+C	1909	4eBusiness GmbH
+C	1910	Cyber Transport Control GmbH
+C	1911	Cue
+C	1912	KOAMTAC INC.
+C	1913	Loopshore Oy
+C	1914	Niruha Systems Private Limited
+C	1916	radius co., ltd.
+C	1917	Sensority, s.r.o.
+C	1918	Sparkage Inc.
+C	1919	Glenview Software Corporation
+C	1920	Finch Technologies Ltd.
+C	1921	Qingping Technology (Beijing) Co., Ltd.
+C	1922	DeviceDrive AS
+C	1923	ESEMBER LIMITED LIABILITY COMPANY
+C	1924	audifon GmbH & Co. KG
+C	1925	O2 Micro, Inc.
+C	1928	BubblyNet, LLC
+C	1929	PCB Piezotronics, Inc.
+C	1930	The Wildflower Foundation
+C	1931	Optikam Tech Inc.
+C	1932	MINIBREW HOLDING B.V
+C	1933	Cybex GmbH
+C	1934	FUJIMIC NIIGATA, INC.
+C	1935	Hanna Instruments, Inc.
+C	1936	KOMPAN A/S
+C	1937	Scosche Industries, Inc.
+C	1938	Cricut, Inc.
+C	1939	AEV spol. s r.o.
+C	1940	The Coca-Cola Company
+C	1941	GASTEC CORPORATION
+C	1942	StarLeaf Ltd
+C	1943	Water-i.d. GmbH
+C	1944	HoloKit, Inc.
+C	1945	PlantChoir Inc.
+C	1946	GuangDong Oppo Mobile Telecommunications Corp., Ltd.
+C	1947	CST ELECTRONICS (PROPRIETARY) LIMITED
+C	1948	Sky UK Limited
+C	1949	Digibale Pty Ltd
+C	1950	Smartloxx GmbH
+C	1951	Pune Scientific LLP
+C	1952	Regent Beleuchtungskorper AG
+C	1954	Roku, Inc.
+C	1956	Xiamen Mage Information Technology Co., Ltd.
+C	1957	RAB Lighting, Inc.
+C	1958	Musen Connect, Inc.
+C	1959	Zume, Inc.
+C	1960	conbee GmbH
+C	1961	Bruel & Kjaer Sound & Vibration
+C	1962	The Kroger Co.
+C	1963	Granite River Solutions, Inc.
+C	1964	LoupeDeck Oy
+C	1965	New H3C Technologies Co.,Ltd
+C	1966	Aurea Solucoes Tecnologicas Ltda.
+C	1967	Hong Kong Bouffalo Lab Limited
+C	1968	GV Concepts Inc.
+C	1969	Thomas Dynamics, LLC
+C	1970	Moeco IOT Inc.
+C	1971	2N TELEKOMUNIKACE a.s.
+C	1972	Hormann KG Antriebstechnik
+C	1973	CRONO CHIP, S.L.
+C	1974	Soundbrenner Limited
+C	1975	ETABLISSEMENTS GEORGES RENAULT
+C	1976	iSwip
+C	1978	Battery-Biz Inc.
+C	1979	EPIC S.R.L.
+C	1981	Genedrive Diagnostics Ltd
+C	1982	Axentia Technologies AB
+C	1983	REGULA Ltd.
+C	1984	Biral AG
+C	1986	Radinn AB
+C	1987	CIMTechniques, Inc.
+C	1988	Johnson Health Tech NA
+C	1989	June Life, Inc.
+C	1990	Bluenetics GmbH
+C	1991	iaconicDesign Inc.
+C	1992	WRLDS Creations AB
+C	1993	Skullcandy, Inc.
+C	1995	West Pharmaceutical Services, Inc.
+C	1996	Barnacle Systems Inc.
+C	1997	Smart Wave Technologies Canada Inc
+C	1998	Shanghai Top-Chip Microelectronics Tech. Co., LTD
+C	1999	NeoSensory, Inc.
+C	2000	Hangzhou Tuya Information  Technology Co., Ltd
+C	2001	Shanghai Panchip Microelectronics Co., Ltd
+C	2002	React Accessibility Limited
+C	2003	LIVNEX Co.,Ltd.
+C	2004	Kano Computing Limited
+C	2005	hoots classic GmbH
+C	2006	ecobee Inc.
+C	2007	Nanjing Qinheng Microelectronics Co., Ltd
+C	2008	SOLUTIONS AMBRA INC.
+C	2009	Micro-Design, Inc.
+C	2010	STARLITE Co., Ltd.
+C	2011	Remedee Labs
+C	2012	ThingOS GmbH & Co KG
+C	2013	Linear Circuits
+C	2014	Unlimited Engineering SL
+C	2015	Snap-on Incorporated
+C	2016	Edifier International Limited
+C	2018	Alfred Kaercher SE & Co. KG
+C	2019	Airoha Technology Corp.
+C	2020	Geeksme S.L.
+C	2021	Minut, Inc.
+C	2022	Waybeyond Limited
+C	2023	Komfort IQ, Inc.
+C	2024	Packetcraft, Inc.
+C	2025	Häfele GmbH & Co KG
+C	2026	ShapeLog, Inc.
+C	2027	NOVABASE S.R.L.
+C	2028	Frecce LLC
+C	2029	Joule IQ, INC.
+C	2030	KidzTek LLC
+C	2031	Aktiebolaget Sandvik Coromant
+C	2032	e-moola.com Pty Ltd
+C	2033	Zimi Innovations Pty Ltd
+C	2034	SERENE GROUP, INC
+C	2035	DIGISINE ENERGYTECH CO. LTD.
+C	2036	MEDIRLAB Orvosbiologiai Fejleszto Korlatolt Felelossegu Tarsasag
+C	2037	Byton North America Corporation
+C	2038	Shenzhen TonliScience and Technology Development Co.,Ltd
+C	2039	Cesar Systems Ltd.
+C	2040	quip NYC Inc.
+C	2042	Klipsch Group, Inc.
+C	2043	Access Co., Ltd
+C	2044	Renault SA
+C	2045	JSK CO., LTD.
+C	2046	BIROTA
+C	2047	maxon motor ltd.
+C	2048	Optek
+C	2049	CRONUS ELECTRONICS LTD
+C	2050	NantSound, Inc.
+C	2051	Domintell s.a.
+C	2052	Andon Health Co.,Ltd
+C	2053	Urbanminded Ltd
+C	2054	TYRI Sweden AB
+C	2055	ECD Electronic Components GmbH Dresden
+C	2056	SISTEMAS KERN, SOCIEDAD ANÓMINA
+C	2057	Trulli Audio
+C	2058	Altaneos
+C	2059	Nanoleaf Canada Limited
+C	2060	Ingy B.V.
+C	2061	Azbil Co.
+C	2062	TATTCOM LLC
+C	2063	Paradox Engineering SA
+C	2064	LECO Corporation
+C	2065	Becker Antriebe GmbH
+C	2066	Mstream Technologies., Inc.
+C	2067	Flextronics International USA Inc.
+C	2068	Ossur hf.
+C	2069	SKC Inc
+C	2070	SPICA SYSTEMS LLC
+C	2071	Wangs Alliance Corporation
+C	2072	tatwah SA
+C	2073	Hunter Douglas Inc
+C	2074	Shenzhen Conex
+C	2075	DIM3
+C	2076	Bobrick Washroom Equipment, Inc.
+C	2077	Potrykus Holdings and Development LLC
+C	2078	iNFORM Technology GmbH
+C	2079	eSenseLab LTD
+C	2080	Brilliant Home Technology, Inc.
+C	2081	INOVA Geophysical, Inc.
+C	2082	adafruit industries
+C	2084	8Power Limited
+C	2085	CME PTE. LTD.
+C	2086	Hyundai Motor Company
+C	2087	Kickmaker
+C	2088	Shanghai Suisheng Information Technology Co., Ltd.
+C	2089	HEXAGON METROLOGY DIVISION ROMER
+C	2090	Mitutoyo Corporation
+C	2091	shenzhen fitcare electronics Co.,Ltd
+C	2092	INGICS TECHNOLOGY CO., LTD.
+C	2093	INCUS PERFORMANCE LTD.
+C	2094	ABB S.p.A.
+C	2095	Blippit AB
+C	2097	Foxble, LLC
+C	2098	Intermotive,Inc.
+C	2099	Conneqtech B.V.
+C	2100	RIKEN KEIKI CO., LTD.,
+C	2101	Canopy Growth Corporation
+C	2102	Bitwards Oy
+C	2103	vivo Mobile Communication Co., Ltd.
+C	2104	Etymotic Research, Inc.
+C	2105	A puissance 3
+C	2106	BPW Bergische Achsen Kommanditgesellschaft
+C	2107	Piaggio Fast Forward
+C	2108	BeerTech LTD
+C	2109	Tokenize, Inc.
+C	2110	Zorachka LTD
+C	2111	D-Link Corp.
+C	2112	Down Range Systems LLC
+C	2113	General Luminaire (Shanghai) Co., Ltd.
+C	2114	Tangshan HongJia electronic technology co., LTD.
+C	2115	FRAGRANCE DELIVERY TECHNOLOGIES LTD
+C	2116	Pepperl + Fuchs GmbH
+C	2117	Dometic Corporation
+C	2118	USound GmbH
+C	2119	DNANUDGE LIMITED
+C	2120	JUJU JOINTS CANADA CORP.
+C	2121	Dopple Technologies B.V.
+C	2122	ARCOM
+C	2123	Biotechware SRL
+C	2124	ORSO Inc.
+C	2125	SafePort
+C	2126	Carol Cole Company
+C	2127	Embedded Fitness B.V.
+C	2128	Yealink (Xiamen) Network Technology Co.,LTD
+C	2129	Subeca, Inc.
+C	2130	Cognosos, Inc.
+C	2131	Pektron Group Limited
+C	2132	Tap Sound System
+C	2133	Helios Sports, Inc.
+C	2134	Canopy Growth Corporation
+C	2135	Parsyl Inc
+C	2136	SOUNDBOKS
+C	2137	BlueUp
+C	2138	DAKATECH
+C	2139	Nisshinbo Micro Devices Inc.
+C	2140	ACOS CO.,LTD.
+C	2141	Guilin Zhishen Information Technology Co.,Ltd.
+C	2142	Krog Systems LLC
+C	2144	Alflex Products B.V.
+C	2145	SmartSensor Labs Ltd
+C	2146	SmartDrive
+C	2147	Yo-tronics Technology Co., Ltd.
+C	2148	Rafaelmicro
+C	2149	Emergency Lighting Products Limited
+C	2150	LAONZ Co.,Ltd
+C	2151	Western Digital Techologies, Inc.
+C	2152	WIOsense GmbH & Co. KG
+C	2153	EVVA Sicherheitstechnologie GmbH
+C	2154	Odic Incorporated
+C	2155	Pacific Track, LLC
+C	2156	Revvo Technologies, Inc.
+C	2157	Biometrika d.o.o.
+C	2158	Vorwerk Elektrowerke GmbH & Co. KG
+C	2159	Trackunit A/S
+C	2160	Wyze Labs, Inc
+C	2161	Dension Elektronikai Kft.
+C	2162	11 Health & Technologies Limited
+C	2163	Innophase Incorporated
+C	2164	Treegreen Limited
+C	2165	Berner International LLC
+C	2166	SmartResQ ApS
+C	2167	Valtech
+C	2168	The Chamberlain Group, Inc.
+C	2169	MIZUNO Corporation
+C	2170	ZRF, LLC
+C	2171	BYSTAMP
+C	2172	Crosscan GmbH
+C	2173	Konftel AB
+C	2174	1bar.net Limited
+C	2175	Phillips Connect Technologies LLC
+C	2176	imagiLabs AB
+C	2177	Optalert
+C	2178	PSYONIC, Inc.
+C	2179	Wintersteiger AG
+C	2180	Controlid Industria, Comercio de Hardware e Servicos de Tecnologia Ltda
+C	2182	Movella Technologies B.V.
+C	2183	Hydro-Gear Limited Partnership
+C	2184	EnPointe Fencing Pty Ltd
+C	2185	XANTHIO
+C	2186	sclak s.r.l.
+C	2187	Tricorder Arraay Technologies LLC
+C	2188	GB Solution co.,Ltd
+C	2189	Soliton Systems K.K.
+C	2191	Tait International Limited
+C	2192	NICHIEI INTEC CO., LTD.
+C	2193	SmartWireless GmbH & Co. KG
+C	2194	Ingenieurbuero Birnfeld UG (haftungsbeschraenkt)
+C	2195	Maytronics Ltd
+C	2196	EPIFIT
+C	2197	Gimer medical
+C	2198	Nokian Renkaat Oyj
+C	2199	Current Lighting Solutions LLC
+C	2201	SFS unimarket AG
+C	2202	Private limited company "Teltonika"
+C	2203	Saucon Technologies
+C	2204	Embedded Devices Co. Company
+C	2205	J-J.A.D.E. Enterprise LLC
+C	2206	i-SENS, inc.
+C	2207	Witschi Electronic Ltd
+C	2208	Aclara Technologies LLC
+C	2209	EXEO TECH CORPORATION
+C	2210	Epic Systems Co., Ltd.
+C	2211	Hoffmann SE
+C	2212	Realme Chongqing Mobile Telecommunications Corp., Ltd.
+C	2214	Intelligenceworks Inc.
+C	2215	TGR 1.618 Limited
+C	2216	Shanghai Kfcube Inc
+C	2217	Fraunhofer IIS
+C	2218	SZ DJI TECHNOLOGY CO.,LTD
+C	2219	Coburn Technology, LLC
+C	2220	Topre Corporation
+C	2221	Kayamatics Limited
+C	2222	Moticon ReGo AG
+C	2223	Polidea Sp. z o.o.
+C	2224	Trivedi Advanced Technologies LLC
+C	2225	CORE|vision BV
+C	2226	PF SCHWEISSTECHNOLOGIE GMBH
+C	2227	IONIQ Skincare GmbH & Co. KG
+C	2228	Sengled Co., Ltd.
+C	2230	Boehringer Ingelheim Vetmedica GmbH
+C	2231	ABB Inc
+C	2232	Check Technology Solutions LLC
+C	2233	U-Shin Ltd.
+C	2234	HYPER ICE, INC.
+C	2235	Tokai-rika co.,ltd.
+C	2236	Prevayl Limited
+C	2237	bf1systems limited
+C	2238	ubisys technologies GmbH
+C	2239	SIRC Co., Ltd.
+C	2240	Accent Advanced Systems SLU
+C	2241	Rayden.Earth LTD
+C	2242	Lindinvent AB
+C	2243	CHIPOLO d.o.o.
+C	2245	J. Wagner GmbH
+C	2247	Monadnock Systems Ltd.
+C	2248	Liteboxer Technologies Inc.
+C	2249	Noventa AG
+C	2250	Nubia Technology Co.,Ltd.
+C	2251	JT INNOVATIONS LIMITED
+C	2252	TGM TECHNOLOGY CO., LTD.
+C	2253	ifly
+C	2254	ZIMI CORPORATION
+C	2255	betternotstealmybike UG (with limited liability)
+C	2256	ESTOM Infotech Kft.
+C	2257	Sensovium Inc.
+C	2258	Virscient Limited
+C	2259	Novel Bits, LLC
+C	2260	ADATA Technology Co., LTD.
+C	2261	KEYes
+C	2263	Inovonics Corp
+C	2264	WARES
+C	2265	Pointr Labs Limited
+C	2266	Miridia Technology Incorporated
+C	2267	Tertium Technology
+C	2268	SHENZHEN AUKEY E BUSINESS CO., LTD
+C	2269	code-Q
+C	2270	TE Connectivity Corporation
+C	2271	IRIS OHYAMA CO.,LTD.
+C	2272	Philia Technology
+C	2273	KOZO KEIKAKU ENGINEERING Inc.
+C	2274	Shenzhen Simo Technology co. LTD
+C	2275	Republic Wireless, Inc.
+C	2276	Rashidov ltd
+C	2277	Crowd Connected Ltd
+C	2278	Eneso Tecnologia de Adaptacion S.L.
+C	2279	Barrot Technology Co.,Ltd.
+C	2280	Naonext
+C	2281	Taiwan Intelligent Home Corp.
+C	2282	COWBELL ENGINEERING CO.,LTD.
+C	2283	Beijing Big Moment Technology Co., Ltd.
+C	2284	Denso Corporation
+C	2285	IMI Hydronic Engineering International SA
+C	2286	Askey Computer Corp.
+C	2287	Cumulus Digital Systems, Inc
+C	2288	Joovv, Inc.
+C	2289	The L.S. Starrett Company
+C	2290	Microoled
+C	2291	PSP - Pauli Services & Products GmbH
+C	2292	Kodimo Technologies Company Limited
+C	2293	Tymtix Technologies Private Limited
+C	2294	Dermal Photonics Corporation
+C	2295	MTD Products Inc & Affiliates
+C	2296	instagrid GmbH
+C	2297	Spacelabs Medical Inc.
+C	2299	Darkglass Electronics Oy
+C	2300	Hill-Rom
+C	2301	BioIntelliSense, Inc.
+C	2302	Ketronixs Sdn Bhd
+C	2303	Plastimold Products, Inc
+C	2304	Beijing Zizai Technology Co., LTD.
+C	2305	Lucimed
+C	2306	TSC Auto-ID Technology Co., Ltd.
+C	2307	DATAMARS, Inc.
+C	2308	SUNCORPORATION
+C	2309	Yandex Services AG
+C	2310	Scope Logistical Solutions
+C	2311	User Hello, LLC
+C	2312	Pinpoint Innovations Limited
+C	2313	70mai Co.,Ltd.
+C	2314	Zhuhai Hoksi Technology CO.,LTD
+C	2315	EMBR labs, INC
+C	2316	Radiawave Technologies Co.,Ltd.
+C	2318	OPTIMUSIOT TECH LLP
+C	2319	VC Inc.
+C	2320	ASR Microelectronics (Shanghai) Co., Ltd.
+C	2321	Douglas Lighting Controls Inc.
+C	2322	Nerbio Medical Software Platforms Inc
+C	2323	Braveheart Wireless, Inc.
+C	2324	INEO-SENSE
+C	2325	Honda Motor Co., Ltd.
+C	2326	Ambient Sensors LLC
+C	2327	ASR Microelectronics(ShenZhen)Co., Ltd.
+C	2329	NO SMD LIMITED
+C	2330	Albertronic BV
+C	2331	Luminostics, Inc.
+C	2332	Oblamatik AG
+C	2333	Innokind, Inc.
+C	2334	Melbot Studios, Sociedad Limitada
+C	2335	Myzee Technology
+C	2337	KAHA PTE. LTD.
+C	2338	Shanghai MXCHIP Information Technology Co., Ltd.
+C	2339	JSB TECH PTE LTD
+C	2341	Yukai Engineering Inc.
+C	2342	Gooligum Technologies Pty Ltd
+C	2343	ROOQ GmbH
+C	2344	AiRISTA
+C	2345	Qingdao Haier Technology Co., Ltd.
+C	2346	Sappl Verwaltungs- und Betriebs GmbH
+C	2347	TekHome
+C	2348	PCI Private Limited
+C	2349	Leggett & Platt, Incorporated
+C	2350	PS GmbH
+C	2351	C.O.B.O. SpA
+C	2352	James Walker RotaBolt Limited
+C	2353	BREATHINGS Co., Ltd.
+C	2355	SRAM
+C	2356	KiteSpring Inc.
+C	2357	Reconnect, Inc.
+C	2358	Elekon AG
+C	2359	RealThingks GmbH
+C	2360	Henway Technologies, LTD.
+C	2361	ASTEM Co.,Ltd.
+C	2362	LinkedSemi Microelectronics (Xiamen) Co., Ltd
+C	2363	ENSESO LLC
+C	2364	Xenoma Inc.
+C	2365	Adolf Wuerth GmbH & Co KG
+C	2366	Catalyft Labs, Inc.
+C	2367	JEPICO Corporation
+C	2368	Hero Workout GmbH
+C	2369	Rivian Automotive, LLC
+C	2370	TRANSSION HOLDINGS LIMITED
+C	2372	Agitron d.o.o.
+C	2373	Globe (Jiangsu) Co., Ltd
+C	2374	AMC International Alfa Metalcraft Corporation AG
+C	2375	First Light Technologies Ltd.
+C	2376	Wearable Link Limited
+C	2377	Metronom Health Europe
+C	2378	Zwift, Inc.
+C	2379	Kindeva Drug Delivery L.P.
+C	2380	GimmiSys GmbH
+C	2381	tkLABS INC.
+C	2382	PassiveBolt, Inc.
+C	2383	Limited Liability Company "Mikrotikls"
+C	2384	Capetech
+C	2385	PPRS
+C	2386	Apptricity Corporation
+C	2387	LogiLube, LLC
+C	2388	Julbo
+C	2389	Breville Group
+C	2390	Kerlink
+C	2391	Ohsung Electronics
+C	2392	ZTE Corporation
+C	2393	HerdDogg, Inc
+C	2395	Lismore Instruments Limited
+C	2396	LogiLube, LLC
+C	2397	Electronic Theatre Controls
+C	2398	BioEchoNet inc.
+C	2399	NUANCE HEARING LTD
+C	2400	Sena Technologies Inc.
+C	2401	Linkura AB
+C	2402	GL Solutions K.K.
+C	2403	Moonbird BV
+C	2404	Countrymate Technology Limited
+C	2405	Asahi Kasei Corporation
+C	2406	PointGuard, LLC
+C	2407	Neo Materials and Consulting Inc.
+C	2408	Actev Motors, Inc.
+C	2409	Woan Technology (Shenzhen) Co., Ltd.
+C	2410	dricos, Inc.
+C	2411	Guide ID B.V.
+C	2413	Gunwerks, LLC
+C	2414	Band Industries, inc.
+C	2416	IBA Dosimetry GmbH
+C	2417	GA
+C	2419	Popit Oy
+C	2420	ABEYE
+C	2421	BlueIOT(Beijing) Technology Co.,Ltd
+C	2422	Fauna Audio GmbH
+C	2423	TOYOTA motor corporation
+C	2424	ZifferEins GmbH & Co. KG
+C	2425	BIOTRONIK SE & Co. KG
+C	2426	CORE CORPORATION
+C	2427	CTEK Sweden AB
+C	2428	Thorley Industries, LLC
+C	2429	CLB B.V.
+C	2430	SonicSensory Inc
+C	2431	ISEMAR S.R.L.
+C	2432	DEKRA TESTING AND CERTIFICATION, S.A.U.
+C	2433	Bernard Krone Holding SE & Co.KG
+C	2434	ELPRO-BUCHS AG
+C	2435	Feedback Sports LLC
+C	2436	TeraTron GmbH
+C	2438	Cello Hill, LLC
+C	2439	TSE BRAKES, INC.
+C	2440	BHM-Tech Produktionsgesellschaft m.b.H
+C	2441	WIKA Alexander Wiegand SE & Co.KG
+C	2442	Biovigil
+C	2443	Mequonic Engineering, S.L.
+C	2444	bGrid B.V.
+C	2446	ADVEEZ
+C	2447	Aktiebolaget Regin
+C	2448	Anton Paar GmbH
+C	2449	Telenor ASA
+C	2450	Big Kaiser Precision Tooling Ltd
+C	2451	Absolute Audio Labs B.V.
+C	2452	VT42 Pty Ltd
+C	2453	Bronkhorst High-Tech B.V.
+C	2454	C. & E. Fein GmbH
+C	2455	NextMind
+C	2456	Pixie Dust Technologies, Inc.
+C	2457	eTactica ehf
+C	2458	New Audio LLC
+C	2459	Sendum Wireless Corporation
+C	2460	deister electronic GmbH
+C	2461	YKK AP Inc.
+C	2462	Step One Limited
+C	2463	Koya Medical, Inc.
+C	2464	Proof Diagnostics, Inc.
+C	2465	VOS Systems, LLC
+C	2466	ENGAGENOW DATA SCIENCES PRIVATE LIMITED
+C	2467	ARDUINO SA
+C	2468	KUMHO ELECTRICS, INC
+C	2469	Security Enhancement Systems, LLC
+C	2470	BEIJING ELECTRIC VEHICLE CO.,LTD
+C	2471	Paybuddy ApS
+C	2472	KHN Solutions LLC
+C	2473	Nippon Ceramic Co.,Ltd.
+C	2474	PHOTODYNAMIC INCORPORATED
+C	2475	DashLogic, Inc.
+C	2476	Ambiq
+C	2477	Narhwall Inc.
+C	2478	Pozyx NV
+C	2479	ifLink Open Community
+C	2480	Deublin Company, LLC
+C	2481	BLINQY
+C	2482	DYPHI
+C	2483	BlueX Microelectronics Corp Ltd.
+C	2484	PentaLock Aps.
+C	2485	AUTEC Gesellschaft fuer Automationstechnik mbH
+C	2486	Pegasus Technologies, Inc.
+C	2487	Bout Labs, LLC
+C	2488	PlayerData Limited
+C	2489	SAVOY ELECTRONIC LIGHTING
+C	2490	Elimo Engineering Ltd
+C	2491	SkyStream Corporation
+C	2492	Aerosens LLC
+C	2493	Centre Suisse d'Electronique et de Microtechnique SA
+C	2494	Vessel Ltd.
+C	2495	Span.IO, Inc.
+C	2496	AnotherBrain inc.
+C	2497	Rosewill
+C	2498	Universal Audio, Inc.
+C	2499	JAPAN TOBACCO INC.
+C	2500	UVISIO
+C	2501	HungYi Microelectronics Co.,Ltd.
+C	2502	Honor Device Co., Ltd.
+C	2503	Combustion, LLC
+C	2504	XUNTONG
+C	2505	CrowdGlow Ltd
+C	2506	Mobitrace
+C	2507	Hx Engineering, LLC
+C	2508	Senso4s d.o.o.
+C	2510	Julius Blum GmbH
+C	2511	BlueStreak IoT, LLC
+C	2512	Chess Wise B.V.
+C	2513	ABLEPAY TECHNOLOGIES AS
+C	2514	Temperature Sensitive Solutions Systems Sweden AB
+C	2516	ORBIS Inc.
+C	2517	GEAR RADIO ELECTRONICS CORP.
+C	2518	EAR TEKNIK ISITME VE ODIOMETRI CIHAZLARI SANAYI VE TICARET ANONIM SIRKETI
+C	2519	Coyotta
+C	2520	Synergy Tecnologia em Sistemas Ltda
+C	2521	VivoSensMedical GmbH
+C	2522	Nagravision SA
+C	2523	Bionic Avionics Inc.
+C	2525	Innoware Development AB
+C	2526	JLD Technology Solutions, LLC
+C	2527	Magnus Technology Sdn Bhd
+C	2529	Tag-N-Trac Inc
+C	2531	Friday Home Aps
+C	2532	CPS AS
+C	2533	Mobilogix
+C	2534	Masonite Corporation
+C	2535	Kabushikigaisha HANERON
+C	2536	Melange Systems Pvt. Ltd.
+C	2537	LumenRadio AB
+C	2538	Athlos Oy
+C	2539	KEAN ELECTRONICS PTY LTD
+C	2540	Yukon advanced optics worldwide, UAB
+C	2541	Sibel Inc.
+C	2542	OJMAR SA
+C	2543	Steinel Solutions AG
+C	2544	WatchGas B.V.
+C	2545	OM Digital Solutions Corporation
+C	2546	Audeara Pty Ltd
+C	2547	Beijing Zero Zero Infinity Technology Co.,Ltd.
+C	2548	Spectrum Technologies, Inc.
+C	2549	OKI Electric Industry Co., Ltd
+C	2550	Mobile Action Technology Inc.
+C	2551	SENSATEC Co., Ltd.
+C	2552	R.O. S.R.L.
+C	2553	Hangzhou Yaguan Technology Co. LTD
+C	2554	Listen Technologies Corporation
+C	2555	TOITU CO., LTD.
+C	2556	Confidex
+C	2558	Lichtvision Engineering GmbH
+C	2559	AIRSTAR
+C	2560	Ampler Bikes OU
+C	2561	Cleveron AS
+C	2562	Ayxon-Dynamics GmbH
+C	2563	donutrobotics Co., Ltd.
+C	2564	Flosonics Medical
+C	2565	Southwire Company, LLC
+C	2566	Shanghai wuqi microelectronics Co.,Ltd
+C	2567	Reflow Pty Ltd
+C	2568	Oras Oy
+C	2570	Volan Technology Inc.
+C	2572	Shanghai Yidian Intelligent Technology Co., Ltd.
+C	2573	Blue Peacock GmbH
+C	2574	Roland Corporation
+C	2575	LIXIL Corporation
+C	2576	SUBARU Corporation
+C	2577	Sensolus
+C	2578	Dyson Technology Limited
+C	2579	Tec4med LifeScience GmbH
+C	2580	CROXEL, INC.
+C	2581	Syng Inc
+C	2583	Plume Design Inc
+C	2584	Cambridge Animal Technologies Ltd
+C	2585	Maxell, Ltd.
+C	2586	Link Labs, Inc.
+C	2587	Embrava Pty Ltd
+C	2588	INPEAK sp. z o.o.
+C	2589	API-K
+C	2590	CombiQ AB
+C	2591	DeVilbiss Healthcare LLC
+C	2592	Jiangxi Innotech Technology Co., Ltd
+C	2593	Apollogic Sp. z o.o.
+C	2594	DAIICHIKOSHO CO., LTD.
+C	2595	BIXOLON CO.,LTD
+C	2596	Atmosic Technologies, Inc.
+C	2597	Eran Financial Services LLC
+C	2598	Louis Vuitton
+C	2600	NanoFlex Power Corporation
+C	2601	Worthcloud Technology Co.,Ltd
+C	2602	Yamaha Corporation
+C	2603	PaceBait IVS
+C	2604	Shenzhen H&T Intelligent Control Co., Ltd
+C	2605	Shenzhen Feasycom Technology Co., Ltd.
+C	2607	Instamic, Inc.
+C	2608	Air-Weigh
+C	2609	Nevro Corp.
+C	2610	Pinnacle Technology, Inc.
+C	2611	WMF AG
+C	2612	Luxer Corporation
+C	2613	safectory GmbH
+C	2614	NGK SPARK PLUG CO., LTD.
+C	2615	2587702 Ontario Inc.
+C	2616	Bouffalo Lab (Nanjing)., Ltd.
+C	2617	BLUETICKETING SRL
+C	2619	Galileo Technology Limited
+C	2620	Siteco GmbH
+C	2621	DELABIE
+C	2623	Shenzhen Yopeak Optoelectronics Technology Co., Ltd.
+C	2625	OPEX Corporation
+C	2626	Motionalysis, Inc.
+C	2627	Busch Systems International Inc.
+C	2628	Novidan, Inc.
+C	2629	3SI Security Systems, Inc
+C	2630	Beijing HC-Infinite Technology Limited
+C	2631	The Wand Company Ltd
+C	2632	JRC Mobility Inc.
+C	2634	Map Large, Inc.
+C	2635	MistyWest Energy and Transport Ltd.
+C	2636	SiFli Technologies (shanghai) Inc.
+C	2637	Lockn Technologies Private Limited
+C	2638	Toytec Corporation
+C	2639	VANMOOF Global Holding B.V.
+C	2640	Nextscape Inc.
+C	2641	CSIRO
+C	2642	Follow Sense Europe B.V.
+C	2643	KKM COMPANY LIMITED
+C	2644	SQL Technologies Corp.
+C	2645	Inugo Systems Limited
+C	2646	ambie
+C	2647	Meizhou Guo Wei Electronics Co., Ltd
+C	2648	Indigo Diabetes
+C	2649	TourBuilt, LLC
+C	2650	Sontheim Industrie Elektronik GmbH
+C	2651	LEGIC Identsystems AG
+C	2652	Innovative Design Labs Inc.
+C	2653	MG Energy Systems B.V.
+C	2655	stryker
+C	2656	DATANG SEMICONDUCTOR TECHNOLOGY CO.,LTD
+C	2657	Smart Parks B.V.
+C	2658	MOKO TECHNOLOGY Ltd
+C	2660	Geopal system A/S
+C	2661	Lytx, INC.
+C	2663	Beijing SuperHexa Century Technology CO. Ltd
+C	2664	Focus Ingenieria SRL
+C	2665	HAPPIEST BABY, INC.
+C	2666	Scribble Design Inc.
+C	2667	Olympic Ophthalmics, Inc.
+C	2668	Pokkels
+C	2670	Pac Sane Limited
+C	2671	Warner Bros.
+C	2672	Ooma
+C	2673	Senquip Pty Ltd
+C	2674	Jumo GmbH & Co. KG
+C	2675	Innohome Oy
+C	2676	MICROSON S.A.
+C	2677	Delta Cycle Corporation
+C	2678	Synaptics Incorporated
+C	2679	AXTRO PTE. LTD.
+C	2680	Shenzhen Sunricher Technology Limited
+C	2681	Webasto SE
+C	2682	Emlid Limited
+C	2683	UniqAir Oy
+C	2684	WAFERLOCK
+C	2685	Freedman Electronics Pty Ltd
+C	2686	KEBA Handover Automation GmbH
+C	2687	Intuity Medical
+C	2688	Cleer Limited
+C	2689	Universal Biosensors Pty Ltd
+C	2690	Corsair
+C	2691	Rivata, Inc.
+C	2692	Greennote Inc,
+C	2693	Snowball Technology Co., Ltd.
+C	2694	ALIZENT International
+C	2695	Shanghai Smart System Technology Co., Ltd
+C	2696	PSA Peugeot Citroen
+C	2697	VusionGroup
+C	2698	HAINBUCH GMBH SPANNENDE TECHNIK
+C	2699	SANlight GmbH
+C	2700	DelpSys, s.r.o.
+C	2701	JCM TECHNOLOGIES S.A.
+C	2702	Perfect Company
+C	2703	TOTO LTD.
+C	2704	Shenzhen Grandsun Electronic Co.,Ltd.
+C	2705	Monarch International Inc.
+C	2706	Carestream Dental LLC
+C	2707	GiPStech S.r.l.
+C	2708	OOBIK Inc.
+C	2709	Pamex Inc.
+C	2712	Foil, Inc.
+C	2713	Shanghai high-flying electronics technology Co.,Ltd
+C	2714	TEMKIN ASSOCIATES, LLC
+C	2715	Eello LLC
+C	2716	Xi'an Fengyu Information Technology Co., Ltd.
+C	2717	Canon Finetech Nisca Inc.
+C	2719	ista International GmbH
+C	2720	Loy Tec electronics GmbH
+C	2721	LINCOGN TECHNOLOGY CO. LIMITED
+C	2722	Care Bloom, LLC
+C	2723	DIC Corporation
+C	2724	FAZEPRO LLC
+C	2725	Shenzhen Uascent Technology Co., Ltd
+C	2726	Realityworks, inc.
+C	2727	Urbanista AB
+C	2728	Zencontrol Pty Ltd
+C	2729	Spintly, Inc.
+C	2730	Computime International Ltd
+C	2731	Anhui Listenai Co
+C	2732	OSM HK Limited
+C	2733	Adevo Consulting AB
+C	2734	PS Engineering, Inc.
+C	2735	AIAIAI ApS
+C	2736	Visiontronic s.r.o.
+C	2737	InVue Security Products Inc
+C	2738	TouchTronics, Inc.
+C	2739	INNER RANGE PTY. LTD.
+C	2740	Ellenby Technologies, Inc.
+C	2741	Elstat Electronics Ltd.
+C	2742	Xenter, Inc.
+C	2743	LogTag North America Inc.
+C	2744	Sens.ai Incorporated
+C	2745	STL
+C	2746	Open Bionics Ltd.
+C	2747	R-DAS, s.r.o.
+C	2748	KCCS Mobile Engineering Co., Ltd.
+C	2749	Inventas AS
+C	2750	Robkoo Information & Technologies Co., Ltd.
+C	2751	PAUL HARTMANN AG
+C	2752	Omni-ID USA, INC.
+C	2753	Shenzhen Jingxun Technology Co., Ltd.
+C	2754	RealMega Microelectronics technology (Shanghai) Co. Ltd.
+C	2755	Kenzen, Inc.
+C	2756	CODIUM
+C	2757	Flexoptix GmbH
+C	2758	Barnes Group Inc.
+C	2759	Chengdu Aich Technology Co.,Ltd
+C	2760	Keepin Co., Ltd.
+C	2761	Swedlock AB
+C	2762	Shenzhen CoolKit Technology Co., Ltd
+C	2763	ise Individuelle Software und Elektronik GmbH
+C	2764	Nuvoton
+C	2765	Visuallex Sport International Limited
+C	2766	KOBATA GAUGE MFG. CO., LTD.
+C	2767	CACI Technologies
+C	2768	Nordic Strong ApS
+C	2770	Lautsprecher Teufel GmbH
+C	2771	SSV Software Systems GmbH
+C	2772	Zhuhai Pantum Electronisc Co., Ltd
+C	2773	Streamit B.V.
+C	2774	nymea GmbH
+C	2775	AL-KO Geraete GmbH
+C	2776	Franz Kaldewei GmbH&Co KG
+C	2778	Codefabrik GmbH
+C	2779	Reelables, Inc.
+C	2780	Duravit AG
+C	2781	Boss Audio
+C	2782	Vocera Communications, Inc.
+C	2783	Douglas Dynamics L.L.C.
+C	2787	GlobalMed
+C	2788	DALI Alliance
+C	2789	unu GmbH
+C	2790	Hexology
+C	2791	Sunplus Technology Co., Ltd.
+C	2792	LEVEL, s.r.o.
+C	2793	FLIR Systems AB
+C	2794	Borda Technology
+C	2795	Square, Inc.
+C	2796	FUTEK ADVANCED SENSOR TECHNOLOGY, INC
+C	2797	Saxonar GmbH
+C	2798	Velentium, LLC
+C	2799	GLP German Light Products GmbH
+C	2800	Leupold & Stevens, Inc.
+C	2801	CRADERS,CO.,LTD
+C	2803	701x Inc.
+C	2804	Radioworks Microelectronics PTY LTD
+C	2805	Unitech Electronic Inc.
+C	2806	AMETEK, Inc.
+C	2807	Irdeto
+C	2808	First Design System Inc.
+C	2809	Unisto AG
+C	2810	Chengdu Ambit Technology Co., Ltd.
+C	2811	SMT ELEKTRONIK GmbH
+C	2812	Cerebrum Sensor Technologies Inc.
+C	2813	Weber Sensors, LLC
+C	2814	Earda Technologies Co.,Ltd
+C	2815	FUSEAWARE LIMITED
+C	2816	Flaircomm Microelectronics Inc.
+C	2817	RESIDEO TECHNOLOGIES, INC.
+C	2818	IORA Technology Development Ltd. Sti.
+C	2819	Precision Triathlon Systems Limited
+C	2821	Marquardt GmbH
+C	2822	FAZUA GmbH
+C	2823	Workaround Gmbh
+C	2824	Shenzhen Qianfenyi Intelligent Technology Co., LTD
+C	2826	Belun Technology Company Limited
+C	2827	Sanistaal A/S
+C	2828	BluPeak
+C	2829	SANYO DENKO Co.,Ltd.
+C	2830	Minebea Access Solutions Inc.
+C	2831	B.E.A. S.A.
+C	2832	Alfa Laval Corporate AB
+C	2833	ThermoWorks, Inc.
+C	2834	ToughBuilt Industries LLC
+C	2835	IOTOOLS
+C	2836	Olumee
+C	2837	NAOS JAPAN K.K.
+C	2838	Guard RFID Solutions Inc.
+C	2839	SIG SAUER, INC.
+C	2840	DECATHLON SE
+C	2841	WBS PROJECT H PTY LTD
+C	2842	Roca Sanitario, S.A.
+C	2844	Nanoleq AG
+C	2845	Accelerated Systems
+C	2846	PB INC.
+C	2847	Beijing ESWIN Computing Technology Co., Ltd.
+C	2848	TKH Security B.V.
+C	2850	Hygiene IQ, LLC.
+C	2851	iRhythm Technologies, Inc.
+C	2852	BeiJing ZiJie TiaoDong KeJi Co.,Ltd.
+C	2853	NIBROTECH LTD
+C	2854	Baracoda Daily Healthtech.
+C	2855	Lumi United Technology Co., Ltd
+C	2857	Tech-Venom Entertainment Private Limited
+C	2859	MAINBOT
+C	2860	ILLUMAGEAR, Inc.
+C	2861	REDARC ELECTRONICS PTY LTD
+C	2862	MOCA System Inc.
+C	2863	Duke Manufacturing Co
+C	2864	ART SPA
+C	2865	Silver Wolf Vehicles Inc.
+C	2866	Hala Systems, Inc.
+C	2867	ARMATURA LLC
+C	2868	CONZUMEX INDUSTRIES PRIVATE LIMITED
+C	2869	BH SENS
+C	2870	SINTEF
+C	2871	Omnivoltaic Energy Solutions Limited Company
+C	2872	WISYCOM S.R.L.
+C	2873	Red 100 Lighting Co., ltd.
+C	2874	Impact Biosystems, Inc.
+C	2875	AIC semiconductor (Shanghai) Co., Ltd.
+C	2876	Dodge Industrial, Inc.
+C	2877	REALTIMEID AS
+C	2878	ISEO Serrature S.p.a.
+C	2879	MindRhythm, Inc.
+C	2880	Havells India Limited
+C	2881	Sentrax GmbH
+C	2882	TSI
+C	2883	INCITAT ENVIRONNEMENT
+C	2884	nFore Technology Co., Ltd.
+C	2885	Electronic Sensors, Inc.
+C	2887	Gentex Corporation
+C	2888	NIO USA, Inc.
+C	2889	SkyHawke Technologies
+C	2890	Nomono AS
+C	2891	EMS Integrators, LLC
+C	2892	BiosBob.Biz
+C	2893	Adam Hall GmbH
+C	2894	ICP Systems B.V.
+C	2895	Breezi.io, Inc.
+C	2896	Mesh Systems LLC
+C	2897	FUN FACTORY GmbH
+C	2898	ZIIP Inc
+C	2899	SHENZHEN KAADAS INTELLIGENT TECHNOLOGY CO.,Ltd
+C	2900	Emotion Fitness GmbH & Co. KG
+C	2901	H G M Automotive Electronics, Inc.
+C	2902	BORA - Vertriebs GmbH & Co KG
+C	2903	CONVERTRONIX TECHNOLOGIES AND SERVICES LLP
+C	2904	TOKAI-DENSHI INC
+C	2907	Shenzhen ImagineVision Technology Limited
+C	2909	Fujian Newland Auto-ID Tech. Co., Ltd.
+C	2910	CELLCONTROL, INC.
+C	2911	Rivieh, Inc.
+C	2912	RATOC Systems, Inc.
+C	2913	Sentek Pty Ltd
+C	2914	NOVEA ENERGIES
+C	2915	Innolux Corporation
+C	2916	NingBo klite Electric Manufacture Co.,LTD
+C	2917	The Apache Software Foundation
+C	2918	MITSUBISHI ELECTRIC AUTOMATION (THAILAND) COMPANY LIMITED
+C	2920	Quha oy
+C	2921	Addaday
+C	2922	Dymo
+C	2923	Samsara Networks, Inc
+C	2924	Sensitech, Inc.
+C	2925	SOLUM CO., LTD
+C	2926	React Mobile
+C	2928	JDRF Electromag Engineering Inc
+C	2929	lilbit ODM AS
+C	2930	Geeknet, Inc.
+C	2931	HARADA INDUSTRY CO., LTD.
+C	2932	BQN
+C	2933	Triple W Japan Inc.
+C	2934	MAX-co., ltd
+C	2935	Aixlink(Chengdu) Co., Ltd.
+C	2936	FIELD DESIGN INC.
+C	2937	Sankyo Air Tech Co.,Ltd.
+C	2938	Shenzhen KTC Technology Co.,Ltd.
+C	2939	Hardcoder Oy
+C	2940	Scangrip A/S
+C	2941	FoundersLane GmbH
+C	2942	Offcode Oy
+C	2943	ICU tech GmbH
+C	2944	AXELIFE
+C	2945	SCM Group
+C	2946	Mammut Sports Group AG
+C	2947	Taiga Motors Inc.
+C	2948	Presidio Medical, Inc.
+C	2949	VIMANA TECH PTY LTD
+C	2950	Trek Bicycle
+C	2951	Ampetronic Ltd
+C	2952	Muguang (Guangdong) Intelligent Lighting Technology Co., Ltd
+C	2953	Rotronic AG
+C	2954	Seiko Instruments Inc.
+C	2955	American Technology Components, Incorporated
+C	2956	MOTREX
+C	2957	Pertech Industries Inc
+C	2958	Gentle Energy Corp.
+C	2959	Senscomm Semiconductor Co., Ltd.
+C	2961	Alfen ICU B.V.
+C	2963	Hangzhou BroadLink Technology Co., Ltd.
+C	2964	Dreem SAS
+C	2966	Telecom Design
+C	2967	SILVER TREE LABS, INC.
+C	2968	Gymstory B.V.
+C	2969	The Goodyear Tire & Rubber Company
+C	2970	Beijing Wisepool Infinite Intelligence Technology Co.,Ltd
+C	2972	Komatsu Ltd.
+C	2973	Sensoria Holdings LTD
+C	2974	Audio Partnership Plc
+C	2975	Group Lotus Limited
+C	2976	Data Sciences International
+C	2977	Bunn-O-Matic Corporation
+C	2978	TireCheck GmbH
+C	2979	Sonova Consumer Hearing GmbH
+C	2980	Vervent Audio Group
+C	2981	SONICOS ENTERPRISES, LLC
+C	2982	Nissan Motor Co., Ltd.
+C	2983	hearX Group (Pty) Ltd
+C	2984	GLOWFORGE INC.
+C	2985	Allterco Robotics ltd
+C	2986	Infinitegra, Inc.
+C	2987	Grandex International Corporation
+C	2988	Machfu Inc.
+C	2989	Roambotics, Inc.
+C	2990	Soma Labs LLC
+C	2991	NITTO KOGYO CORPORATION
+C	2992	Ecolab Inc.
+C	2993	Beijing ranxin intelligence technology Co.,LTD
+C	2994	Fjorden Electra AS
+C	2995	Flender GmbH
+C	2996	New Cosmos USA, Inc.
+C	2997	Xirgo Technologies, LLC
+C	2998	Build With Robots Inc.
+C	2999	IONA Tech LLC
+C	3000	INNOVAG PTY. LTD.
+C	3001	SaluStim Group Oy
+C	3002	Huso, INC
+C	3003	SWISSINNO SOLUTIONS AG
+C	3004	T2REALITY SOLUTIONS PRIVATE LIMITED
+C	3006	SAAB Aktiebolag
+C	3007	HIMSA II K/S
+C	3008	READY FOR SKY LLP
+C	3009	Miele & Cie. KG
+C	3010	EntWick Co.
+C	3011	MCOT INC.
+C	3012	TECHTICS ENGINEERING B.V.
+C	3013	Aperia Technologies, Inc.
+C	3014	TCL COMMUNICATION EQUIPMENT CO.,LTD.
+C	3015	Signtle Inc.
+C	3016	OTF Distribution, LLC
+C	3017	Neuvatek Inc.
+C	3018	Perimeter Technologies, Inc.
+C	3019	Divesoft s.r.o.
+C	3020	Sylvac sa
+C	3021	Amiko srl
+C	3022	Neurosity, Inc.
+C	3023	LL Tec Group LLC
+C	3024	Durag GmbH
+C	3025	Hubei Yuan Times Technology Co., Ltd.
+C	3026	IDEC
+C	3027	Procon Analytics, LLC
+C	3028	ndd Medizintechnik AG
+C	3029	Super B Lithium Power B.V.
+C	3030	Shenzhen Injoinic Technology Co., Ltd.
+C	3032	PURA SCENTS, INC.
+C	3034	Aardex Ltd.
+C	3035	CHAR-BROIL, LLC
+C	3036	TWINKLY SRL
+C	3037	Coroflo Limited
+C	3038	Yale
+C	3039	WINKEY ENTERPRISE (HONG KONG) LIMITED
+C	3040	Koizumi Lighting Technology corp.
+C	3042	OTC engineering
+C	3043	Comtel Systems Ltd.
+C	3044	Deepfield Connect GmbH
+C	3045	ZWILLING J.A. Henckels Aktiengesellschaft
+C	3046	Puratap Pty Ltd
+C	3047	Fresnel Technologies, Inc.
+C	3048	Sensormate AG
+C	3049	Shindengen Electric Manufacturing Co., Ltd.
+C	3050	Twenty Five Seven, prodaja in storitve, d.o.o.
+C	3051	Luna Health, Inc.
+C	3053	CORAL-TAIYI Co. Ltd.
+C	3054	LINKSYS USA, INC.
+C	3055	Safetytest GmbH
+C	3056	KIDO SPORTS CO., LTD.
+C	3057	Site IQ LLC
+C	3058	Angel Medical Systems, Inc.
+C	3059	PONE BIOMETRICS AS
+C	3061	T5 tek, Inc.
+C	3062	greenTEG AG
+C	3063	Wacker Neuson SE
+C	3064	Innovacionnye Resheniya
+C	3066	CleanBands Systems Ltd.
+C	3067	Dodam Enersys Co., Ltd
+C	3068	T+A elektroakustik GmbH & Co.KG
+C	3069	Esmé Solutions
+C	3070	Media-Cartec GmbH
+C	3071	Ratio Electric BV
+C	3072	MQA Limited
+C	3073	NEOWRK SISTEMAS INTELIGENTES S.A.
+C	3074	Loomanet, Inc.
+C	3075	Puff Corp
+C	3076	Happy Health, Inc.
+C	3077	Montage Connect, Inc.
+C	3078	LED Smart Inc.
+C	3079	CONSTRUKTS, INC.
+C	3080	limited liability company "Red"
+C	3081	Senic Inc.
+C	3082	Automated Pet Care Products, LLC
+C	3083	aconno GmbH
+C	3084	Mendeltron, Inc.
+C	3085	Mereltron bv
+C	3086	ALEX DENKO CO.,LTD.
+C	3087	AETERLINK
+C	3088	Cosmed s.r.l.
+C	3089	Gordon Murray Design Limited
+C	3090	IoSA
+C	3091	Scandinavian Health Limited
+C	3092	Fasetto, Inc.
+C	3093	Geva Sol B.V.
+C	3094	TYKEE PTY. LTD.
+C	3095	SomnoMed Limited
+C	3096	CORROHM
+C	3097	Arlo Technologies, Inc.
+C	3098	Catapult Group International Ltd
+C	3099	Rockchip Electronics Co., Ltd.
+C	3100	GEMU
+C	3101	OFF Line Japan Co., Ltd.
+C	3102	EC sense co., Ltd
+C	3103	LVI Co.
+C	3104	COMELIT GROUP S.P.A.
+C	3105	Foshan Viomi Electrical Technology Co., Ltd
+C	3106	Glamo Inc.
+C	3107	KEYTEC,Inc.
+C	3108	SMARTD TECHNOLOGIES INC.
+C	3109	JURA Elektroapparate AG
+C	3110	Performance Electronics, Ltd.
+C	3111	Pal Electronics
+C	3112	Embecta Corp.
+C	3113	DENSO AIRCOOL CORPORATION
+C	3114	Caresix Inc.
+C	3115	GigaDevice Semiconductor Inc.
+C	3116	Zeku Technology (Shanghai) Corp., Ltd.
+C	3117	OTF Product Sourcing, LLC
+C	3118	Easee AS
+C	3119	BEEHERO, INC.
+C	3120	McIntosh Group Inc
+C	3121	KINDOO LLP
+C	3122	Xian Yisuobao Electronic Technology Co., Ltd.
+C	3123	Exeger Operations AB
+C	3124	BYD Company Limited
+C	3125	Thermokon-Sensortechnik GmbH
+C	3127	SignalQuest, LLC
+C	3128	Noritz Corporation.
+C	3129	TIGER CORPORATION
+C	3131	ORB Innovations Ltd
+C	3132	Classified Cycling
+C	3133	Wrmth Corp.
+C	3134	BELLDESIGN Inc.
+C	3135	Stinger Equipment, Inc.
+C	3136	HORIBA, Ltd.
+C	3137	Control Solutions LLC
+C	3138	Heath Consultants Inc.
+C	3139	Berlinger & Co. AG
+C	3140	ONCELABS LLC
+C	3141	Brose Verwaltung SE, Bamberg
+C	3143	Epsilon Electronics,lnc
+C	3144	VALEO MANAGEMENT SERVICES
+C	3145	twopounds gmbh
+C	3146	atSpiro ApS
+C	3147	ADTRAN, Inc.
+C	3148	Orpyx Medical Technologies Inc.
+C	3149	Seekwave Technology Co.,ltd.
+C	3150	Tactile Engineering, Inc.
+C	3151	SharkNinja Operating LLC
+C	3152	Imostar Technologies Inc.
+C	3153	INNOVA S.R.L.
+C	3154	ESCEA LIMITED
+C	3155	Taco, Inc.
+C	3156	HiViz Lighting, Inc.
+C	3157	Zintouch B.V.
+C	3158	Rheem Sales Company, Inc.
+C	3159	UNEEG medical A/S
+C	3160	Hykso Inc.
+C	3161	CYBERDYNE Inc.
+C	3162	Lockswitch Sdn Bhd
+C	3163	Alban Giacomo S.P.A.
+C	3164	MGM WIRELESSS HOLDINGS PTY LTD
+C	3165	StepUp Solutions ApS
+C	3166	BlueID GmbH
+C	3167	Wuxi Linkpower Microelectronics Co.,Ltd
+C	3168	KEBA Energy Automation GmbH
+C	3169	NNOXX, Inc
+C	3170	Phiaton Corporation
+C	3171	phg Peter Hengstler GmbH + Co. KG
+C	3172	dormakaba Holding AG
+C	3173	WAKO CO,.LTD
+C	3175	TRACKTING S.R.L.
+C	3176	Emerja Corporation
+C	3178	CONSORCIO TRUST CONTROL - NETTEL
+C	3179	GILSON SAS
+C	3180	SNIFF LOGIC LTD
+C	3181	Fidure Corp.
+C	3182	Sensa LLC
+C	3183	Parakey AB
+C	3184	SCARAB SOLUTIONS LTD
+C	3185	BitGreen Technolabz (OPC) Private Limited
+C	3186	StreetCar ORV, LLC
+C	3187	Truma Gerätetechnik GmbH & Co. KG
+C	3188	yupiteru
+C	3189	Embedded Engineering Solutions LLC
+C	3191	TEAC Corporation
+C	3192	CHARGTRON IOT PRIVATE LIMITED
+C	3193	Zhuhai Smartlink Technology Co., Ltd
+C	3194	Triductor Technology (Suzhou), Inc.
+C	3195	PT SADAMAYA GRAHA TEKNOLOGI
+C	3196	Mopeka Products LLC
+C	3197	3ALogics, Inc.
+C	3199	Rochester Sensors, LLC
+C	3200	CARDIOID - TECHNOLOGIES, LDA
+C	3201	Carrier Corporation
+C	3202	NACON
+C	3203	Watchdog Systems LLC
+C	3204	MAXON INDUSTRIES, INC.
+C	3205	Amlogic, Inc.
+C	3206	Qingdao Eastsoft Communication Technology Co.,Ltd
+C	3207	Weltek Technologies Company Limited
+C	3208	Nextivity Inc.
+C	3209	AGZZX OPTOELECTRONICS TECHNOLOGY CO., LTD
+C	3210	A.GLOBAL co.,Ltd.
+C	3211	Heavys Inc
+C	3212	T-Mobile USA
+C	3213	tonies GmbH
+C	3214	Technocon Engineering Ltd.
+C	3215	Radar Automobile Sales(Shandong)Co.,Ltd.
+C	3216	WESCO AG
+C	3217	Yashu Systems
+C	3218	Kesseböhmer Ergonomietechnik GmbH
+C	3219	Movesense Oy
+C	3220	Baxter Healthcare Corporation
+C	3221	Gemstone Lights Canada Ltd.
+C	3222	H+B Hightech GmbH
+C	3223	Deako
+C	3225	Vire Health Oy
+C	3226	ALF Inc.
+C	3227	NTT sonority, Inc.
+C	3228	Sunstone-RTLS Ipari Szolgaltato Korlatolt Felelossegu Tarsasag
+C	3229	Ribbiot, INC.
+C	3231	Dragonfly Energy Corp.
+C	3232	BIGBEN
+C	3233	YAMAHA MOTOR CO.,LTD.
+C	3234	XSENSE LTD
+C	3235	MAQUET GmbH
+C	3236	MITSUBISHI ELECTRIC LIGHTING CO, LTD
+C	3237	Princess Cruise Lines, Ltd.
+C	3238	Megger Ltd
+C	3239	Verve InfoTec Pty Ltd
+C	3240	Sonas, Inc.
+C	3241	Mievo Technologies Private Limited
+C	3242	Shenzhen Poseidon Network Technology Co., Ltd
+C	3243	HERUTU ELECTRONICS CORPORATION
+C	3244	Shenzhen Shokz Co.,Ltd.
+C	3245	Shenzhen Openhearing Tech CO., LTD .
+C	3246	Evident Corporation
+C	3247	NEURINNOV
+C	3248	SwipeSense, Inc.
+C	3249	RF Creations
+C	3250	SHINKAWA Sensor Technology, Inc.
+C	3251	janova GmbH
+C	3252	Eberspaecher Climate Control Systems GmbH
+C	3253	Racketry, d. o. o.
+C	3254	THE EELECTRIC MACARON LLC
+C	3255	Cucumber Lighting Controls Limited
+C	3257	seca GmbH & Co. KG
+C	3258	Ameso Tech (OPC) Private Limited
+C	3259	Emlid Tech Kft.
+C	3261	Pricer AB
+C	3263	Forward Thinking Systems LLC.
+C	3264	Garnet Instruments Ltd.
+C	3265	CLEIO Inc.
+C	3266	Anker Innovations Limited
+C	3267	HMD Global Oy
+C	3268	ABUS August Bremicker Soehne Kommanditgesellschaft
+C	3269	Open Road Solutions, Inc.
+C	3270	Serial Technology Corporation
+C	3271	SB C&S Corp.
+C	3272	TrikThom
+C	3273	Innocent Technology Co., Ltd.
+C	3274	Cyclops Marine Ltd
+C	3275	NOTHING TECHNOLOGY LIMITED
+C	3276	Kord Defence Pty Ltd
+C	3277	YanFeng Visteon(Chongqing) Automotive Electronic Co.,Ltd
+C	3278	SENOSPACE LLC
+C	3279	Shenzhen CESI Information Technology Co., Ltd.
+C	3280	MooreSilicon Semiconductor Technology (Shanghai) Co., LTD.
+C	3281	Imagine Marketing Limited
+C	3282	EQOM SSC B.V.
+C	3283	TechSwipe
+C	3284	Reoqoo IoT Technology Co., Ltd.
+C	3285	Numa Products, LLC
+C	3286	HHO (Hangzhou) Digital Technology Co., Ltd.
+C	3287	Maztech Industries, LLC
+C	3288	SIA Mesh Group
+C	3289	Minami acoustics Limited
+C	3290	Wolf Steel ltd
+C	3291	Circus World Displays Limited
+C	3292	Ypsomed AG
+C	3293	Alif Semiconductor, Inc.
+C	3295	SHENZHEN CHENYUN ELECTRONICS  CO., LTD
+C	3296	VODALOGIC PTY LTD
+C	3297	Regal Beloit America, Inc.
+C	3298	CORVENT MEDICAL, INC.
+C	3299	Taiwan Fuhsing
+C	3300	Off-Highway Powertrain Services Germany GmbH
+C	3301	Amina Distribution AS
+C	3302	mwConnect
+C	3303	TAG HEUER SA
+C	3304	Dongguan Yougo Electronics Co.,Ltd.
+C	3305	PEAG, LLC dba JLab Audio
+C	3306	HAYWARD INDUSTRIES, INC.
+C	3307	Shenzhen Tingting Technology Co. LTD
+C	3308	Pacific Coast Fishery Services (2003) Inc.
+C	3309	CV. NURI TEKNIK
+C	3310	MadgeTech, Inc
+C	3311	POGS B.V.
+C	3312	THOTAKA TEKHNOLOGIES INDIA PRIVATE LIMITED
+C	3313	Midmark
+C	3315	Radio Sound
+C	3316	SOLUX PTY LTD
+C	3317	BOS Balance of Storage Systems AG
+C	3318	OJ Electronics A/S
+C	3319	TVS Motor Company Ltd.
+C	3320	core sensing GmbH
+C	3321	Tamblue Oy
+C	3322	Protect Animals With Satellites LLC
+C	3323	Tyromotion GmbH
+C	3324	ElectronX design
+C	3326	Thule Group AB
+C	3329	KEEPEN
+C	3330	Rocky Mountain ATV/MC Jake Wilson
+C	3331	MakuSafe Corp
+C	3332	Bartec Auto Id Ltd
+C	3333	Energy Technology and Control Limited
+C	3334	doubleO Co., Ltd.
+C	3335	Datalogic S.r.l.
+C	3336	Datalogic USA, Inc.
+C	3337	Leica Geosystems AG
+C	3338	CATEYE Co., Ltd.
+C	3339	Research Products Corporation
+C	3340	Planmeca Oy
+C	3341	C.Ed. Schulte GmbH Zylinderschlossfabrik
+C	3342	PetVoice Co., Ltd.
+C	3343	Timebirds Australia Pty Ltd
+C	3344	JVC KENWOOD Corporation
+C	3346	Spartek Systems Inc.
+C	3347	MERRY ELECTRONICS CO., LTD.
+C	3348	Merry Electronics (S) Pte Ltd
+C	3349	Spark
+C	3350	Nations Technologies Inc.
+C	3351	Akix S.r.l.
+C	3352	Bioliberty Ltd
+C	3353	C.G. Air Systemes Inc.
+C	3354	Maturix ApS
+C	3355	RACHIO, INC.
+C	3356	LIMBOID LLC
+C	3357	Electronics4All Inc.
+C	3358	FESTINA LOTUS SA
+C	3359	Synkopi, Inc.
+C	3360	SCIENTERRA LIMITED
+C	3361	Cennox Group Limited
+C	3362	Cedarware, Corp.
+C	3363	GREE Electric Appliances, Inc. of Zhuhai
+C	3364	Japan Display Inc.
+C	3365	System Elite Holdings Group Limited
+C	3366	Burkert Werke GmbH & Co. KG
+C	3367	velocitux
+C	3368	FUJITSU COMPONENT LIMITED
+C	3369	MIYAKAWA ELECTRIC WORKS LTD.
+C	3370	PhysioLogic Devices, Inc.
+C	3371	Sensoryx AG
+C	3372	SIL System Integration Laboratory GmbH
+C	3373	Cooler Pro, LLC
+C	3374	Advanced Electronic Applications, Inc
+C	3375	Delta Development Team, Inc
+C	3376	Laxmi Therapeutic Devices, Inc.
+C	3377	SYNCHRON, INC.
+C	3378	Badger Meter
+C	3379	Micropower Group AB
+C	3380	ZILLIOT TECHNOLOGIES PRIVATE LIMITED
+C	3381	Universidad Politecnica de Madrid
+C	3382	XIHAO INTELLIGENGT TECHNOLOGY CO., LTD
+C	3383	Zerene Inc.
+C	3384	CycLock
+C	3386	Frost Solutions, LLC
+C	3387	Lone Star Marine Pty Ltd
+C	3388	SIRONA Dental Systems GmbH
+C	3389	bHaptics Inc.
+C	3390	LUMINOAH, INC.
+C	3391	Vogels Products B.V.
+C	3392	SignalFire Telemetry, Inc.
+C	3393	CPAC Systems AB
+C	3394	TEKTRO TECHNOLOGY CORPORATION
+C	3395	Gosuncn Technology Group Co., Ltd.
+C	3396	Ex Makhina Inc.
+C	3397	Odeon, Inc.
+C	3398	Thales Simulation & Training AG
+C	3399	Shenzhen DOKE Electronic Co., Ltd
+C	3400	Vemcon GmbH
+C	3401	Refrigerated Transport Electronics, Inc.
+C	3402	Rockpile Solutions, LLC
+C	3403	Soundwave Hearing, LLC
+C	3405	Optec, LLC
+C	3406	NIKAT SOLUTIONS PRIVATE LIMITED
+C	3407	Movano Inc.
+C	3408	NINGBO FOTILE KITCHENWARE CO., LTD.
+C	3409	Genetus inc.
+C	3410	DIVAN TRADING CO., LTD.
+C	3411	Luxottica Group S.p.A
+C	3412	ISEKI FRANCE S.A.S
+C	3413	NO CLIMB PRODUCTS LTD
+C	3414	Wellang.Co,.Ltd
+C	3415	Nanjing Xinxiangyuan Microelectronics Co., Ltd.
+C	3416	ifm electronic gmbh
+C	3417	HYUPSUNG MACHINERY ELECTRIC CO., LTD.
+C	3418	Gunnebo Aktiebolag
+C	3419	Axis Communications AB
+C	3421	Stogger B.V.
+C	3422	Pella Corp
+C	3423	SiChuan Homme Intelligent Technology co.,Ltd.
+C	3424	Smart Products Connection, S.A.
+C	3425	F.I.P. FORMATURA INIEZIONE POLIMERI - S.P.A.
+C	3426	MEBSTER s.r.o.
+C	3427	SKF France
+C	3428	Southco
+C	3429	Molnlycke Health Care AB
+C	3430	Hendrickson USA , L.L.C
+C	3431	BLACK BOX NETWORK SERVICES INDIA PRIVATE LIMITED
+C	3432	Status Audio LLC
+C	3433	AIR AROMA INTERNATIONAL PTY LTD
+C	3434	Helge Kaiser GmbH
+C	3435	Crane Payment Innovations, Inc.
+C	3437	DYNAMOX S/A
+C	3438	Look Cycle International
+C	3439	Closed Joint Stock Company NVP BOLID
+C	3440	Kindhome
+C	3441	Kiteras Inc.
+C	3442	Earfun Technology (HK) Limited
+C	3443	iota Biosciences, Inc.
+C	3444	ANUME s.r.o.
+C	3445	Indistinguishable From Magic, Inc.
+C	3446	i-focus Co.,Ltd
+C	3447	DualNetworks SA
+C	3448	MITACHI CO.,LTD.
+C	3449	VIVIWARE JAPAN, Inc.
+C	3450	Xiamen Intretech Inc.
+C	3451	MindMaze SA
+C	3452	BeiJing SmartChip Microelectronics Technology Co.,Ltd
+C	3453	Taiko Audio B.V.
+C	3454	Daihatsu Motor Co., Ltd.
+C	3455	Konova
+C	3456	Gravaa B.V.
+C	3457	Beyerdynamic GmbH & Co. KG
+C	3458	VELCO
+C	3459	ATLANTIC SOCIETE FRANCAISE DE DEVELOPPEMENT THERMIQUE
+C	3460	Testo SE & Co. KGaA
+C	3461	SEW-EURODRIVE GmbH & Co KG
+C	3462	ROCKWELL AUTOMATION, INC.
+C	3463	Quectel Wireless Solutions Co., Ltd.
+C	3465	Nanohex Corp
+C	3466	Simply Embedded Inc.
+C	3467	Software Development, LLC
+C	3468	Ultimea Technology (Shenzhen) Limited
+C	3469	RF Electronics Limited
+C	3470	Optivolt Labs, Inc.
+C	3471	Canon Electronics Inc.
+C	3472	LAAS ApS
+C	3473	Beamex Oy Ab
+C	3474	TACHIKAWA CORPORATION
+C	3475	HagerEnergy GmbH
+C	3477	Hunter Industries Incorporated
+C	3478	NEOKOHM SISTEMAS ELETRONICOS LTDA
+C	3479	Zhejiang Huanfu Technology Co., LTD
+C	3480	E.F. Johnson Company
+C	3481	Caire Inc.
+C	3482	Yeasound (Xiamen) Hearing Technology Co., Ltd
+C	3483	Boxyz, Inc.
+C	3484	Skytech Creations Limited
+C	3485	Cear, Inc.
+C	3486	Impulse Wellness LLC
+C	3487	MML US, Inc
+C	3488	SICK AG
+C	3489	Fen Systems Ltd.
+C	3490	KIWI.KI GmbH
+C	3491	Airgraft Inc.
+C	3492	HP Tuners
+C	3493	PIXELA CORPORATION
+C	3494	Generac Corporation
+C	3495	Novoferm tormatic GmbH
+C	3496	Airwallet ApS
+C	3497	Inventronics GmbH
+C	3498	Shenzhen EBELONG Technology Co., Ltd.
+C	3499	Efento
+C	3500	ITALTRACTOR ITM S.P.A.
+C	3502	TITUM AUDIO, INC.
+C	3503	Hexagon Aura Reality AG
+C	3504	Invisalert Solutions, Inc.
+C	3505	TELE System Communications Pte. Ltd.
+C	3506	Whirlpool
+C	3507	SHENZHEN REFLYING ELECTRONIC CO., LTD
+C	3508	Franklin Control Systems
+C	3509	Djup AB
+C	3510	SAFEGUARD EQUIPMENT, INC.
+C	3511	Morningstar Corporation
+C	3512	Shenzhen Chuangyuan Digital Technology Co., Ltd
+C	3513	CompanyDeep Ltd
+C	3514	Veo Technologies ApS
+C	3515	Nexis Link Technology Co., Ltd.
+C	3516	Felion Technologies Company Limited
+C	3517	MAATEL
+C	3518	HELLA GmbH & Co. KGaA
+C	3519	HWM-Water Limited
+C	3520	Shenzhen Jahport Electronic Technology Co., Ltd.
+C	3521	NACHI-FUJIKOSHI CORP.
+C	3522	Cirrus Research plc
+C	3523	GEARBAC TECHNOLOGIES INC.
+C	3524	Hangzhou NationalChip Science & Technology Co.,Ltd
+C	3525	DHL
+C	3526	Levita
+C	3527	MORNINGSTAR FX PTE. LTD.
+C	3528	ETO GRUPPE TECHNOLOGIES GmbH
+C	3529	farmunited GmbH
+C	3530	Aptener Mechatronics Private Limited
+C	3531	GEOPH, LLC
+C	3532	Trotec GmbH
+C	3533	Astra LED AG
+C	3534	NOVAFON - Electromedical devices limited liability company
+C	3535	KUBU SMART LIMITED
+C	3536	ESNAH
+C	3537	OrangeMicro Limited
+C	3538	Fresh n Rebel B.V.
+C	3539	Global Satellite Engineering
+C	3540	KOQOON GmbH & Co.KG
+C	3541	BEEPINGS
+C	3542	MODULAR MEDICAL, INC.
+C	3543	Xiant Technologies, Inc.
+C	3545	SCHELL GmbH & Co. KG
+C	3546	Minebea Intec GmbH
+C	3547	KAGA FEI Co., Ltd.
+C	3548	AUTHOR-ALARM, razvoj in prodaja avtomobilskih sistemov proti kraji, d.o.o.
+C	3549	Tozoa LLC
+C	3550	SHENZHEN DNS INDUSTRIES CO., LTD.
+C	3551	Shenzhen Lunci Technology Co., Ltd
+C	3552	KNOG PTY. LTD.
+C	3553	Outshiny India Private Limited
+C	3554	TAMADIC Co., Ltd.
+C	3555	Shenzhen MODSEMI Co., Ltd
+C	3556	EMBEINT INC
+C	3557	Ehong Technology Co.,Ltd
+C	3558	DEXATEK Technology LTD
+C	3559	Dendro Technologies, Inc.
+C	3560	Vivint, Inc.
+C	3561	General Laser GmbH
+C	3562	Kathrein Solutions GmbH
+C	3563	Fitz Inc.
+C	3564	ATEGENOS PHARMACEUTICALS INC
+C	3565	Flextronic GmbH
+C	3566	Safety Swim LLC
+C	3567	SING SUN TECHNOLOGY (INTERNATIONAL) LIMITED
+C	3568	Woncan (Hong Kong) Limited
+C	3569	iFLYTEK (Suzhou) Technology Co., Ltd.
+C	3570	Weber-Stephen Products LLC
+C	3571	hDrop Technologies Inc.
+C	3572	REEKON TOOLS INC.
+C	3573	Delta Faucet Company
+C	3574	Mutrack Co., Ltd
+C	3575	Hangzhou Zhaotong Microelectronics Co., Ltd.
+C	3576	Chengdu CSCT Microelectronics Co., Ltd.
+C	3577	Belusun Technology Ltd.
+C	3578	Shenzhen Matches IoT Technology Co., Ltd.
+C	3579	Beidou Intelligent Connected Vehicle Technology Co., Ltd.
+C	3580	SOJI ELECTRONICS JOINT STOCK COMPANY
+C	3581	BH Technologies
+C	3582	Haptech, Inc.
+C	3583	WaveRF, Corp.
+C	3584	SHENZHEN SOUNDSOUL INFORMATION TECHNOLOGY CO.,LTD
+C	3585	Wuhu Mengbo Technology Co., Ltd.
+C	3586	PROSYS DEV LIMITED
+C	3587	Shenzhen eMeet technology Co.,Ltd
+C	3588	Doro AB
+C	3589	SUREPULSE MEDICAL LIMITED
+C	3590	iodyne, LLC
+C	3591	Pinpoint GmbH
+C	3592	Heinrich Kopp GmbH
+C	3593	Evolutive Systems SL
+C	3595	Sounding Audio Industrial Ltd.
+C	3596	Yuanfeng Technology Co., Ltd.
+C	3597	FrontAct Co., Ltd.
+C	3599	SenseWorks Tecnologia Ltda.
+C	3600	Eko Health, Inc.
+C	3601	Wanzl GmbH & Co. KGaA
+C	3602	CLEVER LOGGER TECHNOLOGIES PTY LIMITED
+C	3603	ASYSTOM
+C	3604	Heilongjiang Tianyouwei Electronics Co.,Ltd.
+C	3605	Eastern Partner Limited
+C	3606	Xiamen RUI YI Da Electronic Technology Co.,Ltd
+C	3607	Ad Hoc Electronics, llc.
+C	3608	Hangzhou Microimage Software Co.,Ltd.
+C	3609	Hive-Zox International SA
+C	3610	Sensovo GmbH
+C	3611	Time Location Systems AS
+C	3612	SHENZHEN DIGITECH CO., LTD
+C	3613	Capte B.V.
+C	3614	9512-5837 QUEBEC INC.
+C	3615	Blecon Ltd
+C	3616	CFLAB TEKNOLOJI TICARET LIMITED SIRKETI
+C	3617	FOGO
+C	3618	HITO INC
+C	3619	MS kajak7 UG (limited liability)
+C	3620	Avedis Zildjian Co.
+C	3621	Hangzhou Hikvision Digital Technology Co., Ltd.
+C	3622	LIHJOEN SPEED METER CO., LTD.
+C	3623	NextSense, Inc.
+C	3624	PatchRx, Inc.
+C	3625	Flipper Devices Inc.
+C	3626	Huizhou Foryou General Electronics Co., Ltd.
+C	3627	JE electronic a/s
+C	3628	9313-7263 Quebec inc.
+C	3629	ECARX (Hubei) Tech Co.,Ltd.
+C	3630	NIHON KOHDEN CORPORATION
+C	3631	ONWI
+C	3632	Primax Electronics Ltd.
+C	3633	AlphaTheta Corporation
+C	3634	PACIFIC INDUSTRIAL CO., LTD.
+C	3635	Crescent NV
+C	3636	Vermis, software solutions llc
+C	3637	SNAPPWISH LLC
+C	3638	Cousins and Sears LLC
+C	3639	CESYS Gesellschaft für angewandte Mikroelektronik mbH
+C	3640	SLOC GmbH
+C	3641	IRES Infrarot Energie Systeme GmbH
+C	3642	OFIVE LIMITED
+C	3643	Swift IOT Tech (Shenzhen) Co., LTD.
+C	3644	Viselabs
+C	3645	Walmart Inc.
+C	3646	VANBOX
+C	3647	Wiser Devices, LLC
+C	3648	WKD Labs Ltd
+C	3649	Asustek Computer Inc.
+C	3650	Z-ONE Technology Co., Ltd.
+C	3651	InnoVision Medical Technologies, LLC
+C	3652	QUANTATEC
+C	3653	Filo Srl
+C	3654	SOUNDUCT
+C	3655	Hosiden Besson Limited
+C	3656	KARLUNA MUHENDISLIK SANAYI VE TICARET ANONIM SIRKETI
+C	3657	Deone (Shanghai) Communication & Technology Co., Ltd
+C	3658	Nitto Denko Corporation
+C	3659	PUDSEY DIAMOND ENGINEERING LIMITED
+C	3660	Luxshare Precision Industry Co., Ltd.
+C	3661	Brooksee, Inc.
+C	3662	QSC, LLC
+C	3663	eBet Gaming Sytems Pty Limited
+C	3664	Zhejiang Desman Intelligent Technology Co., Ltd.
+C	3665	Dyaco International Inc.
+C	3666	Aquana, LLC
+C	3667	MINIRIG
+C	3668	After Technologies AS
+C	3669	New Cosmos Electric Co., Ltd.
+C	3670	INEPRO Metering B.V.
+C	3671	Altina Inc.
+C	3672	Urban Armor Gear, LLC
+C	3673	Loewe Technology GmbH
+C	3674	OmniWave Microelectronics Shanghai Co., Ltd
+C	3675	Wuhu Hongjing Electronic Co.,Ltd
+C	3676	Rocoto Ltd
+C	3677	L.T.H. Electronics Limited
+C	3678	SHAPER TOOLS, INC.
+C	3679	Ruptela
+C	3680	Ant Group Co., Ltd.
+C	3681	Queclink Wireless Solutions Co., Ltd.
+C	3682	GOKI PTY LTD
+C	3683	LAST LOCK INC.
+C	3684	HuiTong intelligence Company Limited
+C	3685	Daikin Industries, LTD
+C	3686	Shenzhen Baseus Technology Co., Ltd.
+C	3687	NEXT DEVICES LTDA
+C	3689	Megatronix (Beijing) Technology Co., Ltd
+C	3690	Hyena Inc.
+C	3691	Shenzhen Goodocom Information Technology Co., Ltd.
+C	3692	RIGH, INC.
+C	3695	OpConnect, Inc.
+C	3696	Powerstick.com
+C	3697	ENABLEWEAR LLC
+C	3699	Adventures of the Persistently Impaired (and other tales) Limited
+C	3700	Rocky Radios LLC
+C	3701	Le Touch (Shenzhen) Electronics Co., Ltd.
+C	3702	Guangdong Nanguang Photo&Video Systems Co., Ltd.
+C	3703	MOBILE TECH, INC.
+C	3704	HONG KONG COMMUNICATIONS COMPANY LIMITED
+C	3705	Neptune First OU
+C	3706	Vivago Oy
+C	3707	Circular
+C	3708	final Inc.
+C	3709	Jiangsu XinTongda Electric Technology Co.,Ltd.
+C	3710	Archon Controls LLC
+C	3711	SZR-Dev UG
+C	3712	IQNEXXT Solutions GmbH
+C	3713	Guangdong Hengqin Xingtong Technology Co.,ltd.
+C	3714	CHEVALIER TECH LIMITED
+C	3715	SPRiNTUS GmbH
+C	3716	Tymphany HK Ltd
+C	3717	TigerLight, Inc.
+C	3718	Mercury Marine, a division of Brunswick Corporation
+C	3719	OpenTech Alliance, Inc.
+C	3720	Skewered Fencing, LLC
+C	3721	Brudden
+C	3722	Tele-Radio i Lysekil AB
+C	3723	Allgon AB
+C	3724	Gopod Group Holding Limited
+C	3725	Celebrities Management Private Limited
+C	3726	Nobest Inc
+C	3727	Avetos Design LLC
+C	3728	RainMaker Solutions, Inc.
+C	3729	Identita Inc.
+C	3730	Glutz AG
+C	3731	MIV ELECTRONICS, LTD
+C	3732	Tactrix
+C	3733	Viaanix, Inc.
+C	3734	Skeed,co,Ltd.
+C	3735	kokoromil Inc.
+C	3736	Chromatic Inc.
+C	3737	Medibound, Inc.
+C	3738	Scanbro OU
+C	3739	Panasonic Automotive Systems Co., Ltd.
+C	3740	Andrews & Arnold Ltd
+C	3741	Audinor ApS
+C	3742	Travelxp India Private Limited
+C	3743	Owlet Baby Care Inc.
+C	3744	ENLESS WIRELESS
+C	3745	Culligan International Company
+C	3746	QIKCONNEX LLC
+C	3747	OLIS ELECTRONICS, LLC
+C	3748	BiTECH Automotive (Wuhu) Co.,Ltd
+C	3750	AMG Lab LLC
+C	3751	BrickXter GmbH
+C	3752	Dongguan Trangjan Industrial Co., Ltd
+C	3753	Makichie Co., Ltd.
+C	3755	STEYR Sport GmbH
+C	3756	Dynetrex Solutions Inc.
+C	3757	OPTRON Co., Ltd.
+C	3758	BHClears Microelectronics (Shanghai) Co., Ltd.
+C	3759	Unfolded Circle ApS
+C	3760	FactorySense
+C	3761	WearNex Limited
+C	3762	PRADCO Outdoor Brands
+C	3763	Zucchetti Axess
+C	3764	BLUEFIN DATA, LLC
+C	3765	Preseed Japan Corporation
+C	3766	Server Products, Inc.
+C	3767	Embedded Solutions LLC
+C	3770	THERMY LTD
+C	3771	Asahi Denso Co.,Ltd.
+C	3772	GP Acoustics International Limited
+C	3773	Tongfang Health Technology (Beijing) Co., Ltd.
+C	3774	Deity Acoustic Technology Co.
+C	3775	Schulte-Schlagbaum AG
+C	3776	WEST inx Ltd.
+C	3777	Crossdoor
+C	3778	High Entropy, LLC
+C	3779	Herschel Infrared Ltd
+C	3780	PACIFIC MARINE BATTERIES PTY. LIMITED
+C	3781	Alibaba (China) Co., Ltd.
+C	3782	AuthGate B.V.
+C	3783	Canyon Bicycles GmbH
+C	3784	Codie LLC
+C	3785	NeuroPace Inc
+C	3786	NexRev LLC
+C	3787	Zhong Shan City Richsound Electronic Industrial Ltd.
+C	3788	Shenzhen NEOECO Technology Co., Ltd.
+C	3789	Nature Inc.
+C	3790	Guangzhou Honor Microelectronic Co.,Ltd.
+C	3791	GGEC America, Inc.
+C	3792	Gibson, Inc.
+C	3793	VINYL MATT MEDIA LIMITED
+C	3794	SHENZHEN BESTWAY ELECTRONICS CO.,LTD
+C	3795	Lichens Innovation inc.
+C	3796	Goerdyna Group Co., Ltd
+C	3797	Relish Technologies Limited
+C	3798	Quintessential Design, Inc.
+C	3799	CS INSTRUMENTS GmbH & Co.KG
+C	3800	DORAN MFG. LLC
+C	3801	Overhead Door Corporation
+C	3802	Kodira GmbH
+C	3803	ShenZhen BoYiChuangXin
+C	3804	Shenzhen Zoqin Technology Co., Ltd.
+C	3805	Ceridwen Limited
+C	3806	Sony Honda Mobility Inc.
+C	3807	Dynaudio A/S
+C	3808	MAERSK CONTAINER INDUSTRY A/S
+C	3809	MA MICRO LIMITED
+C	3810	shenzhen hongever technology Co,. Ltd
+C	3811	TAMRON Co., Ltd.
+C	3812	CAPTEMP, LDA
+C	3813	Ambient Life Inc.
+C	3814	NOCTRIX HEALTH, INC
+C	3815	RICKARD AIR DIFFUSION (PTY) LTD
+C	3816	SG Armaturen AS
+C	3817	PIXEL TI IND. E COM PROD ELETRONICOS
+C	3818	Core Devices LLC
+C	3819	Fujita Electric Works, Ltd
+C	3820	Willow Laboratories, Inc.
+C	3821	BBC Bircher AG
+C	3822	ELLEA INGEGNERIA SRL UNIPERSONALE
+C	3823	Q42 Internet B.V.
+C	3824	Seaward Electronic
+C	3825	Wuxi Does IOT Co., Ltd
+C	3827	Monil AS
+C	3829	LS ELECTRIC Co., Ltd.
+C	3830	Shenzhen Cyber Innovation Technology Co., Ltd.
+C	3831	Trackonomy Systems, Inc.
+C	3832	IoT Solutions Malta Limited
+C	3833	Aseptico, Inc.
+C	3834	Sensear Pty Ltd
+C	3835	BLUEPROVIDERZ LLC
+C	3836	Jano Life Inc.
+C	3837	PRIMES GmbH
+C	3838	Teledyne Instruments, Inc.
+C	3839	Healthcare Technology Limited
+C	3840	TRACERCO LIMITED
+C	3841	HAPPLABS SOFTWARE PRIVATE LIMITED
+C	3842	GE HEALTHCARE TECHNOLOGIES INC.
+C	3843	Olibra LLC
+C	3844	Lumen Labs (HK) Ltd
+C	3845	SHENZHEN GWSTAI TECHNOLOGY CO.,LTD
+C	3846	SHENZHEN POWEROAK NEWENER CO., LTD
+C	3847	Tech OVN Private Limited
+C	3848	Lezyne USA Inc.
+C	3849	ANC CHINA LIMITED
+C	3850	LION GROUP, INC.
+C	3851	Brightway Innovation Intelligent Technology (Suzhou) Co., Ltd.
+C	3852	Hitachi Industrial Equipment Systems Co.,Ltd.
+C	3853	Maennl Elektronik GmbH
+C	3854	IDEATRONIK Limited Liability Company
+C	3855	caive Inc.
+C	3856	ShenZhen Doctors of Intelligence & Technology Co.,Ltd
+C	3857	Deep and Steep LLC
+C	3858	Endur ID, Inc.
+C	3859	Freshape SA
+C	3860	PreEvnt, LLC
+C	3861	Oval Corporation
+C	3862	ADHD Friendly co.Ltd
+C	3863	RORENTECH Co., Ltd.
+C	3864	iKeyless, LLC
+C	3865	Shenzhen SuperSound Technology Co.,Ltd
+C	3866	FLO SCIENCES, LLC
+C	3867	PalatiumCare LLC
+C	3868	Edge Semiconductors Inc.
+C	3869	ZIMMERMANN PV-Steel Group GmbH & Co. KG
+C	3870	Yolni Inc.
+C	3871	Ninebot (Changzhou) Tech Co., Ltd.
+C	3872	Beijing Spring Creation Technology Co., Ltd.
+C	3873	Rokk Limited
+C	3874	ONESPACE TECHNOLOGIES (PTY) LTD
+C	3875	Yuquan Semiconductor (Xiamen) Co., Ltd.
+C	3876	Easy Measure Co., Ltd.
+C	3877	Sichuan Changhong Neonet Technologies Co.,Ltd.
+C	3878	Centromere Holding B.V.
+C	3879	Global Link Distribution Corp.
+C	3880	Amp Fit Israel LTD
+C	3881	Trezor Company s.r.o.
+C	3882	KELLER Druckmesstechnik AG
+C	3883	ElitEngineering LLC
+C	3884	Vision Group Inc.
+C	3885	ClipsClips LLC
+C	3886	BRITZ INTERNATIONAL CO.,LTD
+C	3887	ThingCo Limited
+C	3888	Opal Camera, Inc.
+C	3889	TECHNOLOGIES FOR FREERIDE s.r.o
+C	3890	FLINTEC UK LIMITED
+C	3891	TETNET
+C	3892	NINGBO SHARKWARD ELECTRONICS CO.,LTD
+C	3893	Audeze LLC
+C	3894	NODER Joint Stock Company
+C	3895	Schueco International KG
+C	3896	GILL INSTRUMENTS LIMITED
+C	3897	Seitron Spa
+C	3898	Southern Audio Services, Inc
+C	3899	SANWA NEWTEC CO.,LTD.
+C	3900	Mobile Technology Solutions LLC
+C	3901	Vitio Medical S.L.
+C	3902	Salyx Medical Inc.
+C	3903	Landig + Lava GmbH & Co. KG
+C	3904	Health Data Insight C.I.C.
+C	3905	BONX INC.
+C	3906	LINKEDCHIP TECHNOLOGY INC
+C	3907	12mm Health Technology (Hainan) Co., Ltd.
+C	3908	MAVERICK ENERGY SOLUTIONS INTERNATIONAL,INC
+C	3909	Tactica Defense LLC
+C	3910	Huizhou Meicanxin Electronics Technology Co.,Ltd
+C	3911	Lodestar Technology Inc.
+C	3913	IYO INC.
+C	3914	Mitsubishi Motors Corporation
+C	3915	desamisCo.,Ltd.
+C	3916	JL WORLD CORPORATION LIMITED
+C	3917	Qulinda AB
+C	3918	Ningbo Dooya Mechanic & Electronic Technology Co., Ltd
+C	3919	G-Vision GmbH
+C	3920	Lantern Innovations Incorporated
+C	3921	ebm-papst Mulfingen GmbH & Co. KGaA & Co. KG
+C	3922	Shenzhen Yunke Intelligent Co.Ltd
+C	3923	Fledt & Meiton Marin AB
+C	3924	ContiTech Deutschland GmbH
+C	3925	Sensoteq Ltd
+C	3926	Astute Access Group Limited
+C	3927	Silverlake Technologies
+C	3928	Shenzhen Guo-link Technology Co.,Ltd.
+C	3929	Silicon Vandals PTY LTD
+C	3930	Vibe Energy B.V.
+C	3931	shanghai fudan electronics group company Co. Ltd
+C	3932	Micro Technology Services, Inc.
+C	3933	Leapcraft ApS
+C	3934	WUXI WEIDA INTELLIGENT ELECTRONICS CO.,LTD.
+C	3935	ROBSON SRL
+C	3937	HyolimXE Co., Ltd.
+C	3938	Kehwin Technologies Co. Ltd.
+C	3939	WATTER, Inc.
+C	3940	SafeNow GmbH
+C	3941	CZV, Inc
+C	3942	BIGREDBEE, LLC
+C	3943	White Eagle Sonic Technologies, Inc.
+C	3944	Navico
+C	3945	Ancoe Industry Corporation
+C	3946	Roam Devices LLC
+C	3947	Skywalk Inc.
+C	3948	Biogents AG
+C	3949	MODRETRO, INC.
+C	3950	iSi Wearable Safety GmbH
+C	3951	onanoff limited
+C	3952	TECHFLITTER SOLUTIONS PRIVATE LIMITED
+C	3953	PIRITIZ LLC
+C	3954	FLORLINK, INC.
+C	3955	Keycafe Inc.
+C	3956	Sperry Labs LLC
+C	3957	Senseonics, Incorporated
+C	3958	simatec ag
+C	3959	CROSS BRAIN CO.,Ltd.
+C	3960	Also, Inc.
+C	3961	Walter Mueller Inc. for Industrial Electronics
+C	3962	SHENZHEN GUANG QI GUO CHUANG TECHNOLOGY CO.,LTD
+C	3963	SKYROAM, INC.
+C	3964	Polk Audio
+C	3965	eQ-3 AG
+C	3966	shenzhen Holyiot Technology Co.,Ltd
+C	3967	Badass eBikes GmbH
+C	3968	Hydro Electronic Devices, Inc.
+C	3969	IN Phase International lTD
+C	3970	Amon Co.Ltd.
+C	3971	Calpeda S.p.A.
+C	3972	KT Micro, Inc.
+C	3973	Hangzhou Sciener Smart Technology Co., Ltd.
+C	3974	Lakecrest Pty Ltd
+C	3975	Anacove Inc.
+C	3976	Kohler Ventures, Inc.
+C	3977	STOREIO TECHNOLOGIES LTD
+C	3978	Innogando S.L.
+C	3979	A.Y. McDonald Mfg. Co.
+C	3980	ROYAL PARTS CO.,LTD
+C	3981	JUREN CO., LTD.
+C	3982	Biceek Inc
+C	3983	SIGNUM INTELLIGENCE LTD
+C	3984	MOBI7 TECNOLOGIA EM MOBILIDADE S.A.
+C	3985	Valostra Digital Ventures LLP
+C	3986	Ethos Group, Inc.
+C	3987	Aktiebolaget Ebeco
+C	3988	IDX Company, Ltd.
+C	3989	Dongguang Huasoo Automation Technology Company Limited
+C	3990	SEIKOIST, INC
+C	3991	SPX Aids to Navigation Oy
+C	3992	Fitnexa Inc
+C	3993	DEZINE GROUP LLC
+C	3994	Eiritsu Electronics Industry Co., Ltd.
+C	3995	Hanshow Technology Co.,Ltd.
+C	3996	WePower Technologies LLC
+C	3997	IRTrans GmbH
+C	3998	Hibino Corporation
+C	3999	Seiko Future Creation Inc.
+C	4000	DP IOT
+C	4001	PALRED RETAIL PRIVATE LIMITED
+C	4002	BIA NEUROSCIENCE INC.
+C	4003	B.E.G. Brueck Electronic GmbH
+C	4004	Nice Spa
+C	4005	Avanos Medical, Inc.
+C	4006	Ugreen Group Limited
+C	4007	spheretek japan
+C	4008	Senti Technologies Private Limited
+C	4009	Ranch Systems, Inc.
+C	4010	Suzhou Fanxi Technology Co., Ltd.
+C	4011	Geo Radar AI Private Limited
+C	4012	Flitsmeister B.V.
+C	4013	The AI Toy Company
+C	4014	Capacite
+C	4015	Terasite Technologies
+C	4016	General Resistance, LLC
+C	4017	Avivomed Inc.
+C	4018	PLAUD Inc.
+C	4019	Hooked Society Oy Ltd
+C	4020	StoneDevices
+C	4021	Hangzhou Nano IC Technologies Co,. Ltd
+C	4022	TQ-Systems GmbH
+C	4023	Hapn Holdings, LLC
+C	4024	SITERWELL ELECTRONICS CO.,LIMITED
+C	4025	Shenzhen Mutual Technology Co., Ltd
+C	4026	Cosonic Intelligent Technologies Co., Ltd.
+C	4027	Rollease Acmeda, Inc.
+C	4028	ATANS TECHNOLOGY INC.
+C	4029	Locus Robotics Corp.
+C	4030	TaigaIoT
+C	4031	Tridentify AB
+C	4032	Littlebird Connected Care, Inc.
+C	4033	Air Automotive tracking Inc.
+C	4034	ISSPRO, INC
+C	4035	Shenzhen Jimi loT Co.,Ltd
+C	4036	FulScience Automotive Electronics Co., Ltd.
+C	4037	Hypershell Co., Ltd
+C	4038	ASD Lighting PLC
+C	4039	Pharox B.V.
+C	4040	Eforthink Technology Co., Ltd.
+C	4041	Zirbel Bike GmbH
+C	4042	Legato Audio, Inc.
+C	4043	Biocorp Production
+C	4044	Neurotherapeutics Ltd
+C	4045	Wimate Technology Solutions Pvt Ltd
+C	4046	NOJA Power
+C	4047	Nestlab AS
+C	4048	Stark Future SL
+C	4049	Auranova LLC
+C	4050	Domteknika S.A
+C	4051	YDIIT Co., Ltd
+C	4052	QRITAGYA LLP
+C	4053	Telemacy Ltd
+C	4054	LIOTYS
+C	4055	Hondata, Inc.
+C	4056	SIVA Inotec Limited
+C	4057	REMDEVICE S.R.L.
+C	4058	NIVELCO PROCESS CONTROL CO.
+C	4060	Beijing Hongsi Electronic Technology Co.,Ltd.
+C	4154	FOSS Analytical A/S
+C	4157	Blahaj Ltd
+C	4158	Nextorage Corporation
+C	4159	infyni
+C	4160	Raspberry Pi
+C	4161	Shenzhen Huasheng Jiaye Technology Co., Ltd
+C	4162	Namara Water Technologies, Inc
+C	4163	Shanghai Holychip Electronic Co., Ltd.
+C	4164	Rotarex S.A.
+C	4165	VOTRONIC Elektronik-Systeme GmbH
+C	4166	EXELIO S.R.L.
+C	4167	Yamaha Motor eBike Systems GmbH
+C	4168	Ferrari s.p.a.
+C	4169	Anhui Ubico Advanced Manufacture Co., Ltd.
+C	4170	Mueller-BBM Rail Technologies GmbH
+C	4171	Yoto Limited
+C	4172	LAUMAS Elettronica S.r.l.
+C	4173	BUND MEDIA PTY. LTD.
+C	4174	LSC Control Systems Pty Ltd
+C	4175	Safety Lighting Research Pty Ltd
+C	4176	Hangzhou Sneuro Medical Co., Ltd.
+C	4177	UnlimitedIRL LLC
+C	4178	CHOZEN International CO., LTD.
+C	4179	Sensorworx, Inc.
+C	4180	Romcor Pty Ltd
+C	4181	NewNet, Inc.
+C	4182	CLM-Solutions
+C	4183	RSA Security LLC
+C	4184	Gravity (Shenzhen)Space Technology Co., Ltd
+C	4185	Shenzhen Shuye Technology Co.,Ltd.
+C	4186	ArjoHuntleigh AB
+C	4187	Fairbanks Scales Inc.
+C	4188	YANMAR HOLDINGS CO., LTD.
+C	4189	Williams Sound, LLC
+C	4190	Zuuka Limited
+C	4191	Chip-pump Microelectronics
+C	4192	TOMOE VALVE CO.,LTD
+C	4193	VCS Vision Control Solutions GmbH
+C	4194	Framason Audio S.A
+C	4195	Field Line Automation Ltd
+C	4196	Shearwater Research Inc.
+C	4197	HIGH HIT ENTERPRISE CO., LTD.
+C	4198	Algiz AS
+C	4199	Shenzhen FHX Precision Hardware & Plastic Co., Ltd.
+C	4200	Hotron Co., Ltd.
+C	4201	Remoticom B.V.
+C	4202	OSKEY
+C	4203	GORDON MURRAY GROUP LIMITED
+C	4204	Global Electronics
+C	4205	Rokstar Holdings Limited
+C	4206	STRYDE LIMITED
+C	4207	Prosaris Solutions Ltd.
+C	4208	TLV Co.,LTD.
+C	4209	IZYBAT
+C	4210	ALTESSA SOLUTIONS INC.
+C	4211	Hong Kong Future lntelligent Technology Co., Limited
+C	4212	CenTrak, Inc.
+C	4213	TM-TECHNOLOGIES, JSC
+C	4214	ALPHADIF
+C	4215	Shenzhen Muyu Technology Co., Ltd.
+C	4216	augment AI Inc.
+C	4217	Digimax Innovative Products LTD.
+C	4218	CodaHD LLC
+C	4219	E.J. Brooks Company
+C	4220	Martin.Care GmbH
+C	4221	IMPACT-BZ LTD
+C	4222	Belford investment holdings pty ltd
+C	4223	Anton Paar ConsumerTec GmbH
+C	4224	Knit Sound Company
+C	4225	Australis Scientific Pty Ltd.
+C	4226	AIR PRODUCTS AND CHEMICALS, INC.
+C	4227	SYSTEM LOCO LTD
+C	4228	24x8, LLC
+C	4229	FUTURE INTELLIGENCE TECHNOLOGY SINGAPORE PTE. LTD.
+C	4230	M3SH TECHNOLOGY INC.
+C	4231	Matisse Interactif inc.
+C	4232	Sesame AI, Inc.
+C	4233	DEER MANAGEMENT SYSTEMS, LLC
+C	4234	Grayhill Inc.
+C	4235	PERUN TECH SP. Z O.O.
+C	4236	Tiny Displays Inc.
+C	4237	DEWINE Labs GmbH
+C	4238	Industrial Computing Limited
+C	4239	SkyCell AG
+C	4240	NAGANO KEIKI CO., LTD.
+C	4241	COSEL ELEKTRONIK OTOMASYON SISTEMLERI SANAYI VE TICARET LIMITED SIRKETI
+C	4242	BXB DIGITAL PTY LIMITED
+C	4243	Mindspire Limited
+C	4244	Personal Products Co., Ltd.
+C	4245	CardiaMetrics
+C	4246	Aktv8 LLC
+C	4247	Knox Associates, Inc.
+C	4248	smart-TEC GmbH & Co. KG
+C	4249	Selco GmbH
+C	4250	MONNIT CORPORATION
+C	4251	Tensoli GmbH
+C	4252	KIBLE
+C	4253	terumo
+C	4254	SHIBAURA ELECTRONICS CO., LTD.
+C	4255	Shenzhen Hali-Power Industrial Co., Ltd.
+C	4256	inContAlert GmbH
+C	4257	flexlog GmbH
+C	4258	Audio Research Corporation
+C	4259	BQT Solutions (NZ) Limited
+C	4260	RAPIDISE TECHNOLOGY PRIVATE LIMITED
+C	4261	Cebreo Medical A/S
+C	4262	Lightnovo ApS
+C	4263	Pedigree Technologies, LLC
+C	4264	Zhejiang Wanyou Intelligent Technology Co., Ltd.
+C	4265	Mallow
+C	4266	Sigenergy Technology Co., Ltd.
+C	4267	ObjectSpectrum, LLC
+C	4268	ATsens Co.,Ltd.
+C	4269	CoreHW Semiconductor Oy
+C	4270	Raycon Inc.
+C	4271	Hangzhou SDIC Microelectronics Inc.
+C	4272	VSC Synapse LLC
+C	4273	Senops Tracker, LLC
+C	4274	Shenzhen Xunzong Zhilian Technology Co., Ltd.
+C	4275	HOSEOTELNET Co., Ltd.
+C	4276	Solabs Technology (HK) Co., Limited
+C	4277	SpartanLync Technologies Corp.
+C	4278	SHENZHEN CHINA MICRO SEMICON CO.,LIMITED
+C	4279	Fosilicon Co., Ltd
+C	4280	Palarum LLC
+C	4281	CYNC Labs, Inc.
+C	4282	Noble HiFi, LLC
+C	4283	VERGESENSE INC
+C	4284	Harley-Davidson Motor Company
+C	4285	Variowell Development GmbH
+C	4286	UNIVERSAL REMOTE CONTROL, INC.
+C	4287	All Inspire Health, Inc.
+C	4288	Minda Corporation Ltd
+C	4289	Shenzhen ECO-NEWLEAF CO., LTD
+C	4290	SainStore Technology Co., Ltd.
+C	4291	TECH FASS s.r.o.
+C	4292	OPICA GmbH
+C	4293	Cardinal Scale Mfg
+C	4294	Piscisea Tech Inc
+C	4295	CHIYODA TECHNOL CORPORATION
+C	4296	mylife Diabetes Care AG
+C	4297	Tractian Technologies Inc.
+C	4298	FairPhone B.V
+C	4299	The90, Inc.
+C	4300	Linde GmbH
+C	4301	Kumho Tire
+C	4302	Inito Health Inc.
+C	4303	Tempur World, LLC
+C	4304	Band24, LLC
+C	4305	Acer Inc.
+C	4306	Hehku Company Oy
+C	4307	AGCO Corporation
+C	4308	Victor Hasselblad AB
+C	4309	IntelliDesign Pty Ltd
+C	4310	UltronSMART Inc.
+C	4311	Arashi Vision Inc.
+C	4312	Westfalen Aktiengesellschaft
+C	4313	Liebherr-Hausgeraete GmbH
+C	4314	SKAIChips Co.,Ltd
+C	4315	SZ Avinox Innovation Co., Ltd.
+C	4316	Spectra Precision (Kaiserslautern) GmbH
+C	4317	Triumph Designs Ltd
+C	4318	Gastron Co.,Ltd
+C	4319	Hawkeye Surgical Lighting LLC
+C	4320	Arnold & Richter Cine Technik GmbH & Co. Betriebs KG
+C	4321	Neurable, Inc
+C	4322	CAREHAWK INC.
+C	4323	Vybe Audio LLC
+C	4324	Smart Technologies ULC
+C	4325	Durin, inc.
+C	4326	KWANG YANG MOTOR CO., LTD.
+C	4327	Placenet Internet of Places S.L.
+C	4328	Liontron GmbH & Co. KG
+C	4329	Hankook Tire & Technology Co., Ltd.
+C	4330	Guangdong Youhong Medical Technology Co.,Ltd
+C	4331	Fontaine Fifth Wheel Company
+C	4332	ZELP LTD
+C	4333	BRITA SE
+C	4334	Shanghai XYLink Limited Corporation
+C	4335	Keto-Check Inc.
+C	4336	RFID N PRINT PTY LTD
+C	4337	Ralston Instruments, LLC
+C	4338	CHIGEE TECHNOLOGY CO., LTD.
+C	4339	EURODIMA GmbH & CoKG
+C	4340	SUPERARK LTD
+C	4341	Shenzhen DeepX Technology Co., Ltd.
+C	4342	Pressure Systems International, Inc.
+C	4343	HEX INNOVATE (UK) LIMITED
+C	4344	IONLINE INTERNET SERVICE PROVIDER
+C	4345	Even Realities Ltd.
+C	4346	QPlay Ltd
+C	4347	Hydratune Australia Pty Ltd
+C	4348	CITECH CO.,LTD.
+C	4349	Neurabody Inc.
+C	4350	Daisen Electronic Industrial Co., Ltd.
+C	4351	Sonus Faber spa
+C	4352	miThings
+C	4353	Nearfaces UG (haftungsbeschränkt)
+C	4354	Temple Private Limited
+C	4355	BRISANT SECURE LTD
+C	4356	Daiichi Elektronik Sanayi ve Ticaret. A.S.
+C	4357	Cirrus Design Corporation
+C	4358	Flicfit inc.
+C	4359	Optrel AG
+C	4360	BEMER Int. AG
+C	4361	Hamodaz Corporation
+C	4362	OnRace Motorsports
+C	4363	SIGMA CORPORATION
+C	4364	rescuetrack GmbH
+C	4365	ARETA AI INC.
+C	4366	Gigawit Electronics LTD
+C	4367	Nylint, LLC
+C	4368	Hamaton Inc.,
+C	4369	RAPSODO PTE. LTD.
+C	4370	JustTec GmbH
+C	4371	ONXMAPS, INC
+C	4372	Metabowerke GmbH
+C	4373	Thermia Aktiebolag
+C	4374	ALLRA LIMITED
+C	65535	Bluetooth SIG Specification Reserved Default Vendor ID for Remote Devices Without Device ID Service Record.
+S	1800	Generic Access
+S	1811	Alert Notification Service
+S	1815	Automation IO
+S	180F	Battery Service
+S	1810	Blood Pressure
+S	181B	Body Composition
+S	181E	Bond Management Service
+S	181F	Continuous Glucose Monitoring
+S	1805	Current Time Service
+S	1818	Cycling Power
+S	1816	Cycling Speed and Cadence
+S	180A	Device Information
+S	181A	Environmental Sensing
+S	1826	Fitness Machine
+S	1801	Generic Attribute
+S	1808	Glucose
+S	1809	Health Thermometer
+S	180D	Heart Rate
+S	1823	HTTP Proxy
+S	1812	Human Interface Device
+S	1802	Immediate Alert
+S	1821	Indoor Positioning
+S	183A	Insulin Delivery
+S	1820	Internet Protocol Support Service
+S	1803	Link Loss
+S	1819	Location and Navigation
+S	1827	Mesh Provisioning Service
+S	1828	Mesh Proxy Service
+S	1807	Next DST Change Service
+S	1825	Object Transfer Service
+S	180E	Phone Alert Status Service
+S	1822	Pulse Oximeter Service
+S	1829	Reconnection Configuration
+S	1806	Reference Time Update Service
+S	1814	Running Speed and Cadence
+S	1813	Scan Parameters
+S	1824	Transport Discovery
+S	1804	Tx Power
+S	181C	User Data
+S	181D	Weight Scale
+S	183B	Binary Sensor
+S	183C	Emergency Configuration
+S	183E	Physical Activity Monitor
+S	1843	Audio Input Control
+S	1844	Volume Control
+S	1845	Volume Offset Control
+S	1846	Coordinated Set Identification
+S	1847	Device Time
+S	1848	Media Control
+S	1849	Generic Media Control
+S	1860	Tire Pressure Monitoring System Service
+S	184A	Constant Tone Extension
+S	184B	Telephone Bearer
+S	184C	Generic Telephone Bearer
+S	184D	Microphone Control
+S	184E	Audio Stream Control
+S	184F	Broadcast Audio Scan
+S	1850	Published Audio Capabilities
+S	1851	Basic Audio Announcement
+S	1852	Broadcast Audio Announcement
+S	1853	Common Audio
+S	1854	Hearing Access
+S	1855	Telephony and Media Audio
+S	1856	Public Broadcast Announcement
+S	1857	Electronic Shelf Label
+S	1858	Gaming Audio
+S	1859	Mesh Proxy Solicitation
+S	185B	Ranging Service (RAS)
+S	FE0F	Signify Netherlands B.V. (formerly Philips Lighting) Service
+S	FEAA	Eddystone
+S	FE2C	Fast Pair Service
+S	FE59	Secure DFU Service
+S	FCB2	Location Enabled Advertisement Service
+S	FD6F	Exposure Notification Service
+S	FEBB	File Transfer Service by Adafruit
+S	FD0D	Blecon Advertising Service
+A	0	0	Unknown
+A	1	0	Phone
+A	2	0	Computer
+A	2	1	Desktop Workstation
+A	2	2	Server-class Computer
+A	2	3	Laptop
+A	2	4	Handheld PC/PDA (clamshell)
+A	2	5	Palm-size PC/PDA
+A	2	6	Wearable computer (watch size)
+A	2	7	Tablet
+A	2	8	Docking Station
+A	2	9	All in One
+A	2	10	Blade Server
+A	2	11	Convertible
+A	2	12	Detachable
+A	2	13	IoT Gateway
+A	2	14	Mini PC
+A	2	15	Stick PC
+A	3	0	Watch
+A	3	1	Sports Watch
+A	3	2	Smartwatch
+A	4	0	Clock
+A	5	0	Display
+A	6	0	Remote Control
+A	7	0	Eye-glasses
+A	8	0	Tag
+A	9	0	Keyring
+A	10	0	Media Player
+A	11	0	Barcode Scanner
+A	12	0	Thermometer
+A	12	1	Ear Thermometer
+A	13	0	Heart Rate Sensor
+A	13	1	Heart Rate Belt
+A	14	0	Blood Pressure
+A	14	1	Arm Blood Pressure
+A	14	2	Wrist Blood Pressure
+A	15	0	Human Interface Device
+A	15	1	Keyboard
+A	15	2	Mouse
+A	15	3	Joystick
+A	15	4	Gamepad
+A	15	5	Digitizer Tablet
+A	15	6	Card Reader
+A	15	7	Digital Pen
+A	15	8	Barcode Scanner
+A	15	9	Touchpad
+A	15	10	Presentation Remote
+A	16	0	Glucose Meter
+A	17	0	Running Walking Sensor
+A	17	1	In-Shoe Running Walking Sensor
+A	17	2	On-Shoe Running Walking Sensor
+A	17	3	On-Hip Running Walking Sensor
+A	18	0	Cycling
+A	18	1	Cycling Computer
+A	18	2	Speed Sensor
+A	18	3	Cadence Sensor
+A	18	4	Power Sensor
+A	18	5	Speed and Cadence Sensor
+A	19	0	Control Device
+A	19	1	Switch
+A	19	2	Multi-switch
+A	19	3	Button
+A	19	4	Slider
+A	19	5	Rotary Switch
+A	19	6	Touch Panel
+A	19	7	Single Switch
+A	19	8	Double Switch
+A	19	9	Triple Switch
+A	19	10	Battery Switch
+A	19	11	Energy Harvesting Switch
+A	19	12	Push Button
+A	19	13	Dial
+A	20	0	Network Device
+A	20	1	Access Point
+A	20	2	Mesh Device
+A	20	3	Mesh Network Proxy
+A	21	0	Sensor
+A	21	1	Motion Sensor
+A	21	2	Air quality Sensor
+A	21	3	Temperature Sensor
+A	21	4	Humidity Sensor
+A	21	5	Leak Sensor
+A	21	6	Smoke Sensor
+A	21	7	Occupancy Sensor
+A	21	8	Contact Sensor
+A	21	9	Carbon Monoxide Sensor
+A	21	10	Carbon Dioxide Sensor
+A	21	11	Ambient Light Sensor
+A	21	12	Energy Sensor
+A	21	13	Color Light Sensor
+A	21	14	Rain Sensor
+A	21	15	Fire Sensor
+A	21	16	Wind Sensor
+A	21	17	Proximity Sensor
+A	21	18	Multi-Sensor
+A	21	19	Flush Mounted Sensor
+A	21	20	Ceiling Mounted Sensor
+A	21	21	Wall Mounted Sensor
+A	21	22	Multisensor
+A	21	23	Energy Meter
+A	21	24	Flame Detector
+A	21	25	Vehicle Tire Pressure Sensor
+A	22	0	Light Fixtures
+A	22	1	Wall Light
+A	22	2	Ceiling Light
+A	22	3	Floor Light
+A	22	4	Cabinet Light
+A	22	5	Desk Light
+A	22	6	Troffer Light
+A	22	7	Pendant Light
+A	22	8	In-ground Light
+A	22	9	Flood Light
+A	22	10	Underwater Light
+A	22	11	Bollard with Light
+A	22	12	Pathway Light
+A	22	13	Garden Light
+A	22	14	Pole-top Light
+A	22	15	Spotlight
+A	22	16	Linear Light
+A	22	17	Street Light
+A	22	18	Shelves Light
+A	22	19	Bay Light
+A	22	20	Emergency Exit Light
+A	22	21	Light Controller
+A	22	22	Light Driver
+A	22	23	Bulb
+A	22	24	Low-bay Light
+A	22	25	High-bay Light
+A	23	0	Fan
+A	23	1	Ceiling Fan
+A	23	2	Axial Fan
+A	23	3	Exhaust Fan
+A	23	4	Pedestal Fan
+A	23	5	Desk Fan
+A	23	6	Wall Fan
+A	24	0	HVAC
+A	24	1	Thermostat
+A	24	2	Humidifier
+A	24	3	De-humidifier
+A	24	4	Heater
+A	24	5	Radiator
+A	24	6	Boiler
+A	24	7	Heat Pump
+A	24	8	Infrared Heater
+A	24	9	Radiant Panel Heater
+A	24	10	Fan Heater
+A	24	11	Air Curtain
+A	25	0	Air Conditioning
+A	26	0	Humidifier
+A	27	0	Heating
+A	27	1	Radiator
+A	27	2	Boiler
+A	27	3	Heat Pump
+A	27	4	Infrared Heater
+A	27	5	Radiant Panel Heater
+A	27	6	Fan Heater
+A	27	7	Air Curtain
+A	28	0	Access Control
+A	28	1	Access Door
+A	28	2	Garage Door
+A	28	3	Emergency Exit Door
+A	28	4	Access Lock
+A	28	5	Elevator
+A	28	6	Window
+A	28	7	Entrance Gate
+A	28	8	Door Lock
+A	28	9	Locker
+A	29	0	Motorized Device
+A	29	1	Motorized Gate
+A	29	2	Awning
+A	29	3	Blinds or Shades
+A	29	4	Curtains
+A	29	5	Screen
+A	30	0	Power Device
+A	30	1	Power Outlet
+A	30	2	Power Strip
+A	30	3	Plug
+A	30	4	Power Supply
+A	30	5	LED Driver
+A	30	6	Fluorescent Lamp Gear
+A	30	7	HID Lamp Gear
+A	30	8	Charge Case
+A	30	9	Power Bank
+A	31	0	Light Source
+A	31	1	Incandescent Light Bulb
+A	31	2	LED Lamp
+A	31	3	HID Lamp
+A	31	4	Fluorescent Lamp
+A	31	5	LED Array
+A	31	6	Multi-Color LED Array
+A	31	7	Low voltage halogen
+A	31	8	Organic light emitting diode (OLED)
+A	32	0	Window Covering
+A	32	1	Window Shades
+A	32	2	Window Blinds
+A	32	3	Window Awning
+A	32	4	Window Curtain
+A	32	5	Exterior Shutter
+A	32	6	Exterior Screen
+A	33	0	Audio Sink
+A	33	1	Standalone Speaker
+A	33	2	Soundbar
+A	33	3	Bookshelf Speaker
+A	33	4	Standmounted Speaker
+A	33	5	Speakerphone
+A	34	0	Audio Source
+A	34	1	Microphone
+A	34	2	Alarm
+A	34	3	Bell
+A	34	4	Horn
+A	34	5	Broadcasting Device
+A	34	6	Service Desk
+A	34	7	Kiosk
+A	34	8	Broadcasting Room
+A	34	9	Auditorium
+A	35	0	Motorized Vehicle
+A	35	1	Car
+A	35	2	Large Goods Vehicle
+A	35	3	2-Wheeled Vehicle
+A	35	4	Motorbike
+A	35	5	Scooter
+A	35	6	Moped
+A	35	7	3-Wheeled Vehicle
+A	35	8	Light Vehicle
+A	35	9	Quad Bike
+A	35	10	Minibus
+A	35	11	Bus
+A	35	12	Trolley
+A	35	13	Agricultural Vehicle
+A	35	14	Camper / Caravan
+A	35	15	Recreational Vehicle / Motor Home
+A	36	0	Domestic Appliance
+A	36	1	Refrigerator
+A	36	2	Freezer
+A	36	3	Oven
+A	36	4	Microwave
+A	36	5	Toaster
+A	36	6	Washing Machine
+A	36	7	Dryer
+A	36	8	Coffee maker
+A	36	9	Clothes iron
+A	36	10	Curling iron
+A	36	11	Hair dryer
+A	36	12	Vacuum cleaner
+A	36	13	Robotic vacuum cleaner
+A	36	14	Rice cooker
+A	36	15	Clothes steamer
+A	37	0	Wearable Audio Device
+A	37	1	Earbud
+A	37	2	Headset
+A	37	3	Headphones
+A	37	4	Neck Band
+A	38	0	Aircraft
+A	38	1	Light Aircraft
+A	38	2	Microlight
+A	38	3	Paraglider
+A	38	4	Large Passenger Aircraft
+A	39	0	AV Equipment
+A	39	1	Amplifier
+A	39	2	Receiver
+A	39	3	Radio
+A	39	4	Tuner
+A	39	5	Turntable
+A	39	6	CD Player
+A	39	7	DVD Player
+A	39	8	Bluray Player
+A	39	9	Optical Disc Player
+A	39	10	Set-Top Box
+A	40	0	Display Equipment
+A	40	1	Television
+A	40	2	Monitor
+A	40	3	Projector
+A	41	0	Hearing aid
+A	41	1	In-ear hearing aid
+A	41	2	Behind-ear hearing aid
+A	41	3	Cochlear Implant
+A	42	0	Gaming
+A	42	1	Home Video Game Console
+A	42	2	Portable handheld console
+A	43	0	Signage
+A	43	1	Digital Signage
+A	43	2	Electronic Label
+A	49	0	Pulse Oximeter
+A	49	1	Fingertip Pulse Oximeter
+A	49	2	Wrist Worn Pulse Oximeter
+A	50	0	Weight Scale
+A	51	0	Personal Mobility Device
+A	51	1	Powered Wheelchair
+A	51	2	Mobility Scooter
+A	52	0	Continuous Glucose Monitor
+A	53	0	Insulin Pump
+A	53	1	Insulin Pump, durable pump
+A	53	4	Insulin Pump, patch pump
+A	53	8	Insulin Pen
+A	54	0	Medication Delivery
+A	55	0	Spirometer
+A	55	1	Handheld Spirometer
+A	81	0	Outdoor Sports Activity
+A	81	1	Location Display
+A	81	2	Location and Navigation Display
+A	81	3	Location Pod
+A	81	4	Location and Navigation Pod
