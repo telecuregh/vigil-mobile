@@ -2,9 +2,9 @@
 
 ## Google Play internal testing
 
-**Candidate** — Vigil 2.42.0 (174), app.vigil.security, Android 10 or newer, target API 36. Only use the signed Play AAB. Keep the debug APK, private APK, Wear OS and Galaxy builds separate. Verify the version code is unused in Play Console.
+**Candidate** — Vigil 2.46.0 (180), app.vigil.security, Android 10 or newer, target API 36. Only use the signed Play AAB. Keep the debug APK, private APK, Wear OS and Galaxy builds separate. Verify the version code is unused in Play Console.
 
-**Signing decision** — The candidate uses Vigil’s existing release certificate as the expected delivery certificate, following this project’s original own-key plan. The local SHA-256 is `1B:25:EF:D6:C5:F2:9F:94:FB:E2:78:B4:6D:F4:96:75:3D:EE:1D:DD:5D:36:ED:78:19:AA:F7:A4:48:4D:E7:3B`. This is not confirmation of the console settings. Verify the app-signing certificate separately from the upload certificate. If Google generates a different key, update Android OAuth and server integrity configuration and rebuild with the actual fingerprint before testing. Never attach a key or password to review notes. [Android signing](https://developer.android.com/studio/publish/app-signing)
+**Google Play signing** — Google Play Console for Vigil (app.vigil.security) lists SHA-256 `fd2158520213cffcabc8c8d4a8f1f25e5b5e67a4da69d33c0fd1ecce06478381` for the app’s delivery certificate. Set `VIGIL_PLAY_CERT_SHA256` to this fingerprint and confirm it against App signing before a new release. The direct APK uses a different certificate. Keep the upload key private. Confirm Google sign-in configuration separately.
 
 **Draft short description**
 
