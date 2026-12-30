@@ -36,7 +36,7 @@ import app.vigil.security.ui.theme.color
 
 /** The answer first: a number, what to do, and why. Color never stands alone; the word and the icon say the same. */
 @Composable
-fun RiskCardView(c: CaseFile) {
+fun RiskCardView(c: CaseFile, showActionScore: Boolean = true) {
     val k = remember(c) { RiskScore.card(c) }
     val tone = when (k.decision) { Decision.BLOCK -> Severity.CRITICAL.color(); Decision.VERIFY -> Severity.HIGH.color(); Decision.WARN -> Severity.MEDIUM.color(); Decision.ALLOW -> Severity.INFO.color() }
     val word = when (k.decision) { Decision.BLOCK -> "Do not act on this"; Decision.VERIFY -> "Verify first"; Decision.WARN -> "Take care"; Decision.ALLOW -> "Nothing found against it" }
@@ -46,10 +46,12 @@ fun RiskCardView(c: CaseFile) {
             Icon(icon, contentDescription = null, tint = tone, modifier = Modifier.size(32.dp))
             Text(word, Modifier.weight(1f).asHeading().announced(k.decision >= Decision.VERIFY), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = tone)
         }
-        val said = tr("Risk") + " ${k.score} " + tr("of 100")
-        Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = said }) {
-            Text(raw(said), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            LinearProgressIndicator({ k.score / 100f }, Modifier.fillMaxWidth().padding(top = 6.dp).height(8.dp), color = tone, trackColor = MaterialTheme.colorScheme.outlineVariant, drawStopIndicator = {})
+        if (showActionScore) {
+            val said = tr("Risk") + " ${k.score} " + tr("of 100")
+            Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = said }) {
+                Text(raw(said), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                LinearProgressIndicator({ k.score / 100f }, Modifier.fillMaxWidth().padding(top = 6.dp).height(8.dp), color = tone, trackColor = MaterialTheme.colorScheme.outlineVariant, drawStopIndicator = {})
+            }
         }
         if (k.decision == Decision.ALLOW) Text("That is not proof that it is safe.", style = MaterialTheme.typography.bodySmall)
         else {

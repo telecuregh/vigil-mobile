@@ -175,12 +175,12 @@ private fun Around(e: SecurityEvent) {
 
 /** Everything in a proof file. Also used under a check the person asked for. */
 @Composable
-fun ProofView(c: CaseFile) {
+fun ProofView(c: CaseFile, showActionScore: Boolean = true) {
     if (c.verification.isNotEmpty()) SenderCenter(c.verification)
     if (c.smsContext.isNotEmpty()) SectionCard("What this text asks") {
         c.smsContext.forEach { DetailRow(it, false) }
     }
-    RiskCardView(c)
+    RiskCardView(c, showActionScore)
     val tone = when (c.sure) { Sure.PROVEN -> Severity.CRITICAL.color(); Sure.STRONG -> Severity.HIGH.color(); Sure.POSSIBLE -> Severity.MEDIUM.color(); Sure.NONE -> Severity.INFO.color() }
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

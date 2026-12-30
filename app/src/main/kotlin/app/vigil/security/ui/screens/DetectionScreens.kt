@@ -182,7 +182,9 @@ fun ScreeningScreen() {
                 } }, enabled = text.isNotBlank() && !textBusy && !aiBusy) { Text(if (textBusy) "Checking…" else if (aiBusy) "Vigil's AI is reading…" else "Check message") }
                 textError?.let { Text(it, modifier = Modifier.announced(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 verdict?.let { v -> TextVerdictView(v) }
-                textProof?.let { ProofView(it) }
+                // The message verdict already shows the scanner score. Keep the
+                // action guidance without displaying a second, different scale.
+                textProof?.let { ProofView(it, showActionScore = false) }
                 aiRead?.let { (o, line) ->
                     Text(line, style = MaterialTheme.typography.bodyMedium, fontWeight = if (o == AiOutcome.NONE) FontWeight.Normal else FontWeight.SemiBold,
                         color = when (o) { AiOutcome.ALERT -> Severity.HIGH.color(); AiOutcome.CHECK -> Severity.MEDIUM.color(); AiOutcome.NONE -> MaterialTheme.colorScheme.onSurfaceVariant })
