@@ -62,6 +62,7 @@ internal object SenderVerification {
             risky -> r.summary
             else -> "Identity and intent still need separate checks."
         }, next(r), bad = risky))
+        addAll(MailIntent.explain(r).rows())
         add(Row("Displayed name", name.ifBlank { "Unavailable" }))
         add(Row("From address", address.takeIf { '@' in it } ?: "Unavailable"))
         add(Row("Received in", MailRow.clean(s?.mailbox.orEmpty()).ifBlank { "Mailbox unavailable" }))

@@ -66,7 +66,8 @@ data class MailSource(val text: String, val proofs: List<app.vigil.security.ml.P
                       val written: String = "", val sent: Long = 0,
                       /** The computer it was sent from and the like, and the things about it that do not fit. */
                       val trail: MailTrail = MailTrail(), val gaps: List<String> = emptyList(),
-                      val providerAuth: Boolean = false, val familiar: Boolean? = null)
+                      val providerAuth: Boolean = false, val familiar: Boolean? = null,
+                      val buttons: List<Pair<String,String>> = emptyList())
 
 /** What the receiving mail server found when it checked who really sent an email (SPF, DKIM, DMARC). */
 enum class SenderCheck { VERIFIED, FORGED, UNCHECKED }
@@ -86,10 +87,6 @@ enum class SenderCheck { VERIFIED, FORGED, UNCHECKED }
  */
 object EmailScanner {
     // The address with or without quotes around it: mail apps open both.
-    private val HREF = Regex("<a\\s[^<>]{0,600}?\\bhref\\s*=\\s*(?:\"([^\"]++)\"|'([^']++)'|([^\\s>\"']++))[^>]{0,2000}>(.{0,1500}?)</a>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-    /** The links of a designed email: where each goes, and what the reader sees there. */
-    private fun anchors(html: String): List<Pair<String, String>> = HREF.findAll(html.take(400_000)).take(1_000).map { m ->
-        MailBody.plain(m.groupValues[1] + m.groupValues[2] + m.groupValues[3]).trim() to MailBody.plain(TAG.replace(m.groupValues[4], "")).trim() }.toList()
     private val TAG = Regex("<[^>]+>")
     private val ADDR = Regex("<([^>]+)>")
     private val DANGEROUS = listOf(".exe", ".scr", ".bat", ".cmd", ".js", ".vbs", ".jar", ".apk", ".msi", ".hta", ".iso", ".img", ".lnk", ".docm", ".xlsm", ".pptm", ".html", ".htm", ".shtml", ".xhtml", ".svg", ".ps1", ".wsf", ".vhd", ".vhdx", ".one", ".zip", ".rar", ".7z")
@@ -242,6 +239,10 @@ object EmailScanner {
             if (from.isNotBlank()) add(t("From:") + " " + from + if (address.contains('@')) "" else " (" + t("the address is not shown in the notification") + ")")
             add(t("Received in:") + " " + if (box.isBlank()) where else if (where == "Mail" || where.isBlank()) box else "$box ($where)")
             if (r.subject.isNotBlank() && r.subject != who) add(t("Subject:") + " " + r.subject.take(90))
+            val intent = MailIntent.explain(r)
+            add(intent.action)
+            if (intent.method.isNotEmpty()) add(intent.method)
+            if (intent.pressure.isNotEmpty()) add(intent.pressure)
             if (r.request.isNotBlank()) add(SenderVerification.next(r))
             if (r.severity >= Severity.HIGH) app.vigil.security.incident.NextRisk.path(r.eventTags)?.let { add(t(it.watch)) }
             if (why.isNotEmpty()) add(t("Why:"))
@@ -306,7 +307,7 @@ object EmailScanner {
             ScamJudge.Outcome.ALERT -> {
                 // The AI could quote the scam in the email. From a sender Vigil knows it is only listed to check.
                 val level = if (trusted) Severity.MEDIUM else Severity.HIGH
-                val e = EventLog.add(EventKind.EMAIL, level, if (trusted) "$where: AI suggests email review" else "$where: scam email found by Vigil's AI", d.evidence, r.from, r.score, tags)
+                val e = EventLog.add(EventKind.EMAIL, level, if (trusted) "$where: AI suggests email review" else "$where: possible scam detected by Vigil's AI", d.evidence, r.from, r.score, tags)
                 ProofStore.keep(ctx, e) { Proofs.mail(ctx, r, d.evidence) }
                 if (!trusted && app.vigil.security.core.AlertDedup.first(text)) app.vigil.security.core.Notifier.alert(ctx, WARNING,
                     notice(r, where, more = listOf(d.evidence)), level, route = ProofStore.route(e))
@@ -435,11 +436,12 @@ object EmailScanner {
         more: MailHeaders = MailHeaders(),
     ): EmailReport {
         val sc = checkSender(from, auth, receivedSpf, returnPath)
-        @Suppress("NAME_SHADOWING") val body = if (html == null && MailBody.looksHtml(body)) MailBody.text(body) else body
+        val originalHtml = html ?: body.takeIf(MailBody::looksHtml)
+        @Suppress("NAME_SHADOWING") val body = if (html == null && originalHtml != null) MailBody.text(body) else body
         // A short link is judged by the address behind it. The age of the sites is asked further down.
         if (ctx != null) app.vigil.security.screening.LinkFollowUp.look(ctx, body.take(60_000), ages = false)
         // Connected mailboxes are read on a background thread, so the registration date of an unfamiliar domain can be looked up.
-        return scanRaw(ctx, subject, from, body, replyTo, attachments, sc.second, html, sc.first, if (ctx == null) lookup else { d -> DomainAge.days(ctx, d) }, mailbox, MailTrail.read(more, auth.substringBefore('\n'), receivedSpf)).withHeaders(auth, receivedSpf, returnPath, provider = true).let { it.copy(source = it.source?.copy(sent = sent)) }.also { report ->
+        return scanRaw(ctx, subject, from, body, replyTo, attachments, sc.second, originalHtml, sc.first, if (ctx == null) lookup else { d -> DomainAge.days(ctx, d) }, mailbox, MailTrail.read(more, auth.substringBefore('\n'), receivedSpf)).withHeaders(auth, receivedSpf, returnPath, provider = true).let { it.copy(source = it.source?.copy(sent = sent)) }.also { report ->
             if (ctx != null && sc.first != SenderCheck.FORGED && report.severity < Severity.HIGH)
                 app.vigil.security.ai.Subscriptions.observe(ctx, "$subject ${body.take(20000)}", "Connected email",
                     sender = from, mailbox = mailbox, risky = report.severity >= Severity.MEDIUM && report.evidence.isNotEmpty())
@@ -457,8 +459,8 @@ object EmailScanner {
         trail: MailTrail = MailTrail(),
     ): EmailReport {
         val body = bodyIn.take(MAX_RAW)
-        val html = htmlIn?.take(MAX_RAW)
-        val written = html?.let(::anchors).orEmpty()
+        val html = htmlIn?.take(MAX_RAW) ?: body.takeIf(MailBody::looksHtml)
+        val written = html?.let(MailIntent::anchors).orEmpty()
         val findings = ArrayList<String>(extraFindings)
         // Some mailbox providers supply only a failed sender verdict without per-protocol details.
         if (senderCheck == SenderCheck.FORGED && !EmailAlertPolicy.hardProof("", "", extraFindings))
@@ -887,7 +889,7 @@ object EmailScanner {
             aiTargeting, vouched && structuralFindings.isEmpty() && request.isEmpty(), age,
             MailSource("$subject.\n$plain".take(20_000), tv.proofs, structuralFindings.toSet() + badLinks.filter { it.severity >= Severity.HIGH }.map { "Link goes to a dangerous site (${it.displayHost})" },
                 identity.any { it.strong }, fromReg.takeIf { it.isNotBlank() && !openSender }, senderTier != UrlFeaturizer.ReputationTier.UNKNOWN || familiar, mailbox,
-                written = (if (MailBody.looksHtml(body)) MailBody.text(body) else body).trim().take(40_000), trail = trail, gaps = gaps.gaps, familiar = previous),
+                written = (if (MailBody.looksHtml(body)) MailBody.text(body) else body).trim().take(40_000), trail = trail, gaps = gaps.gaps, familiar = previous, buttons = written.take(MAX_LINKS)),
             request = request,
             riskySites = badLinks.map { it.host }, lookTwice = look && !promotion && sev < Severity.MEDIUM,
         )

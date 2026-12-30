@@ -345,7 +345,8 @@ fun MarkedPicture(b: Bitmap, boxes: List<app.vigil.security.lookat.LookLine>) {
 internal fun SenderCenter(rows: List<Row>) = SectionCard("Sender Verification Center") {
     var expanded by remember(rows) { mutableStateOf(false) }
     rows.forEachIndexed { index, row ->
-        if (index < 4 || row.bad || expanded || row.label == "Domain authentication" || row.label.startsWith("Brand comparison")) {
+        if (index < 4 || row.bad || expanded || row.label in setOf("Displayed name", "From address", "Received in",
+                "How they ask", "Stated reason", "Timing and pressure", "Requested link", "Domain authentication") || row.label.startsWith("Brand comparison")) {
             if (index > 0) HorizontalDivider(Modifier.padding(vertical = 7.dp))
             val color = if (row.bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
             Text(raw(row.label), style = MaterialTheme.typography.labelMedium, color = color)

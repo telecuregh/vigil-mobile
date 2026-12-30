@@ -186,6 +186,7 @@ object ScamJudge {
     fun prompt(text: String, channel: String, fromContact: Boolean, token: String, max: Int = MAX_CHARS, facts: List<String> = emptyList()): String =
         "Message type: ${channelName(channel)}\nSender: ${if (fromContact) "a saved contact" else "someone who is not a saved contact"}\n" +
             // Vigil's own words, outside the fence.
+            (if (channel.equals("email", true)) "Read the whole email. Identify the claimed sender, purpose, requested action, method, link target if visible, stated reason and time pressure. Quote the actual instruction in ask. Leave ask empty for a receipt, advice or a topic without a request. A sales deadline alone is weak evidence. Check for impersonation and requests for access or secrets even without payment. Do not invent motives or destinations.\n" else "") +
             (if (facts.isEmpty()) "" else "Checked by the app: ${facts.joinToString(" ")}\n") +
             "Message:\n${PromptFence.wrap(clip(text, max), token)}\n$AFTER"
 
@@ -215,9 +216,15 @@ object ScamJudge {
 
     private fun asks(t: String): Boolean {
         if (t.length < 12) return false
-        if (CODE_NOTE.containsMatchIn(t) && !LINK.containsMatchIn(t) && !HANDS_OVER.containsMatchIn(t)) return false
-        val ask = ASK.containsMatchIn(t); val who = WHO.containsMatchIn(t); val urgent = URGENT.containsMatchIn(t)
-        return MONEY.containsMatchIn(t) || LINK.containsMatchIn(t) || PHONE.containsMatchIn(t) || (ask && (who || urgent)) || (who && urgent) || ScamSpanish.worthAsking(t)
+        // A link always qualifies. Avoid scanning the same text twice or running all word lists for a number.
+        if (('.' in t || "://" in t) && LINK.containsMatchIn(t)) return true
+        if (t.any { it in '0'..'9' }) {
+            if (CODE_NOTE.containsMatchIn(t) && !HANDS_OVER.containsMatchIn(t)) return false
+            if (PHONE.containsMatchIn(t) || MONEY.containsMatchIn(t)) return true
+        }
+        val who = WHO.containsMatchIn(t)
+        val urgent = URGENT.containsMatchIn(t)
+        return (who && urgent) || ((who || urgent) && ASK.containsMatchIn(t)) || ScamSpanish.worthAsking(t)
     }
 
     /** A real sentence, and not simply a one-time code. */

@@ -261,6 +261,7 @@ tasks.matching { it.name == "generatePlayBuildConfig" || it.name == "generateGal
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
+    implementation("org.jsoup:jsoup:1.24.1")
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")

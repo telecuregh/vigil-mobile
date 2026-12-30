@@ -17,6 +17,14 @@ internal object SenderProof {
         if (d.outcome == ScamJudge.Outcome.NONE || d.injected) return d
         // The rules found something concrete too: the AI's rating stands.
         if (r.senderCheck == SenderCheck.FORGED.name || concrete(r) || r.links.any { it.severity >= Severity.HIGH }) return d
+        // A quoted subject, receipt or balance is not a request, even when the model calls it one.
+        val text = r.source?.text ?: (r.subject + "\n" + r.bodyPreview)
+        val ask = ai?.ask.orEmpty()
+        if (!MailIntent.actionableQuote(ask, text)) {
+            return if (poses(r, ai)) d.copy(outcome = ScamJudge.Outcome.CHECK,
+                evidence = "The claimed brand and sender address may differ. Check the sender independently.")
+            else d.copy(outcome = ScamJudge.Outcome.NONE, evidence = "")
+        }
         // The quoted words ask for what no company asks for by email: a code, gift cards, crypto, a bank login.
         val secret = ScamJudge.neverAsked(ai?.ask.orEmpty())
         val proven = r.vouched || r.senderCheck == SenderCheck.VERIFIED.name && (r.domainDays ?: 0) >= EmailScanner.ESTABLISHED_DAYS

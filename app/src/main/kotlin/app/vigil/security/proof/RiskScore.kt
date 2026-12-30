@@ -1,5 +1,7 @@
 package app.vigil.security.proof
 
+import app.vigil.security.email.MailIntent
+
 /** What Vigil suggests doing. BLOCK means "do not act on it"; Vigil can only stop it itself where Android allows that. */
 enum class Decision { ALLOW, WARN, VERIFY, BLOCK }
 
@@ -67,7 +69,10 @@ internal object RiskScore {
         val decision = decision(score)
         val top = c.numbered.firstOrNull { it.why.isNotBlank() } ?: c.numbered.firstOrNull()
         val kinds = kinds(c)
+        val request = c.verification.firstOrNull { it.label == MailIntent.ACTION }
         val wants = when {
+            request != null -> c.verification.filter { it.label == MailIntent.ACTION || it.label == MailIntent.METHOD }
+                .joinToString(" ") { it.value.trimEnd('.') + "." }
             c.sure == Sure.NONE -> ""
             else -> WANTS.firstOrNull { (ids, _) -> ids.any { it in kinds } }?.second ?: "Vigil cannot tell for certain. Look at what it asks you to do."
         }
@@ -89,5 +94,5 @@ internal object RiskScore {
             Decision.VERIFY -> "Pause and check this first. Risk ${k.score} of 100."
             Decision.WARN -> "Check one thing. Risk ${k.score} of 100."
             Decision.ALLOW -> "I found nothing against it. That is not proof that it is safe."
-        }, if (k.decision == Decision.ALLOW) "" else k.saw.trimEnd('.') + ".", if (k.decision == Decision.ALLOW) "" else k.next).filter { it.isNotBlank() }.joinToString(" ")
+        }, if (k.decision == Decision.ALLOW) "" else k.saw.trimEnd('.') + ".", if (k.decision == Decision.ALLOW) "" else k.wants.trimEnd('.') + ".", if (k.decision == Decision.ALLOW) "" else k.next).filter { it.isNotBlank() }.joinToString(" ")
 }
