@@ -22,6 +22,11 @@ internal object RequestPatterns {
             """\b(?:listen|play|hear|access|retrieve|view|read|download|open)\b""",
             """\b(?:(?:sign(?:ing)?|log(?:ging)?)[ -]?in|authenticate|enter your password|use your (?:work|email) credentials)\b""",
             strong = false),
+        pattern("billlink", "A payment deadline and extra charges are tied to a link. Check the balance in your usual billing app first.",
+            """\b(?:pay|settle|continue|proceed|make (?:a |your )?payment|clear (?:your |the )?balance)(?: (?:now|here|at|via|online|using|this|link|on|by)){0,4}[: ]+https?://""",
+            """\b(?:overdue|unpaid|past due|outstanding (?:balance|invoice|bill))\b""",
+            """\b(?:payment (?:is )?(?:required|due) by|pay by|before|within \d+ (?:days?|hours?)|by (?:today|tomorrow|midnight))\b""",
+            """\b(?:additional charges?|extra charges?|late fees?|late penalties|penalt(?:y|ies)|surcharges?)\b""", strong = false),
         pattern("filepressure", "A file notice combines an expiring link with pressure to respond. Check the file in your usual sharing app.",
             """\b(?:contact|call|reply|respond) (?:us |me )?(?:immediately|now|right away|with the requested)\b""",
             """\b(?:shared (?:a |the |this )?(?:document|file|folder)|(?:document|file|folder) (?:was |has been )?shared)\b""",
@@ -110,7 +115,7 @@ internal object RequestPatterns {
         return Proof("conceal","The sender tells you what to say to hide a transaction from your bank. Speak to bank staff privately.",true)
     }
 
-    private val relevant = Regex("""\b(?:id|identification|passport|licen[cs]e|identity|voice ?mail|fax|missed call|audio message|voice message|voice recording|shared|shortlisted|recruitment|momo|mobile money|job|tasks?|commissions?|product boosting|whatsapp|police|investigation|investigator|authorities|call|dial|phone|loan|lender|credit|financing|disbursement|account|refund|reverse|check|cheque|code|cookie|controls|tickets?|seats?|checkout|check out|sale|power|electricity|electric|utilities|utility|gas service|withdrawal|transaction|transfer|bitcoin|btc|crypto|delete|erase|hide)\b""")
+    private val relevant = Regex("""\b(?:overdue|unpaid|past due|outstanding|id|identification|passport|licen[cs]e|identity|voice ?mail|fax|missed call|audio message|voice message|voice recording|shared|shortlisted|recruitment|momo|mobile money|job|tasks?|commissions?|product boosting|whatsapp|police|investigation|investigator|authorities|call|dial|phone|loan|lender|credit|financing|disbursement|account|refund|reverse|check|cheque|code|cookie|controls|tickets?|seats?|checkout|check out|sale|power|electricity|electric|utilities|utility|gas service|withdrawal|transaction|transfer|bitcoin|btc|crypto|delete|erase|hide)\b""")
     private val reported = Regex("""\b(?:i|we|they|he|she) (?:can |will |might |would )?$|(?:asked|told) (?:me|us) to $""")
 
     fun collect(previous: String, current: String, found: MutableMap<String,Proof>) {

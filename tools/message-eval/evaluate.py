@@ -93,7 +93,14 @@ def score(batch):
 
 
 if __name__ == '__main__':
-    rows = list(validation_emails() if '--email-only' in sys.argv[2:] else sample())
+    if '--with-archive' in sys.argv[2:]:
+        from archive_mail import sample as archive_sample
+        rows = list(sample()) + list(archive_sample())
+    elif '--archive' in sys.argv[2:]:
+        from archive_mail import sample as archive_sample
+        rows = list(archive_sample())
+    else:
+        rows = list(validation_emails() if '--email-only' in sys.argv[2:] else sample())
     jobs = list(enumerate(rows))
     answers = {}
     with ThreadPoolExecutor(max_workers=3) as workers:
@@ -101,10 +108,14 @@ if __name__ == '__main__':
             answers.update(part)
     assert len(answers) == len(rows)
     summary = defaultdict(Counter)
+    archive_id = 0
     email_id = 0
     for i, (group, category, _, label, _) in enumerate(rows):
         flag, severity = answers[i]
         groups = {group, group + '/' + category}
+        if group == 'archive':
+            archive_id += 1
+            groups.add('archive/odd' if archive_id % 2 else 'archive/even')
         if group == 'email-v4':
             email_id += 1  # record_id is verified against its one-based position above
             groups.add('email-v4/odd' if email_id % 2 else 'email-v4/even')

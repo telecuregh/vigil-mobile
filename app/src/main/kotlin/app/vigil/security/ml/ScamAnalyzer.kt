@@ -355,7 +355,8 @@ object ScamAnalyzer {
             .let { found ->
                 if (forDocument) found else {
                     val linked = LinkedRequest.evidence(text).filterNot { new ->
-                        !new.strong && found.any { it.id == new.id && it.strong }
+                        (new.id == "billlink" && urls.none { !it.safe || it.reputationTier == "UNKNOWN" }) ||
+                            (!new.strong && found.any { it.id == new.id && it.strong })
                     }
                     if (linked.isEmpty()) found else linked + found.filterNot { old -> linked.any { it.id == old.id } }
                 }
@@ -384,11 +385,13 @@ object ScamAnalyzer {
             PromotionContext.wordingOnly(candidates) && PromotionContext.ordinary(rawText)
         val expired = !forDocument && !around && !hasStructuralIssues && urls.isEmpty() &&
             PromotionContext.wordingOnly(candidates) && PromotionContext.expired(rawText)
-        val informational = asRead != null && !forDocument && !around && !hasStructuralIssues && !unread &&
+        val mailText = asRead != null && !forDocument && !around && !hasStructuralIssues && !unread
+        val discussion = mailText && DiscussionMail.matches(rawText, urls, candidates)
+        val informational = mailText &&
             candidates.any { it.id == WORDING } &&
-            candidates.all { it.id == WORDING || (it.id == "sign-who" && urls.isEmpty()) } &&
-            InformationalMail.matches(rawText, urls)
-        val routineNotice = informational || !forDocument && !around && !hasStructuralIssues && urls.isEmpty() &&
+            candidates.all { it.id == WORDING || (urls.isEmpty() && (it.id == "sign-who" || it.id == "sign-want")) } &&
+            InformationalMail.matches(rawText, urls, candidates.any { it.id == "sign-want" })
+        val routineNotice = discussion || informational || !forDocument && !around && !hasStructuralIssues && urls.isEmpty() &&
             ((PromotionContext.wordingOnly(candidates) && RoutineNotice.matches(rawText)) ||
                 (candidates.all { it.id == WORDING || it.id == "asks" } && RoutineNotice.onsiteOnly(rawText)))
         val proofs = if (promotion || expired || routineNotice) emptyList() else candidates
@@ -436,7 +439,8 @@ object ScamAnalyzer {
             (urls.isEmpty() || urls.any { !it.safe || it.reputationTier != "TRUSTED" && it.reputationTier != "KNOWN" }) &&
             !QuietRequest.lesson(text, reach) && !QuietRequest.aboutScams(text) && !QuietRequest.everyday(text, reach) && !QuietRequest.ownWay(text, reach) &&
             !NOTHING_TO_DO.containsMatchIn(text) && !(eased && !Household.hijacked(text))
-        val summary = (if (informational) "This looks like a status update. Check unfamiliar activity in the official app."
+        val summary = (if (discussion) "This looks like a mailing list discussion. The sender has not been independently verified."
+            else if (informational) "This looks like a status update. Check unfamiliar activity in the official app."
             else if (promotion) PromotionContext.SUMMARY else if (severity < Severity.MEDIUM && evidence.isEmpty() && urls.isEmpty() &&
             !hasStructuralIssues && MessageContext.familiar(text))
             "This reads like a routine notice. Check any activity you don't recognize in the official app."
@@ -586,7 +590,7 @@ object ScamAnalyzer {
      * The other way round: one rule fired, and the model that read the whole message is as sure as it gets that it is ordinary. A weak
      * finding is then dropped and an alarm becomes "worth a look". Two rules, or a proof about the sender or a link, are never touched.
      */
-    private val LINKS = setOf("link", "riskylink", "url", "brandlink", "shortlink", "badlink", "lookalike", "sender", "login", "wording")
+    private val LINKS = setOf("billlink", "messageaccess", "link", "riskylink", "url", "brandlink", "shortlink", "badlink", "lookalike", "sender", "login", "wording")
     private fun calmed(found: List<Proof>, read: Float): List<Proof> {
         val rules = found.filter { !it.id.startsWith("sign-") && it.id != "newnumber" && it.id != "asks" }
         if (read >= CALM || rules.size != 1 || rules[0].id in ScamReasoner.OVERRIDES_SENDER || rules[0].id in LINKS) return found

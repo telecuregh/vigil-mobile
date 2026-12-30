@@ -1,5 +1,7 @@
 # Learning from reported email scams
 
+See the [follow-up archive check](ARCHIVE-CHECK.md) for the latest comparison.
+
 ## Results against e4b9f64
 
 | Measure | Previous | Updated |

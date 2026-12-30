@@ -32,7 +32,12 @@ internal object Signs {
     // doesn't imply a prize. Remove just the phrase, keeping any other claims.
     private val SETTLED = Regex("""(?i)\bpaid in full\b""")
     private val WELCOME = Regex("""(?i)\bcongratulations on (?:starting |joining )?(?:your |the |our |a )?(?:new )?(?:role|position|job|team)\b""")
-    private fun storyText(text: String) = WELCOME.replace(SETTLED.replace(text) { " ".repeat(it.value.length) }) { " ".repeat(it.value.length) }
+    private val COURSE = Regex("""(?i)\b(?:spotting|recognising|recognizing|identifying|reporting) suspicious (?:messages|emails)\b""")
+    private fun storyText(text: String): String {
+        val settled = SETTLED.replace(text) { " ".repeat(it.value.length) }
+        val welcome = WELCOME.replace(settled) { " ".repeat(it.value.length) }
+        return COURSE.replace(welcome) { " ".repeat(it.value.length) }
+    }
     private val PRIZE = Regex("""(?i)\b(?:won|winner|winning|congratulations|lottery|jackpot|prize|gift card|reward|selected|claim your|free (?:gift|iphone|trial)|giveaway|cash ?back|eligible)\b""")
     private val GREET = Regex("""(?i)\bdear (?:customer|user|client|member|sir|madam|account|valued|beneficiary|friend|email|webmail|sir/madam|winner|owner|[\w.]+@)\b|\bhello (?:dear|user|customer)\b|\battention:?\b|\bgreetings\b""")
     private val NUMBER = Regex("""(?i)\b(?:call|dial|phone|contact|text|whatsapp)\b[^.!?\n]{0,60}\+?\d[\d\s().-]{7,}\d""")

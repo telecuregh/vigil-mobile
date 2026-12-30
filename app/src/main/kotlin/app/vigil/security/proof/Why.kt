@@ -4,6 +4,7 @@ package app.vigil.security.proof
 internal object Why {
     /** By the kind of proof the message checks give ([app.vigil.security.ml.Proof.id]). */
     private val BY_KIND = mapOf(
+        "billlink" to "A penalty deadline can rush you onto a payment page before you check whether the bill is yours.",
         "jobidentity" to "A copy of your ID together with your account details can be used for identity fraud.",
         "messageaccess" to "A message playback page can imitate your work sign-in page.",
         "filepressure" to "A short deadline can rush you into contacting an impostor before checking the file.",
