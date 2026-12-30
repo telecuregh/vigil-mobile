@@ -5,6 +5,13 @@ internal object RoutineNotice {
     private val risky = Regex("""(?i)@|://|\b(?:send|transfer|pay|wire|bank|account|crypto|deposit|gift cards?|fee|urgent\w*|immediately|call|contact|open|download|click|tap|visit|password|passcode|pin|otp|codes?|card|share|forward|install|login|sign in|verify|confirm|private|secret|number|details|reply with)\b|\d{7}""")
     private val signup = Regex("""(?i)(?:(?:(?:please )?verify your email|account setup|registration|sign-up|email verification)[.:]?\s+)?enter the verification code(?: shown below)? in the (?:signup|sign-up|registration) (?:window|screen)(?: to confirm (?:this|your) (?:email )?address)?[.]?(?:\s+code\s*[:—-]\s*(?:\d{4,8}|\[sample code]))?[.]?""")
     private val edits = Regex("""(?i)(?:[a-z -]{2,30}[.]\s+)?(?:can|could) you (?:add|update|include) (?:the |a )?(?:[a-z -]{1,32} )?(?:fares|costs|expenses|budget|figures|numbers) before we send it to (?:the|our|a) (?:team|client|manager|customer)\??""")
+    // Match the entire notice. Even one additional instruction must go through normal scoring.
+    private const val AMOUNT = """(?: of (?:[$£€]|(?:GHS|USD|GBP|EUR) ?)\d{1,6}(?:[.]\d{2})?)?"""
+    private val receipt = Regex("""(?i)(?:(?:dear customer|thank you|payment confirmation|receipt)[,.!:]\s+)?(?:we (?:have )?received your payment$AMOUNT|your payment$AMOUNT (?:was |has been |is )?(?:received|successful|processed successfully|credited)|your invoice (?:has been |was |is )paid in full|payment received(?: for your (?:subscription|order|invoice))?)[.!]\s+(?:no (?:further )?action (?:is )?(?:needed|required)|keep this receipt for your records|your (?:outstanding |remaining )?balance is zero)[.!]?""")
+    private val onsite = Regex("""(?i)(?:for (?:the |our )?(?:whatsapp |community |team )?(?:group )?(?:meeting|event|workshop|conference),\s+)?(?:please )?scan the (?:event |check-in |registration )?qr code at (?:reception|the (?:entrance|registration desk|front desk|venue))\.?""")
+
+    fun onsiteOnly(text: String) = text.length <= 150 && onsite.matches(text.trim())
+
     private val pairs = listOf(
         "approve the purchase" to "place the order|equipment|purchase order",
         "out of stock|unavailable" to "refunded (?:that|the) item|ship the rest",
@@ -19,7 +26,7 @@ internal object RoutineNotice {
 
     fun matches(text: String): Boolean {
         if (text.length !in 12..240) return false
-        if (signupOnly(text) || edits.matches(text.trim())) return true
+        if (signupOnly(text) || receipt.matches(text.trim()) || edits.matches(text.trim())) return true
         return !risky.containsMatchIn(text) && pairs.any { (a,b) -> a.containsMatchIn(text) && b.containsMatchIn(text) }
     }
 }

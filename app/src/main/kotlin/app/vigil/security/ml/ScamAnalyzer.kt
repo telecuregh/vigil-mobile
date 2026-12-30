@@ -385,7 +385,8 @@ object ScamAnalyzer {
         val expired = !forDocument && !around && !hasStructuralIssues && urls.isEmpty() &&
             PromotionContext.wordingOnly(candidates) && PromotionContext.expired(rawText)
         val routineNotice = !forDocument && !around && !hasStructuralIssues && urls.isEmpty() &&
-            PromotionContext.wordingOnly(candidates) && RoutineNotice.matches(rawText)
+            ((PromotionContext.wordingOnly(candidates) && RoutineNotice.matches(rawText)) ||
+                (candidates.all { it.id == WORDING || it.id == "asks" } && RoutineNotice.onsiteOnly(rawText)))
         val proofs = if (promotion || expired || routineNotice) emptyList() else candidates
         val evidence = proofs.map { it.text }
         // "This is my new number, save it" alone is what friends and offices send. It is listed as a finding but is not proof

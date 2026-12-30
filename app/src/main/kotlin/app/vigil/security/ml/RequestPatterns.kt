@@ -10,6 +10,33 @@ internal object RequestPatterns {
     private const val PAY = """(?:gift ?cards?|cash ?app|crypto(?:currency)?|bitcoin|money order|zelle|prepaid (?:\w+ )?card)"""
     private const val LOAN = """\b(?:loan|lender|credit score|bad credit|financing|disbursement)\b"""
     private val patterns = listOf(
+        pattern("jobfee", "The sender wants mobile money for a recruitment fee. Verify the opening directly with the employer.",
+            """\b(?:pay|send|transfer|remit) (?:us |the |your |a |an ){0,2}(?:uniform|exam(?:ination)?|training|application|processing|medical) fees?\b""",
+            """\b(?:recruitment|shortlisted|job interview|job offer|job application)\b""",
+            """\b(?:via|by|using|through|to) (?:our |my |this |the )?(?:momo|mobile money)\b"""),
+        pattern("jobfee", "A selection decision is tied to a mobile payment for screening or equipment. Check the requirement directly with the recruiter.",
+            """\b(?:use (?:momo|mobile money) to )?(?:pay|send money|transfer money) (?:us |now )?for (?:your |the |a )?(?:medical (?:clearance|screening|exam(?:ination)?)|uniforms?|background check|entry exam)\b""",
+            """\b(?:shortlisted|recruitment|applicants?|selected you|you (?:have been|were|are) selected|candidate)\b""",
+            """\b(?:before|to secure|to keep|to reserve|to confirm)\b.{0,42}\b(?:final list|selection|place|slot|position|appointment|interview|offer)\b""",
+            """\b(?:use|via|by|through|using) (?:momo|mobile money)\b"""),
+        pattern("task", "The sender requires a deposit to release earnings. Check the job independently before paying.",
+            """\b(?:top up|recharge|fund|deposit|send|transfer) (?:your |the |own ){0,3}(?:money|wallet|balance|account|funds)\b.{0,32}\b(?:unlock|withdraw|release|cash out|access|collect) (?:your |the |pending ){0,2}(?:pay|commissions?|earnings|wages|profits?)\b""",
+            """\b(?:tasks?|commissions?|product boosting|optimisation tasks)\b"""),
+        pattern("code", "Someone wants a code sent to your phone for a group or money transfer. Keep the code private.",
+            """\b(?:forward|send|read|relay|give|text) (?:it|the code|those digits) (?:back )?to (?:me|us)\b""",
+            """\b(?:whatsapp|mobile money|momo)\b""",
+            """\b(?:a|the|your) (?:six[ -]digit |6[ -]digit )?code (?:is coming|will arrive|will come|will be sent|is on its way|was sent)\b"""),
+        pattern("devicecode", "Linking another device can expose your chats. Only link devices you control.",
+            """\bscan (?:my|our|this|the attached) qr code\b""",
+            """\bwhatsapp\b""", """\blink(?:ed)? (?:a )?devices?\b"""),
+        pattern("cashcourier", "Someone claiming to protect your valuables wants you to hand them over. Verify with the authorities independently.",
+            """\b(?:hand|give|pass|deliver) (?:over )?(?:your|the|all your) (?:gold|cash|valuables|jewell?ery) (?:over )?to (?:our |a |the |my )?(?:courier|officer|agent)\b""",
+            """\b(?:police|investigation|investigator|authorities)\b""", """\b(?:safe ?keeping|protection|secure storage)\b"""),
+        pattern("callback", "The message directs you to a supplied number to dispute a purchase. Check your orders through the company’s app first.",
+            """\b(?:call|dial|phone) (?:us |now |immediately |at |on ){0,3}\+?\(?\d(?:[ ().-]{0,3}\d){7,14}\b""",
+            """\b(?:purchase|order|subscription|renewal|invoice)\b""",
+            """\bto (?:cancel|dispute|reverse|stop) (?:your |this |the )?(?:charge|order|transaction|purchase|payment|renewal|subscription)\b""",
+            """\b(?:now|immediately|urgently|within \d+ (?:hours?|minutes?))\b"""),
         pattern("conceal", "Asks you to hide a withdrawal from bank staff. Tell the bank what happened before moving money.",
             """\b(?:keep|hide|conceal)\b.{0,35}\b(?:withdrawal|transaction|transfer)\b.{0,32}\b(?:secret|hidden|from)\b""",
             """\b(?:teller|bank staff|branch staff|banker)\b"""),
@@ -67,7 +94,7 @@ internal object RequestPatterns {
         return Proof("conceal","The sender tells you what to say to hide a transaction from your bank. Speak to bank staff privately.",true)
     }
 
-    private val relevant = Regex("""\b(?:loan|lender|credit|financing|disbursement|account|refund|reverse|check|cheque|code|cookie|controls|tickets?|seats?|checkout|check out|sale|power|electricity|electric|utilities|utility|gas service|withdrawal|transaction|transfer|bitcoin|btc|crypto|delete|erase|hide)\b""")
+    private val relevant = Regex("""\b(?:shortlisted|recruitment|momo|mobile money|job|tasks?|commissions?|product boosting|whatsapp|police|investigation|investigator|authorities|call|dial|phone|loan|lender|credit|financing|disbursement|account|refund|reverse|check|cheque|code|cookie|controls|tickets?|seats?|checkout|check out|sale|power|electricity|electric|utilities|utility|gas service|withdrawal|transaction|transfer|bitcoin|btc|crypto|delete|erase|hide)\b""")
     private val reported = Regex("""\b(?:i|we|they|he|she) (?:can |will |might |would )?$|(?:asked|told) (?:me|us) to $""")
 
     fun collect(previous: String, current: String, found: MutableMap<String,Proof>) {

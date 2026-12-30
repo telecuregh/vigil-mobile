@@ -1,0 +1,10 @@
+allprojects {
+    tasks.withType(Test).configureEach { suite ->
+        if (suite.name == 'testDebugUnitTest' && suite.project.path == ':app') {
+            def destination = System.getenv('VIGIL_TEST_CLASSPATH')
+            suite.doFirst {
+                new File(destination).text = suite.classpath.asPath
+            }
+        }
+    }
+}
