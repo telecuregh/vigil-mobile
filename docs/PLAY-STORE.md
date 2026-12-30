@@ -150,10 +150,19 @@ the app. ([AI-generated content](https://support.google.com/googleplay/android-d
 they arrive in the operations inbox and stay in the `ai_reports` table for 90 days.
 
 ### Payments
-Free app. The Play build has no price, no buy button and no link to a checkout; a license bought elsewhere can be entered.
-Google allows such an app to say in words that a plan can be bought elsewhere, but not to link there.
-([Payments policy, questions](https://support.google.com/googleplay/android-developer/answer/10281818?hl=en))
-`-PplayLinks=true` shows buttons that open Vigil's website in every country. Use it only after joining Google's US program, and see risk 6 first.
+Free installation with optional auto-renewing Google Play subscriptions. The Play Billing library adds `com.android.vending.BILLING`. No links to external checkout. The license screen supports purchase, restore and subscription management. Google provides the localized price and renewal period.
+
+| Product ID | Plan | monthly (P1M) USD | yearly (P1Y) USD | Device seats |
+| --- | --- | ---: | ---: | ---: |
+| vigil_personal | Personal | 4.99 | 39.99 | 1 |
+| vigil_premium | Premium | 8.99 | 69.99 | 1 |
+| vigil_family | Family | 12.99 | 99.99 | 5 |
+
+Use the exact lowercase base plan IDs `monthly` and `yearly`. The Family plan covers device seats only for features available in the Play edition. Do not advertise private-build monitoring features.
+
+The verification service defaults to disabled. A configured server account with Play Developer API access is required. Use `VIGIL_PLAY_BILLING=test` only in a controlled internal test with license testers. Test purchases must be isolated from production. The app sends the purchase token to Vigil for Google verification. Only a digest is retained for matching. The app acknowledges only after activation. Review purchase history disclosures, privacy policy and app-signing certificate before distribution.
+
+Before enabling sales, test pending and declined payments, cancellation before expiry, renewal, grace period, account hold and recovery, refunds, restore after reinstall and Family seat enforcement. Verify revocation and renewal handling against real Play events before production. [Google testing guide](https://developer.android.com/google/play/billing/test)
 
 ---
 

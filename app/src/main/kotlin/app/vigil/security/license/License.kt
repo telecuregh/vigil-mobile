@@ -38,9 +38,9 @@ enum class Tier(val label: String, val rank: Int) {
  * The public key is compiled into the build (LICENSE_PUBKEY_HEX). Revocation of a specific key is handled by the
  * optional enterprise policy channel; purely offline keys simply expire.
  */
-data class License(val tier: Tier, val seats: Int, val expiryDay: Int, val id: String, val name: String) {
-    val expired get() = expiryDay != 0 && (System.currentTimeMillis() / 86_400_000L) > expiryDay
-    val expiryMillis get() = if (expiryDay == 0) 0L else expiryDay * 86_400_000L
+data class License(val tier: Tier, val seats: Int, val expiryDay: Int, val id: String, val name: String, val until: Long? = null) {
+    val expired get() = until?.let { System.currentTimeMillis() >= it } ?: (expiryDay != 0 && (System.currentTimeMillis() / 86_400_000L) > expiryDay)
+    val expiryMillis get() = until ?: if (expiryDay == 0) 0L else expiryDay * 86_400_000L
 }
 
 object Licensing {
@@ -148,7 +148,7 @@ object Licensing {
         val id = ByteArray(8).also { bb.get(it) }.joinToString("") { "%02x".format(it) }
         val nl = bb.get().toInt() and 0xFF
         val name = ByteArray(nl).also { bb.get(it) }.toString(Charsets.UTF_8)
-        License(tier, seats, exp, id, name)
+        License(tier, seats, exp, id, name, if (bb.remaining() == 8) bb.long else null)
     }.getOrNull()
 
     fun base32Decode(s: String): ByteArray {

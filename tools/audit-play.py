@@ -28,7 +28,7 @@ QUERY_ADVANCED_PROTECTION_MODE ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION FOREG
 ANSWER_PHONE_CALLS SEND_SMS FOREGROUND_SERVICE_SPECIAL_USE ACCESS_WIFI_STATE CHANGE_WIFI_STATE CHANGE_WIFI_MULTICAST_STATE
 BLUETOOTH BLUETOOTH_ADMIN BLUETOOTH_CONNECT NEARBY_WIFI_DEVICES BLUETOOTH_SCAN'''.split()} | {'com.android.alarm.permission.SET_ALARM'}
 # Added by libraries (WorkManager, biometric, Firebase, Play services). Ordinary permissions, nothing to declare.
-LIBRARY = {P + 'WAKE_LOCK', P + 'USE_FINGERPRINT', 'com.google.android.c2dm.permission.RECEIVE',
+LIBRARY = {'com.android.vending.BILLING', P + 'WAKE_LOCK', P + 'USE_FINGERPRINT', 'com.google.android.c2dm.permission.RECEIVE',
            PKG + '.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'}
 # Never in this edition, with the reason that is printed.
 FORBIDDEN = {

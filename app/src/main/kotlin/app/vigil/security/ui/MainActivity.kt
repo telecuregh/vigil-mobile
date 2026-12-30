@@ -113,6 +113,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        app.vigil.security.license.StorePlans.resume(this)
         app.vigil.security.voice.AppOpens.watch(this)
         runCatching { app.vigil.security.behavioral.BehavioralCollector.activate(this) }
         runCatching { app.vigil.security.update.UpdateManager.onAppResumed(this) }

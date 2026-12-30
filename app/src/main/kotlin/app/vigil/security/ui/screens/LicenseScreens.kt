@@ -136,6 +136,7 @@ fun LicenseEntry() {
         }
     }
 
+    app.vigil.security.license.StorePlans.Panel()
     SectionCard("License") {
         lic?.let { l ->
             Text("${l.tier.label}${if (l.seats > 1) " · ${l.seats} devices" else ""}${if (l.name.isNotBlank()) " · ${l.name}" else ""}", fontWeight = FontWeight.SemiBold)
