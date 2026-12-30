@@ -1,6 +1,22 @@
 # Vigil Android email evaluation
 
-## Measured changes
+## Android 2.42.0 compared with cbd4c43
+
+Vigil now checks whether an email address records where a newsletter was sent. It requires publication context and subscription controls, then checks the remaining wording for requests. A technical discussion can contain several references. Both checks reject risky destinations and redirects. Adding the default HTTP scheme to a bare domain alone does not count as a redirect.
+
+| Non-spam messages flagged | Before | 2.42.0 |
+|---|---:|---:|
+| Apache combined | 110/361 (30.5%) | 103/361 (28.5%) |
+| easy_ham_2 | 61/250 | 58/250 |
+| hard_ham | 49/111 | 45/111 |
+| Even positions across both collections | 53/180 | 51/180 |
+| High or critical across both collections | 16/361 | 16/361 |
+
+The net decrease was seven medium warnings. Simulated phishing detections stayed at 991/1,000 and ordinary simulated alerts stayed at 38/1,000. SMS results were unchanged, including one high or critical alert in 500 ordinary texts. The changes affect context rules only. Neither the model weights nor global thresholds changed.
+
+These development results still show frequent warnings on archived mail. The 2003 archive contains old links and cannot predict current inbox performance. The simulated and archive results should be read separately.
+
+## Earlier measured changes
 
 The baseline was commit `123fca6`. A flag means medium, high or critical risk. High and critical alerts are a subset of flags.
 

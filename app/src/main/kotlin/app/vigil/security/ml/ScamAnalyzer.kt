@@ -386,7 +386,8 @@ object ScamAnalyzer {
         val expired = !forDocument && !around && !hasStructuralIssues && urls.isEmpty() &&
             PromotionContext.wordingOnly(candidates) && PromotionContext.expired(rawText)
         val mailText = asRead != null && !forDocument && !around && !hasStructuralIssues && !unread
-        val discussion = mailText && DiscussionMail.matches(rawText, urls, candidates)
+        val discussion = mailText && (DiscussionMail.matches(rawText, urls, candidates) ||
+            PublicationMail.matches(rawText, urls, candidates))
         val informational = mailText &&
             candidates.any { it.id == WORDING } &&
             candidates.all { it.id == WORDING || (urls.isEmpty() && (it.id == "sign-who" || it.id == "sign-want")) } &&
@@ -439,7 +440,7 @@ object ScamAnalyzer {
             (urls.isEmpty() || urls.any { !it.safe || it.reputationTier != "TRUSTED" && it.reputationTier != "KNOWN" }) &&
             !QuietRequest.lesson(text, reach) && !QuietRequest.aboutScams(text) && !QuietRequest.everyday(text, reach) && !QuietRequest.ownWay(text, reach) &&
             !NOTHING_TO_DO.containsMatchIn(text) && !(eased && !Household.hijacked(text))
-        val summary = (if (discussion) "This looks like a mailing list discussion. The sender has not been independently verified."
+        val summary = (if (discussion) "This looks like mailing list content. Check the sender before acting on it."
             else if (informational) "This looks like a status update. Check unfamiliar activity in the official app."
             else if (promotion) PromotionContext.SUMMARY else if (severity < Severity.MEDIUM && evidence.isEmpty() && urls.isEmpty() &&
             !hasStructuralIssues && MessageContext.familiar(text))
