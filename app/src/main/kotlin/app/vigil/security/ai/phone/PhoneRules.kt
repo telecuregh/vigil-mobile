@@ -58,7 +58,7 @@ object Privately {
 }
 
 /** One email or message that was found. */
-data class Found(val from: String, val subject: String, val body: String, val at: Long, val where: String, val address: String = "", val unread: Boolean = false, val risk: Int = 0, val bulk: Boolean = false, val history: String = "")
+data class Found(val from: String, val subject: String, val body: String, val at: Long, val where: String, val address: String = "", val unread: Boolean = false, val risk: Int = 0, val bulk: Boolean = false, val history: String = "", val savedContact: Boolean? = null)
 
 object Matching {
     private fun words(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{N}@.]+")).filter { it.isNotEmpty() }

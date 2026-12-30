@@ -382,7 +382,9 @@ object ScamAnalyzer {
             PromotionContext.wordingOnly(candidates) && PromotionContext.ordinary(rawText)
         val expired = !forDocument && !around && !hasStructuralIssues && urls.isEmpty() &&
             PromotionContext.wordingOnly(candidates) && PromotionContext.expired(rawText)
-        val proofs = if (promotion || expired) emptyList() else candidates
+        val routineNotice = !forDocument && !around && !hasStructuralIssues && urls.isEmpty() &&
+            PromotionContext.wordingOnly(candidates) && RoutineNotice.matches(rawText)
+        val proofs = if (promotion || expired || routineNotice) emptyList() else candidates
         val evidence = proofs.map { it.text }
         // "This is my new number, save it" alone is what friends and offices send. It is listed as a finding but is not proof
         // by itself; with a money request the strong "family" proof fires instead.
@@ -392,7 +394,7 @@ object ScamAnalyzer {
         val trustedClean = senderTier == UrlFeaturizer.ReputationTier.TRUSTED && !hasStructuralIssues && !absolute
         val knownClean = senderTier == UrlFeaturizer.ReputationTier.KNOWN && !hasStructuralIssues && !absolute
         val score = when {
-            promotion || expired -> minOf(rawScore, 0.24f)
+            promotion || expired || routineNotice -> minOf(rawScore, 0.24f)
             trustedClean -> minOf(rawScore, 0.2f)                         // the real company's own mail
             decisive.isEmpty() && !hasStructuralIssues -> minOf(rawScore, 0.45f)
             knownClean -> rawScore.coerceIn(0.5f, 0.7f)                   // proof, but from a known sender: check it
@@ -422,7 +424,7 @@ object ScamAnalyzer {
         }
 
         // Nothing could be proven, and the model that read it is all but sure. That is no reason for an alarm and no reason to say "normal".
-        val lookTwice = !expired && !promotion && !forDocument && severity < Severity.MEDIUM && read != null && read >= MessageModel.SCAM && !trustedClean && !hasStructuralIssues &&
+        val lookTwice = !routineNotice && !expired && !promotion && !forDocument && severity < Severity.MEDIUM && read != null && read >= MessageModel.SCAM && !trustedClean && !hasStructuralIssues &&
             // Only sites of known companies: how it reads is no sign there.
             (urls.isEmpty() || urls.any { !it.safe || it.reputationTier != "TRUSTED" && it.reputationTier != "KNOWN" }) &&
             !QuietRequest.lesson(text, reach) && !QuietRequest.aboutScams(text) && !QuietRequest.everyday(text, reach) && !QuietRequest.ownWay(text, reach) &&

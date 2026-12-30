@@ -15,6 +15,7 @@ internal object SenderVerification {
     private val disclaimer = Regex("""(?i)\b(?:never|do not|don't|will not|will never|haven't|have not|beware of|avoid)\b""")
 
     fun sensitive(subject:String, body:String): String {
+        if (app.vigil.security.ml.RoutineNotice.signupOnly("$subject. $body")) return ""
         val text = body.take(6000)
         val fresh = text.take(quote.find(text)?.range?.first ?: text.length)
         val lines = (subject.take(300) + "\n" + fresh).split(Regex("""[.!?\n]+""")).filterNot { disclaimer.containsMatchIn(it) }

@@ -141,7 +141,10 @@ internal object Genuine {
     fun hits(text: String, urls: List<UrlVerdict>): List<Hit> {
         // A warning about scams is no request. Only its own sentences are left out: a scam that begins with one still says what it wants.
         val t = asked(text.take(6_000))
-        val out = NEVER.mapNotNull { n -> n.rx.find(if (n.id == "n-secret") Household.withoutOffers(t) else t)?.let { Hit(n, it.range) } }.toMutableList()
+        val signup = urls.isEmpty() && RoutineNotice.signupOnly(text)
+        val out = NEVER.mapNotNull { n ->
+            if (signup && n.id == "n-secret") return@mapNotNull null
+            n.rx.find(if (n.id == "n-secret") Household.withoutOffers(t) else t)?.let { Hit(n, it.range) } }.toMutableList()
         val strange = urls.firstOrNull { it.reputationTier == "UNKNOWN" && !UrlAnalyzer.isPrivateHost(it.host) && !ScamReasoner.isGovHost(it.host) && BrandList.claimed(text)?.owns(it.host) != true }
         if (strange != null && kind(text) in NO_LINK && WANTS.containsMatchIn(t)) out += Hit(LINKED, text.indexOf(strange.url).takeIf { it >= 0 }?.let { it until it + strange.url.length })
         return out

@@ -1,0 +1,60 @@
+01 · Price changes	DataNest	2026-01-01T00:00:00	Your 5 GB bundle renewed for $10. Valid for 30 days.
+01 · Price changes	DataNest	2026-01-31T00:00:00	5 GB renewed. $10 deducted. Valid for 30 days.
+01 · Price changes	DataNest	2026-03-02T00:00:00	Next renewal: $12 for 5 GB. Valid for 30 days.
+02 · Billing amount changes	EastPower	2026-04-01T00:00:00	March bill: $48 for 160 kWh.
+02 · Billing amount changes	EastPower	2026-05-01T00:00:00	April bill: $51 for 170 kWh.
+02 · Billing amount changes	EastPower	2026-06-01T00:00:00	May bill: $78 for 260 kWh. Due 15 Jun.
+03 · Payment detail changes	Landlord • …0142	2026-05-01T00:00:00	May rent is $500. Use the account ending 2201.
+03 · Payment detail changes	Landlord • …0142	2026-06-01T00:00:00	June rent: $500 to the usual account, 2201.
+03 · Payment detail changes	Landlord • …0142	2026-07-01T00:00:00	July rent is $500. Use account ending 8834 from now on.
+04 · Deadline changes	SchoolBus	2026-09-02T00:00:00	Return trip forms by 15 Sep.
+04 · Deadline changes	SchoolBus	2026-09-06T00:00:00	Reminder: trip forms due 15 Sep.
+04 · Deadline changes	SchoolBus	2026-09-08T00:00:00	Bus company needs numbers early. Forms now due 12 Sep.
+05 · Appointment changes	TrimHouse	2026-05-03T00:00:00	Haircut booked for 9 May at 11 am with Jo.
+05 · Appointment changes	TrimHouse	2026-05-07T00:00:00	Reminder: Jo, 9 May, 11 am.
+05 · Appointment changes	TrimHouse	2026-05-08T00:00:00	Jo is away. Can you do 2 pm on 9 May with Kim instead?
+06 · Writing style changes	Ari • …0123	2026-06-03T00:00:00	hey can u bring the cones to practice? thx
+06 · Writing style changes	Ari • …0123	2026-06-05T00:00:00	hey u got the spare bibs? thx
+06 · Writing style changes	Ari • …0123	2026-06-07T00:00:00	Please bring the training equipment to the field this evening.
+07 · Tone and sentiment changes	Nia • …0154	2026-04-01T00:00:00	Love the photos! Thanks so much.
+07 · Tone and sentiment changes	Nia • …0154	2026-04-03T00:00:00	Could you send the group shots too, please?
+07 · Tone and sentiment changes	Nia • …0154	2026-04-06T00:00:00	I'm disappointed. Still waiting for the group shots.
+08 · Urgency changes	Coach • …0178	2026-10-02T00:00:00	Let me know this week if you can play.
+08 · Urgency changes	Coach • …0178	2026-10-03T00:00:00	Can you confirm tomorrow? I need the squad list.
+08 · Urgency changes	Coach • …0178	2026-10-04T09:00:00	Need a yes or no by 10 am today or I'll call a reserve.
+09 · Email frequency changes	DropBoxer	2026-07-06T09:00:00	Parcel 28 is at the depot.
+09 · Email frequency changes	DropBoxer	2026-07-07T09:00:00	Parcel 28 is at the depot.
+09 · Email frequency changes	DropBoxer	2026-07-07T09:03:00	Parcel 28 is at the depot.
+10 · Sending time patterns	ShiftDesk	2026-08-08T18:00:00	Tomorrow: counter duty, 8 am.
+10 · Sending time patterns	ShiftDesk	2026-08-09T18:00:00	Tomorrow: counter duty, 8 am.
+10 · Sending time patterns	ShiftDesk	2026-08-10T01:00:00	Tomorrow: counter duty, 8 am.
+11 · Sign-off changes	OakGarage	2026-03-03T00:00:00	Car booked in. - Jay, Reception
+11 · Sign-off changes	OakGarage	2026-03-04T00:00:00	Parts ordered. - Jay, Reception
+11 · Sign-off changes	OakGarage	2026-03-06T00:00:00	Ready for pickup at 4 pm. - Sal, Workshop
+12 · File types shared by SMS	ClubDocs	2026-02-01T00:00:00	February fixtures: club.example/feb.pdf
+12 · File types shared by SMS	ClubDocs	2026-03-01T00:00:00	March fixtures: club.example/mar.pdf
+12 · File types shared by SMS	ClubDocs	2026-04-01T00:00:00	April fixtures: club.example/apr.zip
+13 · Website link changes	SeatPass	2026-01-04T00:00:00	Your ticket is ready at seats.example/tickets
+13 · Website link changes	SeatPass	2026-02-08T00:00:00	Your ticket is ready at seats.example/tickets
+13 · Website link changes	SeatPass	2026-03-06T00:00:00	Your ticket is ready at entry.example/tickets
+14 · Contact information changes	TownCab	2026-05-02T00:00:00	For bookings call our desk, ext 12.
+14 · Contact information changes	TownCab	2026-05-03T00:00:00	Change your pickup through ext 12.
+14 · Contact information changes	TownCab	2026-05-04T00:00:00	For lost bags call our property desk, ext 19.
+15 · Contradictory statements	PoolClub	2026-06-01T00:00:00	Your family pass includes weekend swimming.
+15 · Contradictory statements	PoolClub	2026-06-02T00:00:00	Yes, Saturdays are included at no extra cost.
+15 · Contradictory statements	PoolClub	2026-06-04T00:00:00	Saturday entry is $5 extra per family pass.
+16 · Repeated requests	Max • …0167	2026-07-01T00:00:00	Can you send me the venue pin?
+16 · Repeated requests	Max • …0167	2026-07-02T00:00:00	Please send the location pin when free.
+16 · Repeated requests	Max • …0167	2026-07-03T00:00:00	Still need the pin for the venue. Can you send it?
+17 · Broken promises or commitments	FixPhone	2026-03-02T00:00:00	Your screen will be ready by 4 Mar.
+17 · Broken promises or commitments	FixPhone	2026-03-05T00:00:00	Sorry we missed it. Ready by 7 Mar for sure.
+17 · Broken promises or commitments	FixPhone	2026-03-08T00:00:00	Still waiting for the screen. No date yet.
+18 · Changes in instructions	RunClub	2026-09-02T00:00:00	Race check-in at Gate A. Bring printed ticket.
+18 · Changes in instructions	RunClub	2026-09-05T00:00:00	Reminder: Gate A, printed ticket, 7 am.
+18 · Changes in instructions	RunClub	2026-09-06T00:00:00	Update: use Gate C at 7 am. Show the QR code on your phone instead.
+19 · Unusual or suspicious behavior	WalletNow	2026-02-02T00:00:00	Payment of $8 complete. Ref 201.
+19 · Unusual or suspicious behavior	WalletNow	2026-02-05T00:00:00	Payment of $12 complete. Ref 307.
+19 · Unusual or suspicious behavior	WalletNow	2026-02-06T00:00:00	Reply with your verification code to cancel a pending payment.
+20 · Outstanding and unresolved conversations	HomeNet	2026-12-03T00:00:00	Case 17: checking outage and duplicate charge.
+20 · Outstanding and unresolved conversations	HomeNet	2026-12-04T00:00:00	Case 17: connection restored. Billing review pending.
+20 · Outstanding and unresolved conversations	HomeNet	2026-12-07T00:00:00	Case 17: internet fixed. Can we close this case?

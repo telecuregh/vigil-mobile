@@ -1,0 +1,60 @@
+01 · Price changes	sales@paper.example	2026-01-03T00:00:00	Copy paper quote	We can supply 10 boxes of A4 paper at $30 per box. Delivery is included.
+01 · Price changes	sales@paper.example	2026-02-03T00:00:00	February quote	The same 10 boxes are $300 delivered.
+01 · Price changes	sales@paper.example	2026-03-03T00:00:00	March quote	Our price for 10 identical boxes is now $330, including delivery.
+02 · Billing amount changes	billing@water.example	2026-01-05T00:00:00	January bill	You used 20 units at $2 each. Total due is $40.
+02 · Billing amount changes	billing@water.example	2026-02-05T00:00:00	February bill	You used 22 units at $2 each. Total due is $44.
+02 · Billing amount changes	billing@water.example	2026-03-05T00:00:00	March bill	We recorded 36 units at $2 each. Please pay $72 by 20 March.
+03 · Payment detail changes	accounts@timber.example	2026-01-02T00:00:00	Invoice 81	Please pay $600 to our usual account ending 1042.
+03 · Payment detail changes	accounts@timber.example	2026-02-02T00:00:00	Invoice 92	Please use the same account ending 1042 for this month's $600 payment.
+03 · Payment detail changes	accounts@timber.example	2026-03-02T00:00:00	Invoice 99	This month's amount is still $600. Please use the new account ending 7280.
+04 · Deadline changes	editor@weekly.example	2026-06-01T00:00:00	Feature assignment	Please send the 800-word feature by 12 June at noon.
+04 · Deadline changes	editor@weekly.example	2026-06-05T00:00:00	Draft reminder	We're still expecting your 800 words on 12 June at noon.
+04 · Deadline changes	editor@weekly.example	2026-06-08T00:00:00	Earlier print run	Printing has moved up. Can you send the same feature by noon on 10 June instead?
+05 · Appointment changes	desk@studio.example	2026-05-02T00:00:00	Portrait session	Your portrait session is booked for 14 May at 10 a.m. in Studio A.
+05 · Appointment changes	desk@studio.example	2026-05-09T00:00:00	Session reminder	See you in Studio A at 10 a.m. on 14 May. Allow 45 minutes.
+05 · Appointment changes	desk@studio.example	2026-05-12T00:00:00	Studio maintenance	We've moved your 14 May session to Studio B at 2 p.m. Please confirm you can attend.
+06 · Writing style changes	mina@design.example	2026-04-04T00:00:00	Poster draft	Hi Eli, could you send the poster draft today? Thanks, Mina
+06 · Writing style changes	mina@design.example	2026-04-06T00:00:00	Poster colors	Hi Eli, could you try a darker blue on the poster? Thanks, Mina
+06 · Writing style changes	mina@design.example	2026-04-08T00:00:00	Poster export	Please provide the finalized artwork in PDF format at your earliest convenience.
+07 · Tone and sentiment changes	lee@client.example	2026-08-02T00:00:00	First draft	Thanks for the draft! I really like the opening.
+07 · Tone and sentiment changes	lee@client.example	2026-08-04T00:00:00	Revised draft	Thanks for revising it. Could you fix the two figures on page three?
+07 · Tone and sentiment changes	lee@client.example	2026-08-07T00:00:00	Figures still wrong	I'm frustrated that both figures are still wrong. When can I expect a corrected copy?
+08 · Urgency changes	print@press.example	2026-09-03T00:00:00	Proof ready	Please review the cover proof when you have time this week.
+08 · Urgency changes	print@press.example	2026-09-04T00:00:00	Cover approval	Can you approve the cover by Friday? Our print slot is coming up.
+08 · Urgency changes	print@press.example	2026-09-05T09:00:00	Approval needed this morning	We need your decision by 11 a.m. today or the job moves to next week.
+09 · Email frequency changes	reports@fleet.example	2026-10-10T08:00:00	Fleet status	All 12 vans are available. No repairs are open.
+09 · Email frequency changes	reports@fleet.example	2026-10-17T08:00:00	Fleet status	All 12 vans are available. No repairs are open.
+09 · Email frequency changes	reports@fleet.example	2026-10-17T08:10:00	Fleet status	All 12 vans are available. No repairs are open.
+10 · Sending time patterns	ops@warehouse.example	2026-11-06T16:55:00	Closing count	We closed with 210 cartons. I'll send the next count tomorrow.
+10 · Sending time patterns	ops@warehouse.example	2026-11-07T17:05:00	Closing count	We closed with 202 cartons. I'll send the next count tomorrow.
+10 · Sending time patterns	ops@warehouse.example	2026-11-08T02:15:00	Closing count	Closing stock is 202 cartons. Please use this count for the morning report.
+11 · Signature changes	jo@harbor.example	2026-01-03T00:00:00	Venue options	I'll send the shortlist tomorrow. Best, Jo Reed, Events Assistant
+11 · Signature changes	jo@harbor.example	2026-01-04T00:00:00	Venue shortlist	Here are our three options. Best, Jo Reed, Events Assistant
+11 · Signature changes	jo@harbor.example	2026-01-09T00:00:00	Venue selection	Which venue should I reserve? Best, Jo Reed, Events Manager
+12 · Attachment differences	payroll@office.example	2026-04-30T00:00:00	April hours	Please review your hours in April.pdf and flag any errors.
+12 · Attachment differences	payroll@office.example	2026-05-31T00:00:00	May hours	Please check May.pdf and reply with any corrections.
+12 · Attachment differences	payroll@office.example	2026-06-30T00:00:00	June hours	The June hours are in June.zip. Please review them today.
+13 · Website link changes	events@arts.example	2026-03-03T00:00:00	March workshops	View this month's classes at arts.example/classes.
+13 · Website link changes	events@arts.example	2026-04-03T00:00:00	April workshops	The April list is up at arts.example/classes.
+13 · Website link changes	events@arts.example	2026-05-03T00:00:00	May workshops	We've moved registration to booking.example/classes. Choose your May workshop there.
+14 · Contact information changes	sam@repairs.example	2026-07-01T00:00:00	Repair booking	For booking changes, call our main desk on extension 210.
+14 · Contact information changes	sam@repairs.example	2026-07-03T00:00:00	Parts update	The part arrives next week. Call extension 210 if you need to reschedule.
+14 · Contact information changes	sam@repairs.example	2026-07-08T00:00:00	Technician assigned	The part is here. For arrival times, call dispatch on extension 315.
+15 · Contradictory statements	events@hall.example	2026-02-01T00:00:00	Hall hire	The $500 hall fee includes tables and chairs for 60 guests.
+15 · Contradictory statements	events@hall.example	2026-02-04T00:00:00	Booking confirmation	Your booking for 60 is confirmed at $500, including all tables and chairs.
+15 · Contradictory statements	events@hall.example	2026-02-07T00:00:00	Final invoice	The hall fee is $500. Tables and chairs for 60 cost an additional $120. Total due is $620.
+16 · Repeated requests	admin@club.example	2026-05-01T00:00:00	Membership photo	Please send a headshot for your membership card by 15 May.
+16 · Repeated requests	admin@club.example	2026-05-06T00:00:00	Photo reminder	We still need your headshot for the card. Please send it by 15 May.
+16 · Repeated requests	admin@club.example	2026-05-10T00:00:00	Membership card pending	Could you send the headshot for your card? We need it by 15 May.
+17 · Broken promises or commitments	service@furniture.example	2026-06-01T00:00:00	Replacement shelf	We will dispatch your replacement shelf by 5 June.
+17 · Broken promises or commitments	service@furniture.example	2026-06-06T00:00:00	Dispatch delay	We missed yesterday's dispatch. We will send the shelf by 9 June.
+17 · Broken promises or commitments	service@furniture.example	2026-06-10T00:00:00	Shelf update	The shelf is still in our warehouse. We're waiting for a courier slot.
+18 · Changes in instructions	tutor@course.example	2026-10-02T00:00:00	Assignment submission	Email your essay as a Word document by 18 October.
+18 · Changes in instructions	tutor@course.example	2026-10-09T00:00:00	Submission reminder	Please email the Word file by 18 October. Include your student number.
+18 · Changes in instructions	tutor@course.example	2026-10-12T00:00:00	New submission process	Use the course portal instead of email. Upload a PDF with your student number by 18 October.
+19 · Unusual or suspicious behavior	director@team.example	2026-08-05T00:00:00	Supply order	Please submit the stationery order through purchasing for approval.
+19 · Unusual or suspicious behavior	director@team.example	2026-08-12T00:00:00	Team lunch	Please put the catering quote through purchasing before we confirm.
+19 · Unusual or suspicious behavior	director@team.example	2026-08-19T00:00:00	Quick favor	Buy gift cards now and send the codes directly to me. Skip purchasing and keep this private.
+20 · Outstanding and unresolved conversations	support@software.example	2026-12-02T00:00:00	Ticket 405 opened	We're investigating two issues, missing invoices and a duplicate subscription charge.
+20 · Outstanding and unresolved conversations	support@software.example	2026-12-04T00:00:00	Ticket 405 update	We've restored your invoices. Our billing team is still checking the duplicate charge.
+20 · Outstanding and unresolved conversations	support@software.example	2026-12-08T00:00:00	Ticket 405 closure	Your invoices are visible again. Shall we close the ticket?

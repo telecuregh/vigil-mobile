@@ -1,7 +1,7 @@
 package app.vigil.security.email.memory
 
-import java.time.Instant
-import java.time.ZoneId
+import app.vigil.security.ml.MessageChanges
+
 import java.util.Locale
 import kotlin.math.abs
 
@@ -48,7 +48,7 @@ internal object SenderHistory {
     private val tone = Regex("""(?i)\b(?:angry|disappointed|unacceptable|frustrated|complaint|legal action)\b""")
     private val contradiction = listOf("approved" to "rejected", "confirmed" to "cancelled", "paid" to "unpaid", "accepted" to "declined")
     private fun sites(m: MailItem) = site.findAll(m.body).map { it.groupValues[1].lowercase() }.toSet()
-    private fun hour(m: MailItem) = Instant.ofEpochMilli(m.at).atZone(ZoneId.systemDefault()).hour
+
     private const val DAY = 86400000L
     fun same(a: MailItem, b: MailItem) = a.account.isNotBlank() && '@' in a.address &&
         a.account.equals(b.account,true) && a.address.equals(b.address,true)
@@ -113,7 +113,9 @@ internal object SenderHistory {
             if (now.attached != null && last.attached != null && now.attached != last.attached) add(if (now.attached) "This email adds an attachment." else "The previous email had an attachment.")
             fun contacts(t:String) = contact.findAll(t).map { it.value.lowercase() }.toSet()
             if (contacts(last.body).isNotEmpty() && (contacts(body) - contacts(last.body)).isNotEmpty()) add("A contact address or phone number changed. Verify it separately.")
-            if (prior.size >= 3 && prior.take(3).all { hour(it) in 7..19 } && hour(now) in 0..5) add("This arrived overnight, unlike the previous three emails.")
+            val observations = MessageChanges.compare(MessageChanges.Entry(body,now.at),
+                prior.take(2).map { MessageChanges.Entry(it.body,it.at) })
+            for (note in observations) if (none { it.substringBefore(".") == note.substringBefore(".") }) add(note)
             if (prior.size >= 4 && now.at - prior[2].at < DAY && prior[2].at - prior[3].at > 3*DAY) add("Four messages arrived within a day after a gap of several days.")
         }
     }

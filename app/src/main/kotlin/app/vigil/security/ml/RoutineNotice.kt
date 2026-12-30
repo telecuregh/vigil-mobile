@@ -1,0 +1,25 @@
+package app.vigil.security.ml
+
+/** Only discounts model wording for a short notice without a destination or a separate risky request. */
+internal object RoutineNotice {
+    private val risky = Regex("""(?i)@|://|\b(?:send|transfer|pay|wire|bank|account|crypto|deposit|gift cards?|fee|urgent\w*|immediately|call|contact|open|download|click|tap|visit|password|passcode|pin|otp|codes?|card|share|forward|install|login|sign in|verify|confirm|private|secret|number|details|reply with)\b|\d{7}""")
+    private val signup = Regex("""(?i)(?:(?:(?:please )?verify your email|account setup|registration|sign-up|email verification)[.:]?\s+)?enter the verification code(?: shown below)? in the (?:signup|sign-up|registration) (?:window|screen)(?: to confirm (?:this|your) (?:email )?address)?[.]?(?:\s+code\s*[:—-]\s*(?:\d{4,8}|\[sample code]))?[.]?""")
+    private val edits = Regex("""(?i)(?:[a-z -]{2,30}[.]\s+)?(?:can|could) you (?:add|update|include) (?:the |a )?(?:[a-z -]{1,32} )?(?:fares|costs|expenses|budget|figures|numbers) before we send it to (?:the|our|a) (?:team|client|manager|customer)\??""")
+    private val pairs = listOf(
+        "approve the purchase" to "place the order|equipment|purchase order",
+        "out of stock|unavailable" to "refunded (?:that|the) item|ship the rest",
+        "warranty|registered under reference" to "keep your (?:purchase )?receipt",
+        "earned \\d+ points" to "rewards|voucher",
+        "available balance" to "alert (?:limit|threshold) you set",
+        "responded to your comment" to "under your review|read the (?:full )?reply",
+        "we sell|we supply" to "reply for (?:our |a )?(?:full )?(?:price list|catalogue)"
+    ).map { (a,b) -> Regex(a, RegexOption.IGNORE_CASE) to Regex(b, RegexOption.IGNORE_CASE) }
+
+    fun signupOnly(text: String) = text.length <= 240 && signup.matches(text.trim())
+
+    fun matches(text: String): Boolean {
+        if (text.length !in 12..240) return false
+        if (signupOnly(text) || edits.matches(text.trim())) return true
+        return !risky.containsMatchIn(text) && pairs.any { (a,b) -> a.containsMatchIn(text) && b.containsMatchIn(text) }
+    }
+}

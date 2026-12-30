@@ -146,10 +146,11 @@ internal object PhoneSources {
         val out = ArrayList<Found>()
         ctx.contentResolver.query(Uri.parse("content://sms/inbox"), arrayOf("address", "body", "date", "read"), null, null, "date DESC")?.use { c ->
             val names = HashMap<String, String>()
+            val contacts = has(ctx, Manifest.permission.READ_CONTACTS)
             while (c.moveToNext() && out.size < 300) {
                 val number = c.getString(0).orEmpty()
                 val name = names.getOrPut(number) { nameOf(ctx, number) ?: number }
-                out += Found(name, "", c.getString(1).orEmpty(), c.getLong(2), "SMS", number, c.getInt(3) == 0)
+                out += Found(name, "", c.getString(1).orEmpty(), c.getLong(2), "SMS", number, c.getInt(3) == 0, savedContact = if (contacts) name != number else null)
             }
         }
         return out

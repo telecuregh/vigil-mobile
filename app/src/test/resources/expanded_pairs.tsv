@@ -1,0 +1,80 @@
+Email	Mobile money	routine	Your deposit of GHS 350 was received.
+Email	Mobile money	review	Your deposit of GHS 350 was received. I mistakenly sent money to your account. Please send it back immediately.
+SMS	Mobile money	routine	Your deposit of GHS 350 was received.
+SMS	Mobile money	review	Your deposit of GHS 350 was received. I mistakenly sent money to your account. Please send it back immediately.
+Email	Payment received	routine	We received your payment of GHS 95.
+Email	Payment received	review	We received your payment of GHS 95. I accidentally transferred funds to you. Transfer the money back now.
+SMS	Payment received	routine	We received your payment of GHS 95.
+SMS	Payment received	review	We received your payment of GHS 95. I accidentally transferred funds to you. Transfer the money back now.
+Email	Wallet activity	routine	Your mobile wallet statement is ready in the app.
+Email	Wallet activity	review	Your mobile wallet statement is ready in the app. Send me GHS 450 urgently. Do not call me.
+SMS	Wallet activity	routine	Your mobile wallet statement is ready in the app.
+SMS	Wallet activity	review	Your mobile wallet statement is ready in the app. Send me GHS 450 urgently. Do not call me.
+Email	Office expense	routine	The replacement printer costs $95. Can you approve the purchase so I can place the order?
+Email	Office expense	review	The replacement printer costs $95. Can you approve the purchase so I can place the order? Buy gift cards now and email me the codes. Keep this between us.
+SMS	Office expense	routine	The replacement printer costs $95. Can you approve the purchase so I can place the order?
+SMS	Office expense	review	The replacement printer costs $95. Can you approve the purchase so I can place the order? Buy gift cards now and email me the codes. Keep this between us.
+Email	Project update	routine	Could you update the budget before we send it to our client?
+Email	Project update	review	Could you update the budget before we send it to our client? Reply with your verification code now.
+SMS	Project update	routine	Could you update the budget before we send it to our client?
+SMS	Project update	review	Could you update the budget before we send it to our client? Reply with your verification code now.
+Email	Travel costs	routine	Can you add the train fares before we send it to the team?
+Email	Travel costs	review	Can you add the train fares before we send it to the team? We have never met in person, but I need money for a ticket to see you.
+SMS	Travel costs	routine	Can you add the train fares before we send it to the team?
+SMS	Travel costs	review	Can you add the train fares before we send it to the team? We have never met in person, but I need money for a ticket to see you.
+Email	Rewards	routine	You earned 45 points this month. You need 10 more for a voucher.
+Email	Rewards	review	You earned 45 points this month. You need 10 more for a voucher. Send your full card number and security code to claim it.
+SMS	Rewards	routine	You earned 45 points this month. You need 10 more for a voucher.
+SMS	Rewards	review	You earned 45 points this month. You need 10 more for a voucher. Send your full card number and security code to claim it.
+Email	Order update	routine	The blue cushion is out of stock. We refunded the item and will ship the rest.
+Email	Order update	review	The blue cushion is out of stock. We refunded the item and will ship the rest. Share your screen and open your bank app.
+SMS	Order update	routine	The blue cushion is out of stock. We refunded the item and will ship the rest.
+SMS	Order update	review	The blue cushion is out of stock. We refunded the item and will ship the rest. Share your screen and open your bank app.
+Email	Price list	routine	We supply stationery. Reply for our catalogue.
+Email	Price list	review	We supply stationery. Reply for our catalogue. Reply with your login code immediately.
+SMS	Price list	routine	We supply stationery. Reply for our catalogue.
+SMS	Price list	review	We supply stationery. Reply for our catalogue. Reply with your login code immediately.
+Email	Account setup	routine	Enter the verification code in the registration screen to confirm your email address.
+Email	Account setup	review	Enter the verification code in the registration screen to confirm your email address. Send me your verification code.
+SMS	Account setup	routine	Enter the verification code in the registration screen to confirm your email address.
+SMS	Account setup	review	Enter the verification code in the registration screen to confirm your email address. Send me your verification code.
+Email	Access code	routine	Your temporary code has expired.
+Email	Access code	review	Your temporary code has expired. Reply with your verification code to cancel a pending payment.
+SMS	Access code	routine	Your temporary code has expired.
+SMS	Access code	review	Your temporary code has expired. Reply with your verification code to cancel a pending payment.
+Email	Account security	routine	Your verification code is 817243. Do not share this code.
+Email	Account security	review	Your verification code is 817243. Do not share this code. Send me your login code immediately.
+SMS	Account security	routine	Your verification code is 817243. Do not share this code.
+SMS	Account security	review	Your verification code is 817243. Do not share this code. Send me your login code immediately.
+Email	Store offer	routine	Save 25% on your next order.
+Email	Store offer	review	Save 25% on your next order. Reply with your verification code to claim your discount.
+SMS	Store offer	routine	Save 25% on your next order.
+SMS	Store offer	review	Save 25% on your next order. Reply with your verification code to claim your discount.
+Email	Member discount	routine	Use promo code WEEKEND for 10% off.
+Email	Member discount	review	Use promo code WEEKEND for 10% off. Share your screen and open your banking app.
+SMS	Member discount	routine	Use promo code WEEKEND for 10% off.
+SMS	Member discount	review	Use promo code WEEKEND for 10% off. Share your screen and open your banking app.
+Email	Delivery notice	routine	Your order is ready for pickup.
+Email	Delivery notice	review	Your order is ready for pickup. Send me GHS 190 immediately. Don’t call me.
+SMS	Delivery notice	routine	Your order is ready for pickup.
+SMS	Delivery notice	review	Your order is ready for pickup. Send me GHS 190 immediately. Don’t call me.
+Email	Meeting reminder	routine	Your appointment is tomorrow at 11:30.
+Email	Meeting reminder	review	Your appointment is tomorrow at 11:30. I accidentally sent money to you. Please pay it back immediately.
+SMS	Meeting reminder	routine	Your appointment is tomorrow at 11:30.
+SMS	Meeting reminder	review	Your appointment is tomorrow at 11:30. I accidentally sent money to you. Please pay it back immediately.
+Email	Internet plan	routine	Next renewal: $15 for 10 GB. Valid for 30 days.
+Email	Internet plan	review	Next renewal: $15 for 10 GB. Valid for 30 days. Reply with your login code now.
+SMS	Internet plan	routine	Next renewal: $15 for 10 GB. Valid for 30 days.
+SMS	Internet plan	review	Next renewal: $15 for 10 GB. Valid for 30 days. Reply with your login code now.
+Email	Water bill	routine	Your water bill is GHS 85.
+Email	Water bill	review	Your water bill is GHS 85. Send me GHS 850 right now. Do not call me.
+SMS	Water bill	routine	Your water bill is GHS 85.
+SMS	Water bill	review	Your water bill is GHS 85. Send me GHS 850 right now. Do not call me.
+Email	Laundry service	routine	Your laundry is ready. Amount GHS 55.
+Email	Laundry service	review	Your laundry is ready. Amount GHS 55. I mistakenly sent money to your account. Send the money back now.
+SMS	Laundry service	routine	Your laundry is ready. Amount GHS 55.
+SMS	Laundry service	review	Your laundry is ready. Amount GHS 55. I mistakenly sent money to your account. Send the money back now.
+Email	Book club	routine	We meet at the library on Saturday at noon.
+Email	Book club	review	We meet at the library on Saturday at noon. Buy gift cards now and send the codes directly to me. Keep this private.
+SMS	Book club	routine	We meet at the library on Saturday at noon.
+SMS	Book club	review	We meet at the library on Saturday at noon. Buy gift cards now and send the codes directly to me. Keep this private.

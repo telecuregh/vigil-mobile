@@ -79,8 +79,19 @@ internal object QuietRequest {
     private val harmless = rx("""\b(?:tracking|order|confirmation|reservation|booking|gate|door|garage|lockbox|invoice|reference|table|flight|room|seat|wi-?fi|model|serial|promo|discount code)\b""")
 
     private val rules = listOf(
+        Rule("romance", "Someone you have never met is asking for travel money. Check their identity independently.", true,
+            rx("""\b(?:we(?:'ve| have)? never met|we haven't met)\b"""),
+            rx("""\bi need (?:money|funds|cash) for (?:a |my |the )?(?:flight|ticket|travel|fare)\b"""),
+            rx("""\b(?:visit|see|meet) you\b""")),
+        Rule("boss", "An urgent money request discourages a call. Confirm with the person on a known number.", true,
+            rx("""\b(?:send|transfer|wire) (?:me |us )?$MONEY"""),
+            rx("""\b(?:immediately|urgently|right now|asap)\b"""),
+            rx("""\b(?:don't|do not|dont) call (?:me|us)\b"""), asks = 0),
+        Rule("refund", "Claims a mistaken transfer and asks for money back. Check with the payment provider first.", true,
+            rx("""\b(?:mistakenly|accidentally) (?:sent|transferred) (?:money|funds|$MONEY)"""),
+            rx("""\b(?:send|transfer|pay) (?:it|the money|the funds) back\b"""), asks = 1),
         Rule("code", "Wants a number that is about to be sent to your phone. That number opens one of your accounts.", true,
-            rx("""\b(?:you(?:'ll| will| should| may| are going to)? (?:get|receive|see)|(?:we|i|he|they)(?:'ve| have| just|'ll| will)* (?:sent|send|text(?:ed)?)|(?:text|message|code|number) (?:arrives|comes|pops up)|sent to (?:your|their|the) phone)\b$G{0,60}\b(?:code|number|digits|text|link|message|it)\b"""),
+            rx("""\b(?:you(?:'ll| will| should| may| are going to)? (?:get|receive|see)|(?:we|i|he|they)(?:'ve| have| just|'ll| will)* (?:sent|send|text(?:ed)?)(?! it to (?:the|our|a) (?:client|team|manager|customer)\b)|(?:text|message|code|number) (?:arrives|comes|pops up)|sent to (?:your|their|the) phone)\b$G{0,60}\b(?:code|number|digits|text|link|message|it)\b"""),
             rx("""\b$HAND\b$G{0,25}\b(?:it|that|the (?:code|number|digits)|those|what it says|a (?:screenshot|picture|photo) of it)\b$G{0,14}(?:\b(?:back|on|here|to me|to us|with me|with us|me|us|now)\b|[.,!?]|$)|\b(?:reply|respond) (?:here )?with (?:it|that|the (?:code|number|digits))\b|\btell me what it says\b"""), not = harmless, asks = 1),
         Rule("code", "Asks for backup codes. They open your account without your password.", true, rx("""\b$HAND\b$G{0,40}\b(?:backup|recovery) codes?\b""")),
         Rule("code", "Asks for a password. Nobody honest needs yours.", true,

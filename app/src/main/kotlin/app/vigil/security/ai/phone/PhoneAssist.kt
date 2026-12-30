@@ -113,6 +113,7 @@ internal object PhoneAssist {
             if (m.subject.isNotBlank()) append('\n').append(Privately.snippet(m.subject, 100, hidden))
             val body = if (secret) hidden else Privately.snippet(m.body, 140, hidden)
             if (body.isNotBlank()) append('\n').append(body)
+            if (m.where == "SMS" && m.history.isNotBlank()) append('\n').append(m.history)
         }
     }
 
@@ -152,7 +153,8 @@ internal object PhoneAssist {
         val texting = app.vigil.security.screening.VigilNotificationListener.SMS_APPS
         val stored = Edition.FULL && PhoneSources.has(ctx, Manifest.permission.READ_SMS)
         val shown = ShownMessages.all(ctx).filter { (pkg, _) -> if (pkg in texting) !stored else chat }.map { it.second }
-        val all = (if (stored) PhoneSources.texts(ctx) else emptyList()) + shown
+        val inbox = if (stored) PhoneSources.texts(ctx) else emptyList()
+        val all = inbox + shown
         val note = StringBuilder()
         if (!Edition.FULL) note.append(tr("This edition from Google Play cannot read stored texts.")).append(' ')
         else if (!stored) note.append(tr("Vigil has no permission to read stored texts. Allow SMS in Android settings.")).append(' ')
@@ -162,7 +164,10 @@ internal object PhoneAssist {
         val found = Matching.filter(all, c.from, c.about, false, if (c.today) startOfToday() else 0L)
         if (found.isEmpty()) return say(TEXTS, tr("No matching message found.") + "\n\n" + note, button)
         val count = tr("Messages found:") + " " + found.size + (if (found.size > SHOWN) ". " + tr("Showing the newest 8 by category.") else "")
-        return say(TEXTS, count + "\n\n" + list(found) + "\n\n" + note, button, quoted = true, spoken = count + " " + tr("They are on your screen."))
+        val display = found.take(SHOWN).map { m ->
+            if (!stored || m.where != "SMS") m else m.copy(history = SmsHistory.describe(m, inbox, m.savedContact))
+        }
+        return say(TEXTS, count + "\n\n" + list(display) + "\n\n" + note, button, quoted = true, spoken = count + " " + tr("They are on your screen."))
     }
 
     // ── Opening ──────────────────────────────────────────────────────────────────────────────────────────────────

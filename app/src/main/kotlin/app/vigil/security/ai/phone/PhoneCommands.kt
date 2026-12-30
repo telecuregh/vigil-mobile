@@ -137,7 +137,7 @@ object PhoneCommands {
         if (PAY.matches(t)) return PhoneCommand.Yours(paying = true)
         READ_MAIL.matchEntire(t)?.let { m -> if (' ' in t || t.equals("inbox", true))
             return PhoneCommand.ReadMail(m.groupValues[2].trim(), m.groupValues[3].trim(), Regex("\\bunread\\b", RegexOption.IGNORE_CASE).containsMatchIn(t), m.groupValues[4].isNotEmpty()) }
-        READ_TEXTS.matchEntire(t)?.let { m -> if (' ' in t)
+        READ_TEXTS.matchEntire(t.replaceFirst(Regex("(?i)^compare "), "show "))?.let { m -> if (' ' in t)
             return PhoneCommand.ReadMessages(m.groupValues[2].trim(), m.groupValues[3].trim(), m.groupValues[4].isNotEmpty()) }
         WHAT_DID_I_GET.matchEntire(t)?.let { m ->
             val (noun, from, today) = m.destructured

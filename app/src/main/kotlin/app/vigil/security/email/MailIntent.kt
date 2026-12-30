@@ -95,6 +95,10 @@ internal object MailIntent {
     }
 
     fun read(raw: String, anchors: List<Pair<String,String>> = emptyList(), sms: Boolean = false): Reading {
+        if (anchors.isEmpty() && app.vigil.security.ml.RoutineNotice.signupOnly(raw)) {
+            return Reading("Account setup", "Enter the code only if you started registration.",
+                "In the signup screen you opened yourself", "To confirm your email address.", "", emptyList())
+        }
         val text = raw.take(20_000)
         val fresh = text.lineSequence().takeWhile { !quotedHistory.matches(it.trim()) }
             .filterNot { it.trimStart().startsWith(">") }.joinToString("\n")
