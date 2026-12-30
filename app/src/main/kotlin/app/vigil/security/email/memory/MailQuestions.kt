@@ -11,7 +11,7 @@ import java.util.Locale
  * words only sound like something mail would know ("when is my flight"), and it is answered from mail only when something fits.
  */
 data class MailQuestion(val words: String, val kind: Kind, val since: Long = 0, val until: Long = Long.MAX_VALUE, val unread: Boolean = false, val account: String = "", val sure: Boolean = true) {
-    enum class Kind { ASK, SUMMARY, REPLIES, COUNT }
+    enum class Kind { ASK, SUMMARY, REPLIES, COUNT, COMPARE }
 }
 
 /** Pure Kotlin, English and Spanish, unit-tested. */
@@ -34,6 +34,14 @@ object MailQuestions {
     fun parse(said: String, accounts: List<String>, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): MailQuestion? {
         if (said.length > 400 || '\n' in said.trim()) return null
         val t = LEAD.replace(said.trim().replace('’', '\'').replace(Regex("\\s+"), " "), "").trimEnd('?', '.', '!', ' ')
+        val comparison = Regex("""(?i)^(?:compare|what changed (?:in|with)|show (?:me )?(?:the )?changes (?:in|from)|compara)\s+(?:my |the |mis )?(?:$MAIL)(?: from| de)?(?:\s+(.+))?$""").matchEntire(t)
+        if (comparison != null && !DO.containsMatchIn(t)) {
+            val text = comparison.groupValues[1].replace(Regex("""(?i)^(?:the )?same sender$"""),"")
+            val box = accounts.firstOrNull { text.endsWith(" in $it",true) }.orEmpty()
+            return MailQuestion(if (box.isEmpty()) text else text.dropLast(box.length+4),MailQuestion.Kind.COMPARE,account=box)
+        }
+        val bills = Regex("""(?i)^compare (?:my |the )?([\p{L} ]{0,50}?(?:bills?|invoices?|quotes?|payments?|appointments?|statements?))$""").matchEntire(t)
+        if (bills != null) return MailQuestion(bills.groupValues[1].removeSuffix("s"),MailQuestion.Kind.COMPARE)
         if (t.length < 4 || OTHER.containsMatchIn(t) || !ASKING.containsMatchIn(t)) return null
         val account = account(t, accounts)
         val sure = (HAS_MAIL.containsMatchIn(t) && MINE.containsMatchIn(t)) || (account.isNotEmpty() && HAS_MAIL.containsMatchIn(t))

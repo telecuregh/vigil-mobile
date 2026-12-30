@@ -94,7 +94,7 @@ internal object MailIntent {
         return read(r.subject + "\n" + body, source?.buttons.orEmpty())
     }
 
-    fun read(raw: String, anchors: List<Pair<String,String>> = emptyList()): Reading {
+    fun read(raw: String, anchors: List<Pair<String,String>> = emptyList(), sms: Boolean = false): Reading {
         val text = raw.take(20_000)
         val fresh = text.lineSequence().takeWhile { !quotedHistory.matches(it.trim()) }
             .filterNot { it.trimStart().startsWith(">") }.joinToString("\n")
@@ -121,12 +121,13 @@ internal object MailIntent {
         val channel = secret ?: payment ?: words
         val via = messenger.find(channel)?.value
         val method = when {
+            words.contains("share your screen",true) -> "Through screen sharing"
             via != null && give.containsMatchIn(channel) -> "Through $via"
-            reply.containsMatchIn(channel) -> "By replying to the email"
+            reply.containsMatchIn(channel) -> if (sms) "By replying to the text" else "By replying to the email"
             payment != null && payment.contains("gift card",true) -> "With gift cards"
             payment != null && bank.containsMatchIn(payment) -> "By bank transfer"
             qr.containsMatchIn(words) -> "By scanning a QR code"
-            targets.isNotEmpty() -> "Through a link in the email"
+            targets.isNotEmpty() -> if (sms) "Through a link in the text" else "Through a link in the email"
             call.containsMatchIn(words) -> "By phone"
             attachment.containsMatchIn(words) -> "Through an attachment"
             else -> ""
@@ -136,6 +137,7 @@ internal object MailIntent {
                 "pin", "otp" -> "Provide your ${item.uppercase()}."
                 else -> "Provide your $item."
             }
+            words.contains("share your screen",true) -> "Share your screen."
             install.containsMatchIn(words) -> "Install software or grant access to a device."
             payment != null -> "Make a payment or move funds."
             login.containsMatchIn(words) -> "Sign in or confirm account information."
@@ -154,7 +156,7 @@ internal object MailIntent {
             payment != null -> "Payment request"
             sales -> "Advertisement or promotion"
             receipt.containsMatchIn(words) -> "Receipt or notification"
-            else -> "Other email"
+            else -> if (sms) "Other text message" else "Other email"
         }
         val reason = when {
             harm != null -> "The sender warns of " + when {

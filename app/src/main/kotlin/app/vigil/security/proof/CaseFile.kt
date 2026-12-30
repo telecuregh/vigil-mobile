@@ -44,6 +44,7 @@ enum class Fit { FITS, DIFFERS, OPEN }
     /** What kind of message it is or claims to be, and each part of it held against a genuine one ([Investigation]). */
     val about: String = "", val steps: List<Step> = emptyList(), val way: String = "",
     val verification: List<Row> = emptyList(),
+    val smsContext: List<Row> = emptyList(),
 ) {
     /** Clues in the order their numbers have on the screen: strong ones first. */
     val numbered: List<Clue> get() = clues.sortedByDescending { it.strong }

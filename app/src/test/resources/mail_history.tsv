@@ -1,0 +1,20 @@
+Price	Supplier quote	Ten boxes cost $300 delivered.	The ten boxes still cost $300 delivered.	Ten boxes now cost $330 delivered.	Up $30.00	Confirm quantity and delivery terms.
+Billing	Electricity bill	The bill is $45.	The bill is $48.	The bill is $95.	Average of 2	Review usage and the billing period.
+Payment details	Invoice	Please pay Account A.	Our account A is unchanged.	Please pay our new Account B.	Payment instructions changed	Confirm using a previously saved number.
+Deadline	Project deadline	The report is due Friday.	Please send the report Friday.	We need it Wednesday.	Friday to Wednesday	Update your calendar after confirmation.
+Appointment	Clinic appointment	Visit at 10:00.	Your visit is at 10:00.	Your visit is now at 14:30.	10:00 to 14:30	Confirm the new time with the clinic.
+Style	Project	Please review this.	Here are your changes.	REVIEW THE DOCUMENT BEFORE YOU LEAVE.	all capitals	Check the surrounding conversation.
+Tone	Client feedback	Thank you for the work.	We liked the draft.	The latest draft is unacceptable.	negative	Ask which changes are needed.
+Urgency	Report	Review when convenient.	We have plenty of time.	Please respond immediately.	New time pressure	Verify the deadline separately.
+Frequency	Service bulletin	One update per week.	Here is the next weekly update.	Several more messages arrived this morning.	Four messages	Check for duplicate alerts.
+Sending time	Team update	Sent during office hours.	Another ordinary daytime message.	This update arrived at 02:00.	overnight	Consider travel and time zones.
+Signature	Review	Hello.\nRegards,\nSam	Thank you.\nRegards,\nSam	Hello.\nRegards,\nLee	sign-off	Check who is handling the matter.
+Attachment	Monthly report	No files this month.	Read the report in your portal.	See the attached report.	adds an attachment	Check the file with the sender.
+Link	Statement	Visit https://portal.example.org	Visit https://portal.example.org	Use https://other.example.net	other.example.net	Open the official app independently.
+Contact	Support	Contact help@example.org	Contact help@example.org	Contact billing@example.net	contact address	Check against your saved contacts.
+Contradiction	Application	We are reviewing it.	Your application was approved.	Your application was rejected.	status differs	Confirm the final decision.
+Repeated request	Report	Please submit the report.	Please submit the report.	Please submit the report.	same request	Check if you already replied.
+Commitment	Refund	We received your claim.	We will send the refund Friday.	Your refund is delayed.	commitment	Request a revised date.
+Instructions	Project	Use the portal.	Upload the form online.	From now on please submit it in person.	different instructions	Confirm the new process.
+Unusual identity	Account update	From Sam at Accounts.	From Sam at Accounts.	Display name changed to Executive Office.	display name changed	Check the sender independently.
+Unresolved thread	Support ticket	We need your confirmation.	Did you see the previous note?	Following up on your unresolved request.	open follow-up	Check whether the issue remains open.

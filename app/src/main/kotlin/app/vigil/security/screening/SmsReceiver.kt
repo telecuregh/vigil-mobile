@@ -279,8 +279,10 @@ object MessageScreener {
         val who = sender.ifBlank { "unknown" }
         fun keep(e: app.vigil.security.core.SecurityEvent) = app.vigil.security.proof.ProofStore.keep(ctx, e) {
             val said = v.proofs.map { it.text }.toSet()
-            app.vigil.security.proof.Proofs.message(ctx, detail, v, sender, fromContact, v.evidence.filter { it !in said }, if (ai != null && ai.outcome != ScamJudge.Outcome.NONE) ai.evidence else "",
-                before = Recently.trouble(e.ts, sender, e.id), note = if (channel == "SMS") "" else "Read from the notification. The app may have cut a long message short there.") }
+            val file = app.vigil.security.proof.Proofs.message(ctx, detail, v, sender, fromContact, v.evidence.filter { it !in said }, if (ai != null && ai.outcome != ScamJudge.Outcome.NONE) ai.evidence else "",
+                before = Recently.trouble(e.ts, sender, e.id), note = if (channel == "SMS") "" else "Read from the notification. The app may have cut a long message short there.")
+            if (channel == "SMS") file.copy(smsContext = app.vigil.security.email.MailIntent.read(detail, sms = true).rows()) else file
+        }
         if (flagged) {
             val level = if (rulesAlert) sev else Severity.HIGH
             val e = EventLog.add(kind, level, "$channel flagged: ${if (rulesAlert) v.summary else "scam found by Vigil's AI"}", detail.take(500), sender, v.score,

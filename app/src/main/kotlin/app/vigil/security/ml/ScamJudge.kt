@@ -412,7 +412,7 @@ object ScamJudge {
         if (ask == null && v.ask.isNotBlank() && Advice.only(v.ask, text)) return VerdictGuard.AiAnswer(v.label, Outcome.NONE)
         if (claim == null && ask == null) return VerdictGuard.AiAnswer(v.label, Outcome.NONE)
         // Buy, order and shop are not independent scam evidence. The rule floor and injection checks still run.
-        if (PromotionContext.ordinary(text)) return VerdictGuard.AiAnswer(v.label, Outcome.NONE)
+        if (PromotionContext.ordinary(text) || PromotionContext.expired(text)) return VerdictGuard.AiAnswer(v.label, Outcome.NONE)
         val quotes = listOfNotNull(claim, ask).joinToString(" ... ") { "“${it.take(90)}”" }
         val evidence = (if (v.label == "scam") "Vigil's AI reads this as a scam" else "Vigil's AI has doubts about this") +
             ". It points to these words in the message: $quotes"

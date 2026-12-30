@@ -177,6 +177,9 @@ private fun Around(e: SecurityEvent) {
 @Composable
 fun ProofView(c: CaseFile) {
     if (c.verification.isNotEmpty()) SenderCenter(c.verification)
+    if (c.smsContext.isNotEmpty()) SectionCard("What this text asks") {
+        c.smsContext.forEach { DetailRow(it, false) }
+    }
     RiskCardView(c)
     val tone = when (c.sure) { Sure.PROVEN -> Severity.CRITICAL.color(); Sure.STRONG -> Severity.HIGH.color(); Sure.POSSIBLE -> Severity.MEDIUM.color(); Sure.NONE -> Severity.INFO.color() }
     SectionCard {

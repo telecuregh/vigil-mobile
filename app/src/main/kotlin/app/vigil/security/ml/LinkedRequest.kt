@@ -18,6 +18,7 @@ internal object LinkedRequest {
     private val funds = Regex("""\b(?:suspicious (?:activity|transfer|transaction)|unauthori[sz]ed (?:access|payment|transfer|activity)|account (?:is |has been )?(?:compromised|at risk|breached)|fraud (?:alert|department|team))\b""")
     private val move = Regex("""\b(?:move|transfer|send|wire) (?:all |the |your |remaining |available ){0,4}(?:money|funds|savings|balance) (?:over )?(?:to|into) (?:a |our |the |this |your ){0,2}(?:temporary|protected|secure|holding|reserve|safeguarding|safety|suspense) (?:wallet|account)\b""")
 
+    private val bankingScreen = Regex("""\b(?:share your screen|start screen sharing|turn on screen sharing)\b.{0,48}\b(?:open|sign in to|log in to|show) (?:your |the )?(?:bank(?:ing)?|mobile money|wallet) (?:app|account|portal)\b""")
     fun evidence(raw: String): List<Proof> {
         val input = raw.take(16000).lowercase(Locale.ROOT).replace('’','\'').replace("\r\n","\n")
         val current = input.substringBeforeQuote()
@@ -35,6 +36,10 @@ internal object LinkedRequest {
                     val intro = line.take(start)
                     if (report.containsMatchIn(intro) && !intro.endsWith("can you ") && !intro.endsWith("could you ") && !intro.endsWith("would you ")) return false
                     return premise.containsMatchIn(previous) || premise.containsMatchIn(intro)
+                }
+                val share = bankingScreen.find(line)
+                if (share != null && !report.containsMatchIn(line.take(share.range.first))) {
+                    found["remote"] = Proof("remote","Asks you to show a financial account while sharing your screen. Stop sharing before opening it.",true)
                 }
                 if (match(code,relay)) found["code"] = Proof("code","Asks you to pass along a private login code. Keep it to yourself.",true)
                 if (match(funds,move)) found["safeacct"] = Proof("safeacct","Uses a fraud warning to move money into another account. Contact your bank independently.",true)

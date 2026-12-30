@@ -63,13 +63,13 @@ internal object MailBoxes {
 
     /** What is kept of an email. The risk mark reads the beginning and the sender proof; only the beginning is remembered. */
     fun item(id: String, account: String, from: String, to: String, subject: String, body: String, at: Long, unread: Boolean, bulk: Boolean, sent: Boolean,
-             replyTo: String = "", auth: String = "", spf: String = "", returnPath: String = ""): MailItem {
+             replyTo: String = "", auth: String = "", spf: String = "", returnPath: String = "", attached: Boolean? = null): MailItem {
         val a = runCatching { InternetAddress.parseHeader(from, false).firstOrNull() }.getOrNull() as? InternetAddress
         val address = a?.address.orEmpty()
         val mine = sent || address.equals(account, true)
         val report = if (mine) null else runCatching { EmailScanner.scanMail(null, subject, from, body.take(OLD_CHECK), replyTo, auth = auth, receivedSpf = spf, returnPath = returnPath, mailbox = account) }.getOrNull()
         return MailItem(id, account, (a?.personal ?: address).ifBlank { from }.take(120), address.take(160), to.take(200), subject.take(300), MailText.plain(body).take(BODY), at, unread,
-            bulk || MailText.automatic(address), mine, risk(report))
+            bulk || MailText.automatic(address), mine, risk(report), attached)
     }
 
     private fun risk(r: EmailReport?): Int = when {
@@ -140,8 +140,12 @@ private class GmailBox(override val account: String, private val token: String) 
             fun h(n: String) = headers.firstOrNull { it.str("name").equals(n, true) }?.str("value").orEmpty()
             val labels = m["labelIds"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
             MailBoxes.item(r.id, account, h("From"), h("To"), h("Subject"), text(payload), m.str("internalDate").toLongOrNull() ?: 0L, "UNREAD" in labels,
-                h("List-Unsubscribe").isNotEmpty() || "CATEGORY_PROMOTIONS" in labels, "SENT" in labels, h("Reply-To"), AuthResults.trusted(h("Authentication-Results"), AuthResults.GMAIL), h("Received-SPF"), h("Return-Path"))
+                h("List-Unsubscribe").isNotEmpty() || "CATEGORY_PROMOTIONS" in labels, "SENT" in labels, h("Reply-To"), AuthResults.trusted(h("Authentication-Results"), AuthResults.GMAIL), h("Received-SPF"), h("Return-Path"), attached(payload))
         }
+    }
+
+    private fun attached(p: JsonObject, depth: Int = 0): Boolean = with(Web) {
+        p.str("filename").isNotBlank() || (depth < 6 && p["parts"]?.jsonArray?.any { attached(it.jsonObject, depth+1) } == true)
     }
 
     private fun text(p: JsonObject, depth: Int = 0): String = with(Web) {
@@ -166,7 +170,7 @@ private class OutlookBox(override val account: String, private val token: String
         val list = runCatching {
             get("https://graph.microsoft.com/v1.0/me/mailFolders/$folder/messages?\$top=50&\$orderby=" + enc("receivedDateTime desc") +
                 (if (cursor == null) "" else "&\$filter=" + enc("receivedDateTime lt $cursor")) +
-                "&\$select=" + enc("id,subject,from,toRecipients,replyTo,body,receivedDateTime,isRead,internetMessageHeaders"), token,
+                "&\$select=" + enc("id,subject,from,toRecipients,replyTo,body,hasAttachments,receivedDateTime,isRead,internetMessageHeaders"), token,
                 "outlook.body-content-type=\"text\", IdType=\"ImmutableId\"")["value"]?.jsonArray?.map { it.jsonObject }.orEmpty()
         }.getOrElse { if (folder == "archive") emptyList() else throw it }   // not every mailbox has an archive
         list.map { m -> page["o:" + m.str("id")] = m; Ref("o:" + m.str("id"), m["isRead"]?.jsonPrimitive?.booleanOrNull == false) }
@@ -182,7 +186,7 @@ private class OutlookBox(override val account: String, private val token: String
             MailBoxes.item(r.id, account, person(m["from"] as? JsonObject), m["toRecipients"]?.jsonArray?.joinToString { person(it.jsonObject) }.orEmpty(), m.str("subject"),
                 (m["body"] as? JsonObject)?.str("content").orEmpty().let { if (app.vigil.security.email.MailBody.looksHtml(it)) app.vigil.security.email.MailBody.text(it) else it }, runCatching { Instant.parse(m.str("receivedDateTime")).toEpochMilli() }.getOrDefault(0L),
                 m["isRead"]?.jsonPrimitive?.booleanOrNull == false, h("List-Unsubscribe").isNotEmpty(), folder == "sentitems",
-                person(m["replyTo"]?.jsonArray?.firstOrNull()?.jsonObject), AuthResults.trusted(h("Authentication-Results"), AuthResults.OUTLOOK), h("Received-SPF"), h("Return-Path"))
+                person(m["replyTo"]?.jsonArray?.firstOrNull()?.jsonObject), AuthResults.trusted(h("Authentication-Results"), AuthResults.OUTLOOK), h("Received-SPF"), h("Return-Path"), m["hasAttachments"]?.jsonPrimitive?.booleanOrNull)
         }
     }
     override fun close() {}
@@ -222,7 +226,7 @@ internal class ImapBox(override val account: String, private val shared: Shared,
                 MailBoxes.item("i:$box:" + folder.getUID(m), account, m.from?.firstOrNull()?.toString().orEmpty(),
                     m.getRecipients(Message.RecipientType.TO)?.joinToString { (it as? InternetAddress)?.toUnicodeString() ?: it.toString() }.orEmpty(), m.subject.orEmpty(), text(m),
                     (m.receivedDate ?: m.sentDate)?.time ?: 0L, unread, h("List-Unsubscribe").isNotEmpty(), sentFolder,
-                    m.replyTo?.firstOrNull()?.toString().orEmpty(), stamp(h("Authentication-Results")), h("Received-SPF"), h("Return-Path"))
+                    m.replyTo?.firstOrNull()?.toString().orEmpty(), stamp(h("Authentication-Results")), h("Received-SPF"), h("Return-Path"), if (m.isMimeType("multipart/mixed")) true else if (m.isMimeType("text/*")) false else null)
             }.onFailure { if (!folder.isOpen) throw it }.getOrNull()
         }
     }

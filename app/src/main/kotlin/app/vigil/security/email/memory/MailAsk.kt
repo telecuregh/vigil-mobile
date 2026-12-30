@@ -35,6 +35,26 @@ internal object MailAsk {
         var left = 0
         var ads = 0
         when (q.kind) {
+            MailQuestion.Kind.COMPARE -> {
+                val recent = ArrayList<MailItem>()
+                val needle = q.words.trim()
+                store.each(now - 366 * DAY, now + 1) { m ->
+                    if (fits(m) && !m.sent && '@' in m.address && recent.size < 600 &&
+                        (needle.isEmpty() || if ('@' in needle) m.address.equals(needle,true)
+                        else m.from.contains(needle,true) || m.address.contains(needle,true) || m.subject.contains(needle,true))) recent += m
+                }
+                val latest = recent.distinctBy { it.account.lowercase() to it.address.lowercase() }.take(12)
+                if (latest.isEmpty()) return say("No matching sender in the last year of remembered mail." + scope)
+                val view = MailPresentation("Sender history · latest email per address", latest.map { m ->
+                    val prior = recent.filter { SenderHistory.same(m,it) && it.at < m.at && it.risk == 0 }.distinctBy { Triple(it.at,it.subject,it.body) }.take(60)
+                    val changes = SenderHistory.compare(m,prior)
+                    val result = if (prior.isEmpty()) "No earlier unflagged email available for comparison."
+                        else "Compared with ${prior.size} earlier emails. Latest on ${day(prior.first().at)}. " +
+                            changes.joinToString(" ").ifEmpty { "No supported change found in the saved text." }
+                    row(m,result)
+                }, "Uses saved excerpts from up to 600 matches over the last year. A matching address does not confirm identity. Changes alone do not establish fraud." + scope)
+                return say(view.text(), spoken = "I compared mail by sender and receiving account. " + view.rows.first().preview.take(320)).copy(mailView = view)
+            }
             MailQuestion.Kind.COUNT -> {
                 val search = MailSearch(q.words)
                 val per = LinkedHashMap<String, Int>()
@@ -81,7 +101,7 @@ internal object MailAsk {
         }
         if (reply == null) {
             val why = if (LocalLlm.strongPlanner(ctx)) tr("The AI could not answer just now. These fit best:") else tr("These emails fit best. With Smart or Max downloaded in AI settings, I can read them and answer in words.")
-            val view = MailPresentation(why, rows(picked.take(6)), scams.trim()+scope)
+            val view = MailPresentation(why, compared(store,picked.take(6)), scams.trim()+scope)
             return say(view.text(), spoken = tr("The senders and receiving accounts are on your screen.")).copy(mailView = view)
         }
         val text = Creator.correct(reply)
@@ -89,16 +109,23 @@ internal object MailAsk {
         val wrong = MailAnswer.unproven(text, picked, now)
         val note = if (wrong.isEmpty()) "" else tr("Not found word for word in the emails, so check it:") + " " + wrong.joinToString()
         val matches = if (q.kind == MailQuestion.Kind.ASK) used.ifEmpty { picked.take(3) } else picked
-        val view = MailPresentation(text + "\n\n" + tr("Matching emails"), rows(matches), (scams + scope).trim())
+        val view = MailPresentation(text + "\n\n" + tr("Matching emails"), compared(store,matches), (scams + scope).trim())
         return say(view.text(), spoken = speakable(text + ". " + note, limit = 700)).copy(note = note, mailView = view)
     }
 
     private fun say(text: String, spoken: String = text.substringBefore("\n\n")) = Answer(SOURCE, text, route = "email", quoted = true, verbatim = true, spoken = spoken)
     private fun day(at: Long) = SimpleDateFormat("MMM d, yyyy", I18n.locale()).format(Date(at))
 
-    private fun rows(mails: List<MailItem>) = mails.map {
-        MailRow.create(it.subject, if (it.sent) it.to else it.from, it.address, it.account, day(it.at),
-            it.unread, it.sent, it.risk, it.bulk)
+    private fun row(m: MailItem, comparison: String) = MailRow.create(m.subject, if (m.sent) m.to else m.from,
+        m.address,m.account,day(m.at),m.unread,m.sent,m.risk,m.bulk,comparison,m.body)
+    private fun rows(mails: List<MailItem>) = mails.map { row(it, "") }
+    private fun compared(store: MailStore, mails: List<MailItem>): List<MailRow> {
+        val keys = mails.map { it.account.lowercase() to it.address.lowercase() }.toSet()
+        val history = ArrayList<MailItem>()
+        store.each(System.currentTimeMillis() - 366 * DAY) {
+            if (!it.sent && it.risk == 0 && history.size < 600 && (it.account.lowercase() to it.address.lowercase()) in keys) history += it
+        }
+        return mails.map { row(it, SenderHistory.compare(it,history).take(3).joinToString(" ")) }
     }
 
     fun list(mails: List<MailItem>) = MailPresentation("", rows(mails)).text()
@@ -121,6 +148,13 @@ internal object MailAsk {
         if (store.count() == 0) return null
         val out = ArrayList<Found>()
         store.each { if (!it.sent) out += Found(it.from, it.subject, it.body, it.at, it.account, it.address, it.unread, it.risk, it.bulk) }
+        val recent = out.take(600).mapIndexed { index, m ->
+            MailItem(index.toString(),m.where,m.from,m.address,"",m.subject,m.body,m.at,risk=m.risk)
+        }
+        for ((i,m) in recent.take(8).withIndex()) {
+            val changes = SenderHistory.compare(m,recent).take(2).joinToString(" ")
+            if (changes.isNotEmpty()) out[i] = out[i].copy(history = changes)
+        }
         return out to late
     }
 }

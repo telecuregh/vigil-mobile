@@ -8,14 +8,8 @@ internal data class MailRow(
     companion object {
         private val controls = Regex("""[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+""")
         fun clean(value: String) = controls.replace(value, " ").trim()
-        private val topics = listOf(
-            "Security" to Regex("""\b(security|sign[ -]?in|login|password|verification code|account alert)\b"""),
-            "Bills & payments" to Regex("""\b(invoice|receipt|bill|payment|refund|statement|renewal|subscription|charged)\b"""),
-            "Appointments & travel" to Regex("""\b(appointment|meeting|invitation|flight|booking|reservation|itinerary)\b"""),
-            "Orders & deliveries" to Regex("""\b(order|shipped|delivery|package|tracking|dispatched)\b""")
-        )
         fun create(subject: String, name: String, address: String, mailbox: String, date: String,
-                   unread: Boolean, sent: Boolean = false, risk: Int = 0, bulk: Boolean = false, preview: String = ""): MailRow {
+                   unread: Boolean, sent: Boolean = false, risk: Int = 0, bulk: Boolean = false, preview: String = "", content: String = preview): MailRow {
             val title = clean(subject).take(160)
             val email = clean(address)
             val display = clean(name).take(80)
@@ -28,8 +22,7 @@ internal data class MailRow(
             val category = when {
                 sent -> "Sent"
                 risk > 0 -> "Needs review"
-                else -> topics.firstOrNull { it.second.containsMatchIn(title.lowercase()) }?.first
-                    ?: if (bulk) "Newsletters & promotions" else "Other mail"
+                else -> SenderHistory.category(title,content,bulk)
             }
             return MailRow(title.ifBlank { "(No subject)" },sender,clean(mailbox).ifBlank { "Mailbox unavailable" },
                 date,category,unread,sent,clean(preview))

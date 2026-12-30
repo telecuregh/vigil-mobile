@@ -71,6 +71,8 @@ internal fun AllMailCard(mailboxes: Any) {
             }
             if (known.any { !it.second.complete }) Text(if (reading) "Reading older mail now." else "Older mail is read bit by bit on Wi-Fi. A large mailbox can take some hours.", style = MaterialTheme.typography.bodySmall)
             if (known.any { it.second.count > 0 }) {
+                TextButton({ ask = "Compare my emails" }, enabled = !busy) { Text("Compare recent emails by sender") }
+                Text("To check one sender, ask “Compare emails from billing@example.com”.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(ask, { ask = it }, Modifier.fillMaxWidth(), label = { Text("Ask about your mail") }, singleLine = true)
                 Button({
                     busy = true; mailView = null; answer = ""

@@ -133,7 +133,7 @@ internal object PhoneAssist {
             val secret = Privately.holdsSecret(m.subject + "\n" + m.body)
             MailRow.create(Privately.snippet(m.subject,100,hidden), Privately.snippet(m.from,60,hidden),
                 m.address, m.where, dates.format(java.util.Date(m.at)), m.unread,
-                risk = m.risk, bulk = m.bulk, preview = if (secret) hidden else Privately.snippet(m.body,140,hidden))
+                risk = m.risk, bulk = m.bulk, preview = if (secret) hidden else listOf(Privately.snippet(m.body,140,hidden),m.history).filter(String::isNotBlank).joinToString(" "), content = m.body)
         }
         val view = MailPresentation(count, rows, scope + failed)
         return say(MAIL, view.text(), quoted = true,

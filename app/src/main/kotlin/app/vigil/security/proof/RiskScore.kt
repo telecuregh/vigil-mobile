@@ -69,9 +69,10 @@ internal object RiskScore {
         val decision = decision(score)
         val top = c.numbered.firstOrNull { it.why.isNotBlank() } ?: c.numbered.firstOrNull()
         val kinds = kinds(c)
-        val request = c.verification.firstOrNull { it.label == MailIntent.ACTION }
+        val context = c.smsContext.ifEmpty { c.verification }
+        val request = context.firstOrNull { it.label == MailIntent.ACTION }
         val wants = when {
-            request != null -> c.verification.filter { it.label == MailIntent.ACTION || it.label == MailIntent.METHOD }
+            request != null -> context.filter { it.label == MailIntent.ACTION || it.label == MailIntent.METHOD }
                 .joinToString(" ") { it.value.trimEnd('.') + "." }
             c.sure == Sure.NONE -> ""
             else -> WANTS.firstOrNull { (ids, _) -> ids.any { it in kinds } }?.second ?: "Vigil cannot tell for certain. Look at what it asks you to do."

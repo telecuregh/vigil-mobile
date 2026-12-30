@@ -18,6 +18,7 @@ data class MailItem(
     val sent: Boolean = false,
     /** Vigil's own scam check of it: 0 nothing, 1 worth checking, 2 looks like a scam. */
     val risk: Int = 0,
+    val attached: Boolean? = null,
 )
 
 /** Turns an email into sealed bytes and back (AES-256-GCM, tied to its id so rows can't be swapped). Pure Java, unit-tested. */
@@ -31,6 +32,7 @@ class MailCodec(key: ByteArray) {
             d.writeByte(1)
             for (s in listOf(m.account, m.from, m.address, m.to, m.subject, m.body)) s.toByteArray().let { d.writeInt(it.size); d.write(it) }
             d.writeBoolean(m.bulk); d.writeBoolean(m.sent); d.writeByte(m.risk)
+            m.attached?.let { d.writeBoolean(it) }
         }
         val iv = ByteArray(12).also(random::nextBytes)
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv)); updateAAD(m.id.toByteArray()) }
@@ -43,7 +45,7 @@ class MailCodec(key: ByteArray) {
         DataInputStream(ByteArrayInputStream(c.doFinal(blob, 12, blob.size - 12))).use { d ->
             check(d.readByte().toInt() == 1)
             fun s() = ByteArray(d.readInt()).also(d::readFully).toString(Charsets.UTF_8)
-            return MailItem(id, s(), s(), s(), s(), s(), s(), at, unread, d.readBoolean(), d.readBoolean(), d.readByte().toInt())
+            return MailItem(id, s(), s(), s(), s(), s(), s(), at, unread, d.readBoolean(), d.readBoolean(), d.readByte().toInt(), if (d.available() > 0) d.readBoolean() else null)
         }
     }
 }
