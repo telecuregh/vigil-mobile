@@ -21,6 +21,9 @@ internal object RiskScore {
     /** What the sender is after, by the kind of proof. The first one present is named. */
     private val WANTS: List<Pair<Set<String>, String>> = listOf(
         setOf("session") to "Access to your signed-in account.",
+        setOf("jobidentity") to "Your ID and bank details together.",
+        setOf("messageaccess") to "Your login details on a page that may imitate your provider.",
+        setOf("filepressure") to "A quick response before you can check who shared the file.",
         setOf("conceal") to "To keep your bank from checking the transaction.",
         setOf("checkout", "ticketpay") to "Payment through a method that may offer less protection.",
         setOf("advancefee") to "A payment before you receive the promised funds.",

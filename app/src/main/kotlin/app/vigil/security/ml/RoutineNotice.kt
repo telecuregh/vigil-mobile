@@ -12,6 +12,10 @@ internal object RoutineNotice {
 
     fun onsiteOnly(text: String) = text.length <= 150 && onsite.matches(text.trim())
 
+    // A future orientation session describes who will teach the process. It asks for no details now.
+    private val orientation = Regex("""(?i)(?:(?:staff |employee )?onboarding[.:]?\s+)?(?:the |our |your )?(?:payroll|hr|human resources)(?: team| department)? will (?:explain|show you) how to (?:enter|update|add) your (?:bank details|banking information|direct deposit details) (?:on your first day|at orientation|during (?:orientation|onboarding|induction))[.!]?""")
+    fun orientationOnly(text: String) = text.length <= 220 && orientation.matches(text.trim())
+
     private val pairs = listOf(
         "approve the purchase" to "place the order|equipment|purchase order",
         "out of stock|unavailable" to "refunded (?:that|the) item|ship the rest",
@@ -26,7 +30,7 @@ internal object RoutineNotice {
 
     fun matches(text: String): Boolean {
         if (text.length !in 12..240) return false
-        if (signupOnly(text) || receipt.matches(text.trim()) || edits.matches(text.trim())) return true
+        if (orientationOnly(text) || signupOnly(text) || receipt.matches(text.trim()) || edits.matches(text.trim())) return true
         return !risky.containsMatchIn(text) && pairs.any { (a,b) -> a.containsMatchIn(text) && b.containsMatchIn(text) }
     }
 }

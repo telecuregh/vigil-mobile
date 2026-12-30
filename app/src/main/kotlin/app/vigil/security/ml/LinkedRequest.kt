@@ -9,6 +9,8 @@ internal object LinkedRequest {
     private val paragraph = Regex("""\n[ \t]*\n""")
     private val sentence = Regex("""[.!?;]+(?:\s+|$)|\n""")
     private val space = Regex("""\s+""")
+    // Keep the presence of the link, but words in its domain/path are not prose or advice.
+    private val destination = Regex("""\b(https?://|www\.)\S+""")
     private val negative = Regex("""\b(?:never|not|don't|dont|won't|avoid|beware|refuse|example|scammers?|fraudsters?|phishing|shouldn't|wouldn't|didn't|won’t|if anyone|if someone|no need|not to|do nothing)\b""")
     private val report = Regex("""\b(?:(?:i|we|they|he|she|you) (?:will |can |may |might |could |would |usually |already )?|(?:i|we|they|he|she|you)'ll |(?:asked|told|wanted) (?:us|me|them) to |(?:how|whether) to )$""")
     private val code = Regex("""\b(?:one[ -]time (?:code|password|passcode)|(?:login|sign[ -]?in|verification|security|authentication|two[ -]factor) code|otp)\b""")
@@ -30,7 +32,8 @@ internal object LinkedRequest {
             var previous = ""
             var earlier = ""
             for (part in sentence.splitToSequence(block).take(100)) {
-                val line = part.trim().replace(space," ")
+                val prose = part.trim().replace(space," ")
+                val line = if (prose.length <= 420) destination.replace(prose) { it.groupValues[1] } else prose
                 if (line.length !in 4..420 || negative.containsMatchIn(line)) {
                     earlier = ""
                     previous = ""

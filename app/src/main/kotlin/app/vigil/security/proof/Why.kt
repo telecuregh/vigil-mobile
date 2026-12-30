@@ -4,6 +4,9 @@ package app.vigil.security.proof
 internal object Why {
     /** By the kind of proof the message checks give ([app.vigil.security.ml.Proof.id]). */
     private val BY_KIND = mapOf(
+        "jobidentity" to "A copy of your ID together with your account details can be used for identity fraud.",
+        "messageaccess" to "A message playback page can imitate your work sign-in page.",
+        "filepressure" to "A short deadline can rush you into contacting an impostor before checking the file.",
         "session" to "A session cookie can give someone access to a signed-in account. Keep it private.",
         "conceal" to "A cover story keeps your bank from checking whether someone is pressuring you.",
         "checkout" to "The seller is steering you toward payments that can be difficult to dispute.",

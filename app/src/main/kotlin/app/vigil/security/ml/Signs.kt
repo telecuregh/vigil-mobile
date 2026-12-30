@@ -28,6 +28,11 @@ internal object Signs {
     private val CLICK = Regex("""(?i)\b(?:click|tap|press|follow|open|use|view|scan|download)\b[^.!?\n]{0,30}\b(?:here|below|link|button|the attach\w+|attached|document|file|qr|invoice|now|the following)\b|\b(?:view|review|open|read|access|download|sign|get) (?:the |your |shared )?(?:document|file|message|invoice|voicemail|fax|statement|payment)s?\b""")
     private val PUSH = Regex("""(?i)\b(?:within|in (?:the )?(?:next )?|less than|under) ?\(?\d+\)? ?(?:hours?|hrs?|h|days?|minutes?)\b|\b(?:immediate(?:ly)?|urgent(?:ly)?|asap|as soon as possible|right away|final (?:notice|warning|reminder)|last (?:warning|chance|reminder)|act now|before it'?s too late|expires? (?:today|soon|tonight|in)|today only|action required|important notice|permanently|failure to|or (?:else|your)|will be (?:closed|deleted|suspended|terminated|disabled|lost|blocked|deactivated|charged|returned|locked|removed))\b""")
     private val MONEY = Regex("""(?i)\b(?:you (?:are|have been|got) (?:hired|selected)|(?:deposit|cash) (?:it|the|this|your)?[^.!?\n]{0,10}(?:check|cheque))\b|\b(?:dollars|usd|euros)\b[^.!?\n]{0,40}\b(?:to you|for you|charity)\b|\b(?:beneficiar\w+|next of kin|inherit\w+|million|fund(?:s)? (?:transfer|release)|transfer(?:red)? (?:of|the|this|these|out)|foreign (?:partner|account|bank)|confidential\w*|commission|deceased|late (?:husband|father|client)|barrister|percent(?:age)? of|\d+ ?% of|contract sum|consignment|donat\w+|diplomat\w*|atm card|compensation|overdue payment|loan|investment|wire|bitcoin|btc|crypto\w*|wallet)\b|\b(?:per|a|each) (?:day|week|video|task)\b[^.!?\n]{0,40}\b(?:earn|paid|payment)|\b(?:earn|payment is|paid|make) [^.!?\n]{0,20}(?:[$€£₹]|\b(?:usd|eur|inr|nz\$|a\$|pkr|ngn))\s?[\d,]+|\b(?:signals?|returns?|profits?|gains?) (?:room|group|of \d+|have been)\b|\b(?:remittance|ach|eft|swift|wire)\b[^.!?\n]{0,30}\b(?:advice|copy|payment|transfer|report|request)\b""")
+    // A settled invoice is not an account problem. A greeting about a new role
+    // doesn't imply a prize. Remove just the phrase, keeping any other claims.
+    private val SETTLED = Regex("""(?i)\bpaid in full\b""")
+    private val WELCOME = Regex("""(?i)\bcongratulations on (?:starting |joining )?(?:your |the |our |a )?(?:new )?(?:role|position|job|team)\b""")
+    private fun storyText(text: String) = WELCOME.replace(SETTLED.replace(text) { " ".repeat(it.value.length) }) { " ".repeat(it.value.length) }
     private val PRIZE = Regex("""(?i)\b(?:won|winner|winning|congratulations|lottery|jackpot|prize|gift card|reward|selected|claim your|free (?:gift|iphone|trial)|giveaway|cash ?back|eligible)\b""")
     private val GREET = Regex("""(?i)\bdear (?:customer|user|client|member|sir|madam|account|valued|beneficiary|friend|email|webmail|sir/madam|winner|owner|[\w.]+@)\b|\bhello (?:dear|user|customer)\b|\battention:?\b|\bgreetings\b""")
     private val NUMBER = Regex("""(?i)\b(?:call|dial|phone|contact|text|whatsapp)\b[^.!?\n]{0,60}\+?\d[\d\s().-]{7,}\d""")
@@ -41,10 +46,11 @@ internal object Signs {
         // What it advises you not to do is not what it wants.
         val text = Advice.without(UNSEEN.replace(raw.take(MAX), ""))
         val foreign = urls.any { u -> !UrlAnalyzer.isPrivateHost(u.host) && u.reputationTier == "UNKNOWN" && (senderDomain.isBlank() || UrlFeaturizer.registeredDomain(u.host) != senderDomain) }
+        val story = storyText(text)
         val act = ACT.containsMatchIn(text); val click = CLICK.containsMatchIn(text)
         return buildSet {
             if (act || click && foreign || NUMBER.containsMatchIn(text) || HAND.containsMatchIn(text) || WRITE.containsMatchIn(text)) add(Kind.WANT)
-            if (TROUBLE.containsMatchIn(text)) add(Kind.TROUBLE) else if (PRIZE.containsMatchIn(text)) add(Kind.PRIZE) else if (MONEY.containsMatchIn(text)) add(Kind.MONEY)
+            if (TROUBLE.containsMatchIn(story)) add(Kind.TROUBLE) else if (PRIZE.containsMatchIn(story)) add(Kind.PRIZE) else if (MONEY.containsMatchIn(text)) add(Kind.MONEY)
             if (PUSH.containsMatchIn(text)) add(Kind.PUSH)
             if (GREET.containsMatchIn(text)) add(Kind.WHO) else if (senderDomain.isNotBlank() && ROLE.containsMatchIn(senderName)) add(Kind.ROLE)
             if (urls.any { it.severity >= Severity.MEDIUM && it.reputationTier != "TRUSTED" && it.reputationTier != "KNOWN" } || foreign && (!mail || act || click && senderDomain.isNotBlank())) add(Kind.LINK)
@@ -56,7 +62,7 @@ internal object Signs {
     /** For the proof page: where the words of a sign stand. */
     fun words(id: String, text: String): List<IntRange> = Advice.without(text).let { t -> when (id) {
         "sign-want" -> HAND.findAll(t) + ACT.findAll(t) + CLICK.findAll(t) + NUMBER.findAll(t) + WRITE.findAll(t)
-        "sign-story" -> TROUBLE.findAll(t).ifEmpty { PRIZE.findAll(t) }.ifEmpty { MONEY.findAll(t) }
+        "sign-story" -> storyText(t).let { story -> TROUBLE.findAll(story).ifEmpty { PRIZE.findAll(story) }.ifEmpty { MONEY.findAll(t) } }
         "sign-push" -> PUSH.findAll(t)
         "sign-who" -> GREET.findAll(t)
         else -> emptySequence()

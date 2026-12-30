@@ -44,12 +44,17 @@ def ordinary_sms():
         yield ('sms-ordinary', 'uci', 'sms', 0, text)
 
 
-def sample():
-    with Path(__file__).with_name('transfer.tsv').open(encoding='utf8') as pairs:
+def pairs_for(group):
+    with Path(__file__).with_name(group + '.tsv').open(encoding='utf8') as pairs:
         for topic, ordinary, request in csv.reader(pairs, delimiter='\t'):
             for mode in ('sms', 'email'):
-                yield ('transfer-' + mode, topic, mode, 0, ordinary)
-                yield ('transfer-' + mode, topic, mode, 1, request)
+                yield (group + '-' + mode, topic, mode, 0, ordinary)
+                yield (group + '-' + mode, topic, mode, 1, request)
+
+
+def sample():
+    yield from pairs_for('transfer')
+    yield from pairs_for('reported')
     yield from ordinary_sms()
     groups = defaultdict(dict)
     for row in read('reports.csv'):

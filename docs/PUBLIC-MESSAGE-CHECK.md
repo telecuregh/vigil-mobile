@@ -21,7 +21,7 @@ Of the reserved public SMS reports, Vigil flagged 255/300 banking, 226/300 deliv
 
 ### Development examples
 
-Run the evaluation to generate the searchable local page `docs/Vigil-examples.html` with 36 pairs and both channels. This page is generated from fictional messages only. The second group of 24 pairs is in [transfer.tsv](../tools/message-eval/transfer.tsv).
+Run the evaluation to generate the searchable local page `docs/Vigil-examples.html` with 48 pairs and both channels. This page is generated from fictional messages only. The [latest check](REPORTED-EMAIL-PATTERNS.md) adds 12 further pairs. The second group of 24 pairs is in [transfer.tsv](../tools/message-eval/transfer.tsv).
 
 | Local check | Before | Updated |
 |---|---:|---:|

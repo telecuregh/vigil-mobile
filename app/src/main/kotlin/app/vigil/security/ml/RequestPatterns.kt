@@ -9,7 +9,23 @@ internal object RequestPatterns {
 
     private const val PAY = """(?:gift ?cards?|cash ?app|crypto(?:currency)?|bitcoin|money order|zelle|prepaid (?:\w+ )?card)"""
     private const val LOAN = """\b(?:loan|lender|credit score|bad credit|financing|disbursement)\b"""
+    private const val IDENTITY = """(?:id|identification|passport|driver'?s licen[cs]e|identity card|national id)"""
+    private const val BANK = """(?:bank(?:ing)? details|(?:bank )?account number|routing number|bank information|iban)"""
+    private const val JOIN = """\b.{0,30}?(?:,|&|\band\b|\balong with\b|\bplus\b).{0,22}?\b"""
     private val patterns = listOf(
+        pattern("jobidentity", "A job message asks for both ID and banking details. Verify the employer independently before sharing either.",
+            """\b(?:send|email|forward|reply with|provide|submit|share|attach|upload) (?:me |us )?(?:a |the |your |an |scanned |photo |copy |scan |of ){0,6}(?:$IDENTITY$JOIN$BANK|$BANK$JOIN$IDENTITY)\b""",
+            """\b(?:new role|job offer|offer you|hired|position|employment|payroll|direct deposit|onboarding|recruitment|interview|job application|resume|your cv)\b"""),
+        pattern("messageaccess", "The sender wants you to sign in to hear or view a message. Check your usual voicemail or fax service directly.",
+            """\b(?:https?://|www\.|(?:contact|call|reply|respond) (?:us |me )?(?:immediately|now|right away|with the requested))""",
+            """\b(?:voice ?mail|fax|missed call|audio message|voice message|voice recording)\b""",
+            """\b(?:listen|play|hear|access|retrieve|view|read|download|open)\b""",
+            """\b(?:(?:sign(?:ing)?|log(?:ging)?)[ -]?in|authenticate|enter your password|use your (?:work|email) credentials)\b""",
+            strong = false),
+        pattern("filepressure", "A file notice combines an expiring link with pressure to respond. Check the file in your usual sharing app.",
+            """\b(?:contact|call|reply|respond) (?:us |me )?(?:immediately|now|right away|with the requested)\b""",
+            """\b(?:shared (?:a |the |this )?(?:document|file|folder)|(?:document|file|folder) (?:was |has been )?shared)\b""",
+            """\b(?:link|access) expires? (?:in|today|tonight|soon)\b""", strong = false),
         pattern("jobfee", "The sender wants mobile money for a recruitment fee. Verify the opening directly with the employer.",
             """\b(?:pay|send|transfer|remit) (?:us |the |your |a |an ){0,2}(?:uniform|exam(?:ination)?|training|application|processing|medical) fees?\b""",
             """\b(?:recruitment|shortlisted|job interview|job offer|job application)\b""",
@@ -94,7 +110,7 @@ internal object RequestPatterns {
         return Proof("conceal","The sender tells you what to say to hide a transaction from your bank. Speak to bank staff privately.",true)
     }
 
-    private val relevant = Regex("""\b(?:shortlisted|recruitment|momo|mobile money|job|tasks?|commissions?|product boosting|whatsapp|police|investigation|investigator|authorities|call|dial|phone|loan|lender|credit|financing|disbursement|account|refund|reverse|check|cheque|code|cookie|controls|tickets?|seats?|checkout|check out|sale|power|electricity|electric|utilities|utility|gas service|withdrawal|transaction|transfer|bitcoin|btc|crypto|delete|erase|hide)\b""")
+    private val relevant = Regex("""\b(?:id|identification|passport|licen[cs]e|identity|voice ?mail|fax|missed call|audio message|voice message|voice recording|shared|shortlisted|recruitment|momo|mobile money|job|tasks?|commissions?|product boosting|whatsapp|police|investigation|investigator|authorities|call|dial|phone|loan|lender|credit|financing|disbursement|account|refund|reverse|check|cheque|code|cookie|controls|tickets?|seats?|checkout|check out|sale|power|electricity|electric|utilities|utility|gas service|withdrawal|transaction|transfer|bitcoin|btc|crypto|delete|erase|hide)\b""")
     private val reported = Regex("""\b(?:i|we|they|he|she) (?:can |will |might |would )?$|(?:asked|told) (?:me|us) to $""")
 
     fun collect(previous: String, current: String, found: MutableMap<String,Proof>) {

@@ -651,6 +651,9 @@ internal object ScamReasoner {
 
     // ------------------------------------------------------------------ call-back and tech support
     private val CALL_VERB = Regex("""\b(?:call|dial|contact|reach|phone|ring)\b""")
+    private val renewalChoice = Regex("""\bif you (?:wish|want|would like) to cancel\b.{0,50}\bbefore (?:your |the )?(?:renewal|next billing) date\b""")
+    private val optionalCall = Regex("""\bcall (?:me|us) (?:on |at )?\+?\d[\d ().-]{7,24}\d if (?:that|it|this) is (?:easier|more convenient)\b""")
+    private val billingPressure = Regex("""[$£€]|\b(?:usd|ghs|gbp|eur|charges?|charged|debit\w*|payments?|paid|invoice|refund|dispute|order|purchase|fraud|immediately|urgent\w*|today|now|within|hours?|minutes?|must|avoid|only)\b""")
     private val CHARGE = Regex("""(?:didn'?t|did not) (?:authori[sz]e|make|order|place|request|recogni[sz]e)|unauthori[sz]ed|will be (?:charged|debited|deducted|billed)|has been (?:charged|debited|renewed|billed|deducted)|auto-?renew|to cancel|to dispute|for a refund|cancel (?:this|the) (?:order|subscription|charge|transaction|renewal|payment)|if (?:this|it) (?:was|is) not you|if (?:you )?(?:did not|didn'?t|don'?t|do not) (?:recogni[sz]e|authori[sz]e|make|place|want|initiate)|not you\?|wasn'?t you|was not you|(?:order|purchase|payment|subscription|invoice|renewal|transaction|charge|membership)\W+(?:[a-z#\d-]+\W+){0,3}?(?:of|for)?\W*[$]\s?[\d,]+(?:\.\d\d)?\W+(?:[a-z]+\W+){0,3}?(?:has been|was|is being|will be|is)\W+(?:successfully\W+)?(?:processed|approved|completed|placed|confirmed|charged|debited|renewed|deducted|billed|initiated)""")
     private val MONEY_CTX = Regex("""[$]\s?\d|\b(?:charg\w*|payments?|purchase\w*|orders?|subscriptions?|renew\w*|invoices?|transactions?|debit\w*|billing|bill|refund\w*|withdrawals?|transfers?|membership)\b""")
     private val CALLED_NUMBER = Regex("""\b(?:call|dial|contact|reach|phone|ring)\b[^\n]{0,60}?(?<![\d$])((?:\+?1[\s.\-]?)?\(?[2-9]\d{2}\)?[\s.\-]?\d{3}[\s.\-]?\d{4})(?!\d)""")
@@ -720,7 +723,13 @@ internal object ScamReasoner {
         if (called.isNotEmpty() && CHARGE.containsMatchIn(c) && MONEY_CTX.containsMatchIn(c)) {
             // In a verified company email the charge text is only proof when it sits in a field anyone can write (an invoice note).
             val strong = !ctx.senderTrusted || INVOICE_ABUSE.containsMatchIn(c)
-            out += Proof("callback", "Claims a charge and tells you to call a number that isn't the company's real support line (call-back scam).", strong)
+            // A cancellation policy and an optional contact do not establish a disputed charge.
+            val optional = !ctx.forDocument && urls.isEmpty() && called.size == 1 &&
+                renewalChoice.containsMatchIn(p) && optionalCall.containsMatchIn(p) &&
+                !billingPressure.containsMatchIn(p) && !CHARGE.containsMatchIn(renewalChoice.replace(c, " "))
+            val reason = if (optional) "This renewal notice offers a phone number. Check it against your usual account before calling."
+                else "A billing message asks you to call a supplied number. Verify the charge and number independently."
+            out += Proof("callback", reason, strong && !optional)
         }
         if (DEVICE_THREAT.containsMatchIn(c) && called.isNotEmpty())
             out += Proof("techsupport", "Says your device or account is infected or hacked and gives a number to call. Real companies don't ask you to call about viruses.", true)
@@ -738,7 +747,7 @@ internal object ScamReasoner {
             out += Proof("ssnsuspend", "Says your Social Security number is suspended or tied to a crime. Social Security never suspends numbers or threatens you.", true)
         if (!doc && asked(SSN_ASK, c))
             out += Proof("ssn", "Asks for your Social Security number by message. Real companies and agencies don't ask for it this way.", true)
-        if (!doc && asked(BANK_ASK, c))
+        if (!doc && asked(BANK_ASK, c) && !RoutineNotice.orientationOnly(p))
             out += Proof("bankinfo", "Asks for your bank login or account and routing numbers by message.", true)
         if (!doc && VERIFY_REAL.containsMatchIn(c) && CODE.containsMatchIn(c))
             out += Proof("verifyreal", "Wants to \"verify you're real\" with a code. That code lets them take over your number or an account.", true)

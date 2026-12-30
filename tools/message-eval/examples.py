@@ -9,7 +9,8 @@ names = dict(jobfee='Recruitment', task='Task earnings', code='Private code', ca
              callback='Purchase dispute', devicecode='Linked devices', mobile_money='Mobile money',
              ad='Promotion', professional='Professional services')
 pairs = []
-for path in (root/'app/src/test/resources/public_patterns.tsv', Path(__file__).with_name('transfer.tsv')):
+for path in (root/'app/src/test/resources/public_patterns.tsv', Path(__file__).with_name('transfer.tsv'),
+             Path(__file__).with_name('reported.tsv')):
     with path.open(encoding='utf8') as f:
         pairs.extend(csv.reader(f, delimiter='\t'))
 rows = [(None, topic, mode, label, body) for topic, *texts in pairs
@@ -30,13 +31,13 @@ div+div b{color:#a33b1b}small{margin-top:auto;color:#355568;font-size:14px}mark{
 @media print{input,label{display:none}}
 </style>
 <main><header><strong>Vigil &nbsp; / &nbsp; Android scanner</strong><h1>What changed in the request?</h1>
-<p>Compare 36 fictional message pairs. Read what the sender wants you to do, how, and why.
+<p>Compare 48 fictional message pairs. Read what the sender wants you to do, how, and why.
 Each card shows the offline scanner’s decision for the same text by email and SMS.
 Highlighted decisions disagree with the intended label. A message without a warning can still be unsafe.</p>
 </header>
 <input type="search" aria-label="Search messages" placeholder="Search by topic or phrase" id="query">
 <p><label><input style="width:auto" type="checkbox" id="errors"> Only show disagreements</label></p>
-<output id="count" aria-live="polite">36 pairs</output>""")
+<output id="count" aria-live="polite">48 pairs</output>""")
 for index, (topic, *texts) in enumerate(pairs):
     print(f'<section><h2>{index+1:02d} &nbsp; {escape(names.get(topic, topic.title()))}</h2><article>')
     for label, body in enumerate(texts):
