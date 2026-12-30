@@ -61,6 +61,7 @@ internal class WakeEar(private val ctx: Context, private val onCalled: (Handed?)
         var called = false
         // The last second and a half, so that "Hey Vigil, what time is it" is understood in one go.
         val last = ArrayDeque<FloatArray>()
+        var framesKept = 0
         var frames = Ears.taken.remove(r) ?: 0L
         var good = false
         var sure = true
@@ -93,7 +94,10 @@ internal class WakeEar(private val ctx: Context, private val onCalled: (Handed?)
                         if (nothing>=DEAD) onMuted(false)
                         nothing=0
                     }
-                    last.addLast(FloatArray(n) { raw[it] / 32768f }); while (last.size > 16) last.removeFirst()
+                    last.addLast(FloatArray(n) { raw[it] / 32768f })
+                    // Keep the full 2.5 s phrase plus the lead-in for confirmation, even with short reads.
+                    framesKept += n
+                    while (framesKept - last.first().size >= 3 * RATE) framesKept -= last.removeFirst().size
                     val pieces = sound.next(raw)
                     if (sound.loud != spoke) { spoke = sound.loud; if (spoke) {
                         app.vigil.security.voice.BackgroundListening.lastSound.value = System.currentTimeMillis()

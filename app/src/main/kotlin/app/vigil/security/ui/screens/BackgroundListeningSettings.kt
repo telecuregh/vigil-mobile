@@ -18,6 +18,7 @@ import app.vigil.security.ui.SectionCard
 import app.vigil.security.ui.toggleRow
 import app.vigil.security.voice.BackgroundListening
 import app.vigil.security.voice.BackgroundPrefs
+import app.vigil.security.voice.EarState
 
 /** Settings: talking with Vigil while it is closed or minimized. Shown only where Edition.FULL. */
 @Composable
@@ -38,6 +39,18 @@ internal fun BackgroundListeningSettings() {
                 Text("Say \"Hey Vigil\" while Vigil is closed or minimized. Speech is recognized on this phone.", style = MaterialTheme.typography.bodySmall)
             }
             Switch(checked = on, onCheckedChange = null)
+        }
+        if (on && !running) {
+            Text("Hey Vigil is switched on, but listening has stopped.")
+            Button({ toggle(true) }) { Text("Start listening again") }
+        } else if (on) {
+            val ear by BackgroundListening.ear.collectAsStateWithLifecycle()
+            when (ear) {
+                EarState.HEARS -> Text("Listening for Hey Vigil")
+                EarState.MUTED -> Text("The microphone is silent. Check Microphone access in Android Quick Settings.")
+                EarState.SILENCED -> Text("Another app is using the microphone. Vigil will retry automatically.")
+                EarState.OFF -> if (problem.isEmpty()) Text("Waiting to listen for Hey Vigil")
+            }
         }
         var keep by remember { mutableStateOf(app.vigil.security.voice.VoicePrefs.keepTalking(ctx)) }
         Row(Modifier.fillMaxWidth().toggleRow(keep) { keep = it; app.vigil.security.voice.VoicePrefs.setKeepTalking(ctx, it) }, verticalAlignment = Alignment.CenterVertically) {
@@ -72,7 +85,7 @@ internal fun BackgroundListeningSettings() {
         }
         if (app.vigil.security.voice.neural.Ears.fits() && !app.vigil.security.voice.neural.Ears.supported(ctx))
             Button({ app.vigil.security.voice.neural.Ears.again(ctx); BackgroundListening.problem.value = ""; switch.set(true) }) { Text("Try again") }
-        if (on && running) WakeTest(ctx)
+        if (on && running && problem.isEmpty()) WakeTest(ctx)
         if (problem.isNotEmpty()) Text(problem, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         Text("This uses noticeably more battery, because the microphone and speech recognition keep running. Android shows its microphone indicator and Vigil keeps a notification with Pause and Stop.",
             style = MaterialTheme.typography.bodySmall)

@@ -21,8 +21,37 @@ internal fun Instrumentation.checkConversation(log: Bundle) {
     check(data.length() in 3200L..320000L)
     val pcm = ByteBuffer.wrap(data.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
     val samples = FloatArray(pcm.remaining()) { pcm.get().toFloat() / 32768f }
+    val spotter = app.vigil.security.voice.neural.WakeEar.spotter(ctx)
     val model = checkNotNull(Ears.borrow(ctx))
     try {
+        for (name in listOf("normal", "slow", "control")) {
+            val bytes = ctx.cacheDir.resolve("qa-wake-$name.pcm").readBytes()
+            val audio = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            val sound = WakeSound()
+            val stream = spotter.createStream("")
+            val speech = model.createStream("")
+            var hit = ""
+            try {
+                repeat(audio.remaining() / 1600 + 16) {
+                    val block = ShortArray(1600) { if (audio.hasRemaining()) audio.get() else 0 }
+                    for (part in sound.next(block)) {
+                        speech.acceptWaveform(part, 16000)
+                        stream.acceptWaveform(part, 16000)
+                        while (spotter.isReady(stream)) {
+                            spotter.decode(stream)
+                            if (hit.isEmpty()) hit = spotter.getResult(stream).keyword
+                        }
+                    }
+                }
+                speech.acceptWaveform(FloatArray(EarLine.TAIL), 16000)
+                while (model.isReady(speech)) model.decode(speech)
+                val words = EarLine.tidy(model.getResult(speech).text)
+                check((WakePhrase.called(words) != null) == (name != "control")) { "$name transcribed as $words" }
+                if (name == "control") check(hit.isEmpty())
+                log.putString("heard-$name", "$words / ${WakePhrase.called(words) != null}")
+            } finally { stream.release(); speech.release() }
+            log.putString("wake-$name", hit.ifBlank { "none" })
+        }
         fun recognize(speech: Boolean, noise: Boolean): String {
             val segments = mutableListOf<String>()
             val line = EarLine(model, EchoCancel(), OverTalk(), object : Hearing {

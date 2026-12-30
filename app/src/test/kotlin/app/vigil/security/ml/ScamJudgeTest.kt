@@ -20,6 +20,15 @@ import org.junit.Test
 class ScamJudgeTest {
     private val irs = "i am from the IRS and you owe \$1,500"
 
+    @Test fun shoppingControlsAreNotARequest() {
+        val title = "Muse says tested chairman"
+        val menu = "Deals Search Filter Sort Wishlist Groups for"
+        val verdict = Verdict("scam", "impersonation", title, menu, "")
+        assertEquals(Outcome.NONE, ScamJudge.decide(verdict, "$title $menu", false).outcome)
+        assertEquals(Outcome.ALERT, ScamJudge.decide(Verdict("scam", "IRS", "i am from the IRS", "you owe $1,500", ""),
+            "$menu $irs", false).outcome)
+    }
+
     @Test fun theIrsAnswerAlerts() {
         val v = ScamJudge.parse("```json\n{\"verdict\":\"scam\",\"type\":\"IRS impersonation\",\"claim\":\"i am from the IRS\"," +
             "\"ask\":\"you owe \$1,500\",\"why\":\"The IRS does not text people to demand money.\"}\n```")!!

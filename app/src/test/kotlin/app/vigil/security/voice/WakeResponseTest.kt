@@ -61,6 +61,16 @@ class WakeResponseTest {
         } finally { CallGuard.somebody() }
     }
 
+    @Test fun splitGreetingOnlyAfterPause() {
+        for (text in listOf("Hey real yell", "Hey every jail")) {
+            assertEquals("", WakePhrase.called(text)?.rest)
+            assertEquals("", WakePhrase.match(text)?.rest)
+            assertFalse(WakePhrase.partialCall(text, emptySet()))
+            assertTrue(WakePhrase.called("$text in town") == null)
+            assertTrue(WakePhrase.match("$text in town") == null)
+        }
+    }
+
     @Test fun softFirstWordsBeforeAnyQuiet() {
         val w = WakeSound()
         val low = ShortArray(1600) { if (it % 2 == 0) 30 else -30 }

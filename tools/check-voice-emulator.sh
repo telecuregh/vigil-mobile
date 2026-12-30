@@ -12,6 +12,14 @@ runner="$package.test/app.vigil.security.DeviceChecks"
 espeak-ng -v en-us -s 145 --stdout 'Check my phone.' |
     ffmpeg -loglevel error -i pipe:0 -ar 16000 -ac 1 -f s16le pipe:1 |
     adb shell -T "run-as $package sh -c 'cat > cache/qa-voice.pcm'"
+wake_sample() {
+    espeak-ng -v en-us -s "$2" --stdout "$3" |
+        ffmpeg -loglevel error -i pipe:0 -ar 16000 -ac 1 -f s16le pipe:1 |
+        adb shell -T "run-as $package sh -c 'cat > cache/qa-wake-$1.pcm'"
+}
+wake_sample normal 145 'Hey Vigil'
+wake_sample slow 105 'Hey Vigil'
+wake_sample control 145 'Check my phone.'
 result=$(adb shell am instrument -w -e suite voice "$runner")
 printf '%s\n' "$result"
 grep -q 'INSTRUMENTATION_RESULT: suite=completed' <<<"$result"

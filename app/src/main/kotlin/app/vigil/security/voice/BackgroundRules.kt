@@ -84,9 +84,14 @@ object WakePhrase {
     private fun noun(words: List<String>, at: Int) = words[at] == "a" && words.getOrNull(at + 1) in EXACT &&
         (at > 0 || words.size > 2 && words[2] !in DIRECT && words[2] != "my")
 
+    // Measured split transcriptions of an isolated greeting. Only accept after
+    // the speaker pauses, never as a prefix of conversation or a command.
+    private fun splitGreeting(words: List<String>) = words.size == 3 && words[0] == "hey" &&
+        ((words[1] == "real" && words[2] == "yell") || (words[1] == "every" && words[2] == "jail"))
+
     fun partialCall(text:String,taught:Set<String>):Boolean {
         val words=spokenWords(text)
-        if (words.size==2 && words[1] in ambiguous) return false
+        if (splitGreeting(words) || (words.size==2 && words[1] in ambiguous)) return false
         return called(text,taught)!=null
     }
 
@@ -133,6 +138,7 @@ object WakePhrase {
         val words = found.map { plain(it.value) }.filter { it.isNotEmpty() }
         if (words.isEmpty() || words.size != found.size || ordinary(words) || noun(words, 0)) return null
         fun rest(used: Int) = Match(heard.substring(found[used - 1].range.last + 1).trimStart(' ', ',', '.', '!', '?', ':', ';', '-').trim())
+        if (splitGreeting(words)) return Match("")
         if (words[0] in JOINED) return rest(1)
         if (words.size >= 3 && words[0] == "hey" && words[1] == "videl" && words[2] in ASKS) return rest(2)
         if (words.size > 1 && words[0] in CALLS && (words[1] in EXACT || words[0] !in WEAK && (words[1] in NAMES || near(words[1])))) return rest(2)
@@ -153,6 +159,7 @@ object WakePhrase {
         val found = WORD.findAll(heard).take(BEFORE + 4).toList()
         val words = found.map { plain(it.value) }
         if (ordinary(words)) return null
+        if (splitGreeting(words)) return Match("")
         fun rest(used: Int) = Match(heard.substring(found[used - 1].range.last + 1).trimStart(' ', ',', '.', '!', '?', ':', ';', '-').trim())
         for (at in 0..minOf(BEFORE, words.size - 1)) {
             for (t in taught) {

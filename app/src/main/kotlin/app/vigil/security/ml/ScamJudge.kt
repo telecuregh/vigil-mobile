@@ -404,12 +404,21 @@ object ScamJudge {
      */
     fun backed(ask: String, text: String): Boolean = neverAsked(ask) || MONEY_ASK.containsMatchIn(ask) || unknownSites(text).isNotEmpty()
 
+    // OCR and HTML can flatten a shopping toolbar into what looks like a sentence.
+    // Exclude only the quoted controls, never the surrounding requests or links.
+    private val controls = setOf("search", "filter", "filters", "sort", "wishlist", "deals", "groups", "cart", "menu", "home")
+    private fun toolbar(quote: String): Boolean {
+        val words = quote.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        return words.any { it in controls } && words.all { it in controls || it in listOf("for", "by", "my", "and") }
+    }
+
     private fun propose(v: Verdict, text: String, fromContact: Boolean): VerdictGuard.AiAnswer {
         if (v.label == "safe") return VerdictGuard.AiAnswer("safe", Outcome.NONE)
-        val claim = v.claim.takeIf { it.isNotBlank() && inMessage(it, text) }
-        val ask = v.ask.takeIf { it.isNotBlank() && inMessage(it, text) && !Advice.only(it, text) }
+        val claim = v.claim.takeIf { it.isNotBlank() && inMessage(it, text) && !toolbar(it) }
+        val ask = v.ask.takeIf { it.isNotBlank() && inMessage(it, text) && !Advice.only(it, text) && !toolbar(it) }
         // It took advice ("do not share your PIN") for the request: it has misread the message, so its opinion proves nothing.
         if (ask == null && v.ask.isNotBlank() && Advice.only(v.ask, text)) return VerdictGuard.AiAnswer(v.label, Outcome.NONE)
+        if (ask == null && toolbar(v.ask) && !backed(claim.orEmpty(), text)) return VerdictGuard.AiAnswer(v.label, Outcome.NONE)
         if (claim == null && ask == null) return VerdictGuard.AiAnswer(v.label, Outcome.NONE)
         // Buy, order and shop are not independent scam evidence. The rule floor and injection checks still run.
         if (PromotionContext.ordinary(text) || PromotionContext.expired(text) || RoutineNotice.signupOnly(text)) return VerdictGuard.AiAnswer(v.label, Outcome.NONE)
