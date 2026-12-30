@@ -197,7 +197,8 @@ internal class AssistantSession(app: Application) : AndroidViewModel(app) {
                         val repeated = app.vigil.security.incident.RiskLinks.sources(
                             verdict.urls.filter { !it.safe }.map { it.host },
                             app.vigil.security.incident.IncidentCorrelationEngine.stories.value, System.currentTimeMillis())
-                        FollowThrough.readBack(verdict,app.vigil.security.ml.MessageContext.familiar(sample), channels = repeated)
+                        FollowThrough.readBack(verdict,app.vigil.security.ml.MessageContext.familiar(sample), channels = repeated,
+                            reading = app.vigil.security.email.MailIntent.read(sample,sms=true))
                     }
                 }
                 return

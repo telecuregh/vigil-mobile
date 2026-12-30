@@ -36,6 +36,18 @@ internal object MailAsk {
         var left = 0
         var ads = 0
         when (q.kind) {
+            MailQuestion.Kind.REQUESTS -> {
+                val accounts = MailBoxes.accounts(ctx).map { it.lowercase() }.toSet()
+                val recent = ArrayList<MailItem>()
+                store.each(now - DAY, now + 1) { m ->
+                    if (!m.sent && fits(m) && m.account.lowercase() in accounts && recent.size < 100) recent += m
+                }
+                val requests = recent.sortedByDescending { it.risk }.filter { reading(it) != null }.take(8)
+                if (requests.isEmpty()) return say("I found no clear requests in the ${recent.size} recent emails checked. I may only have part of each message." + scope)
+                val view = MailPresentation("Requests in new mail", compared(store,requests,true),
+                    "Showing up to eight requests from ${recent.size} recent emails. Some messages may be incomplete." + scope)
+                return say(view.text(), spoken = spoken(view,"Here’s one request to check.")).copy(mailView = view)
+            }
             MailQuestion.Kind.COMPARE -> {
                 val recent = ArrayList<MailItem>()
                 val needle = q.words.trim()
@@ -114,6 +126,22 @@ internal object MailAsk {
     private fun row(m: MailItem, comparison: String) = MailRow.create(m.subject, if (m.sent) m.to else m.from,
         m.address,m.account,day(m.at),m.unread,m.sent,m.risk,m.bulk,content=m.body,comparison=comparison)
     private fun rows(mails: List<MailItem>) = mails.map { row(it, "") }
+    private fun reading(m: MailItem) = if (m.sent) null else
+        app.vigil.security.email.MailIntent.read(m.subject + "\n" + m.body).takeIf {
+            it.verify.isNotBlank() && it.purpose != "Advertisement or promotion"
+        }
+
+    internal fun contextRow(m: MailItem, history: List<MailItem>, outgoing: List<MailItem>, explicit: Boolean): MailRow {
+        val request = reading(m)
+        val followUp = MailFollowUp.describe(m, history + outgoing)
+        val changes = (SenderHistory.compare(m, history).take(3) + followUp).joinToString(" ").trim()
+        val status = if (changes.isNotBlank() || m.sent || (!explicit && request == null)) ""
+            else if (history.any { it.at < m.at && SenderHistory.same(m,it) })
+                "Earlier mail from this address is available. I couldn't link this request to a specific exchange."
+            else "No matching earlier exchange found in the mail checked."
+        return row(m,changes.ifBlank { status }).copy(request=request, spokenHistory=followUp.ifBlank { status })
+    }
+
     private fun compared(store: MailStore, mails: List<MailItem>, explicit: Boolean = false): List<MailRow> {
         if (mails.isEmpty()) return emptyList()
         val keys = mails.map { it.account.lowercase() to it.address.lowercase() }.toSet()
@@ -125,14 +153,7 @@ internal object MailAsk {
                 MailFollowUp.recipients(it).any { to -> (it.account.lowercase() to to) in keys }) outgoing += it
             if (!it.sent && it.risk == 0 && history.size < 600 && (it.account.lowercase() to it.address.lowercase()) in keys) history += it
         }
-        val context = history + outgoing
-        return mails.map { m ->
-            val followUp = MailFollowUp.describe(m, context)
-            val changes = (SenderHistory.compare(m, history).take(3) + followUp).joinToString(" ").trim()
-            val status = if (changes.isNotBlank() || !explicit) "" else if (history.any { it.at < m.at && SenderHistory.same(m,it) })
-                "No notable changes." else "No earlier unflagged email available for comparison."
-            row(m, changes).copy(preview = status)
-        }
+        return mails.map { contextRow(it,history,outgoing,explicit) }
     }
 
     /** A read-only report of local checks. No mailbox refresh, network call or model training. */
@@ -160,7 +181,12 @@ internal object MailAsk {
     fun scope(@Suppress("UNUSED_PARAMETER") ctx: Context): String = tr("Showing new mail from the last 24 hours. Older mail is used only for comparison.")
 
     fun spoken(view: MailPresentation, fallback: String): String {
-        val row = view.rows.firstOrNull { it.comparison.isNotBlank() } ?: return fallback
+        val row = view.rows.firstOrNull { it.request != null } ?: view.rows.firstOrNull { it.comparison.isNotBlank() } ?: return fallback
+        row.request?.let { request ->
+            // Never read the original message, button text, link or reference aloud.
+            return listOf(fallback, request.action, request.reason, row.spokenHistory, request.verify,
+                "The sender and receiving mailbox are on screen.").filter { it.isNotBlank() }.joinToString(" ")
+        }
         return "$fallback " + "For ${row.mailbox}, ${row.sender}. ${row.comparison}".take(400)
     }
 

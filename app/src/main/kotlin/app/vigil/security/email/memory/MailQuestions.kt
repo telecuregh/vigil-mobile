@@ -11,7 +11,7 @@ import java.util.Locale
  * words only sound like something mail would know ("when is my flight"), and it is answered from mail only when something fits.
  */
 data class MailQuestion(val words: String, val kind: Kind, val since: Long = 0, val until: Long = Long.MAX_VALUE, val unread: Boolean = false, val account: String = "", val sure: Boolean = true) {
-    enum class Kind { ASK, SUMMARY, REPLIES, COUNT, COMPARE }
+    enum class Kind { ASK, SUMMARY, REPLIES, COUNT, COMPARE, REQUESTS }
 }
 
 /** Pure Kotlin, English and Spanish, unit-tested. */
@@ -34,6 +34,10 @@ object MailQuestions {
     fun parse(said: String, accounts: List<String>, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): MailQuestion? {
         if (said.length > 400 || '\n' in said.trim()) return null
         val t = LEAD.replace(said.trim().replace('’', '\'').replace(Regex("\\s+"), " "), "").trimEnd('?', '.', '!', ' ')
+        if (t.lowercase() in setOf("what are my emails asking me to do", "what are my new emails asking me to do",
+                "explain my email requests", "which emails need action", "what do my emails want me to do",
+                "do my email requests match my history", "how do i verify my email requests"))
+            return MailQuestion("", MailQuestion.Kind.REQUESTS)
         val comparison = Regex("""(?i)^(?:compare|what changed (?:in|with)|show (?:me )?(?:the )?changes (?:in|from)|compara)\s+(?:my |the |mis )?(?:$MAIL)(?: from| de)?(?:\s+(.+))?$""").matchEntire(t)
         if (comparison != null && !DO.containsMatchIn(t)) {
             val text = comparison.groupValues[1].replace(Regex("""(?i)^(?:the )?same sender$"""),"")

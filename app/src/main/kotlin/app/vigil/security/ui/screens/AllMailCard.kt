@@ -81,6 +81,7 @@ internal fun AllMailCard(mailboxes: Any) {
                         } finally { busy = false }
                     }
                 }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Review new email checks") }
+                TextButton({ ask = "What are my emails asking me to do?" }, enabled = !busy) { Text("Explain requests in new mail") }
                 TextButton({ ask = "Compare my emails" }, enabled = !busy) { Text("Compare recent emails by sender") }
                 Text("To check one sender, ask “Compare emails from billing@example.com”.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(ask, { ask = it }, Modifier.fillMaxWidth(), label = { Text("Ask about your mail") }, singleLine = true)
@@ -123,13 +124,32 @@ internal fun MailCards(view: app.vigil.security.email.memory.MailPresentation) {
                                 style = MaterialTheme.typography.bodyMedium)
                             androidx.compose.material3.Text((if (row.sent) tr("Sent from:") else tr("Received in:")) + " " + row.mailbox,
                                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            row.request?.let { request ->
+                                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                                Text("What they want", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                androidx.compose.material3.Text(request.action, style = MaterialTheme.typography.bodyMedium)
+                                if (request.reason.isNotBlank()) {
+                                    Text("Stated reason", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                    androidx.compose.material3.Text(request.reason, style = MaterialTheme.typography.bodyMedium)
+                                }
+                                val how = listOf(request.method,request.pressure).filter { it.isNotEmpty() }.joinToString(" · ")
+                                if (how.isNotEmpty()) androidx.compose.material3.Text(how, style = MaterialTheme.typography.bodySmall)
+                                request.targets.forEach { target ->
+                                    androidx.compose.material3.Text(target.value, style = MaterialTheme.typography.bodyMedium)
+                                    if (target.note.isNotBlank()) androidx.compose.material3.Text(target.note, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                             if (row.comparison.isNotBlank()) {
                                 Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
                                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                                        Text("What changed", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        Text("How it fits your history", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                                         androidx.compose.material3.Text(row.comparison, style = MaterialTheme.typography.bodyMedium)
                                     }
                                 }
+                            }
+                            row.request?.let {
+                                Text("How to verify", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                androidx.compose.material3.Text(it.verify, style = MaterialTheme.typography.bodyMedium)
                             }
                             if (row.preview.isNotEmpty()) androidx.compose.material3.Text(row.preview, style = MaterialTheme.typography.bodySmall)
                         }

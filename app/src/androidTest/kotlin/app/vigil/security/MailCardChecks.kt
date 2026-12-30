@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import app.vigil.security.core.Prefs
 import app.vigil.security.email.memory.MailPresentation
 import app.vigil.security.email.memory.MailRow
+import app.vigil.security.email.memory.MailAsk
+import app.vigil.security.email.memory.MailItem
 import app.vigil.security.ui.MainActivity
 import app.vigil.security.ui.screens.MailCards
 import app.vigil.security.ui.screens.SenderCenter
@@ -22,10 +24,19 @@ import app.vigil.security.email.EmailScanner
 import app.vigil.security.proof.Proofs
 import app.vigil.security.ui.theme.VigilTheme
 
-internal fun Instrumentation.checkMailCards(log: Bundle, sender: Boolean = false) {
+internal fun Instrumentation.checkMailCards(log: Bundle, sender: Boolean = false, requests: Boolean = false) {
     check(android.os.Build.HARDWARE.startsWith("ranchu"))
     val old = Prefs.onboarded
-    val view = MailPresentation("3 messages across 2 accounts", listOf(
+    val view = if (requests) {
+        val mail = MailItem("new","work@example.net","North Studio","billing@example.org","","Invoice #INV-9321",
+            "Our bank details have changed. Please pay the invoice to the new account below.",System.currentTimeMillis(),risk=1)
+        val sent = mail.copy(id="sent", address=mail.account,to=mail.address,subject="Site materials",
+            body="Please send invoice INV-9321",risk=0,sent=true,providerSent=true,at=mail.at-86400000)
+        MailPresentation("Requests in new mail",listOf(MailAsk.contextRow(mail,emptyList(),listOf(sent),true))).also {
+            val spoken = MailAsk.spoken(it,"One request.")
+            check("Sent folder" in spoken && "9321" !in spoken && "@" !in spoken) { "Synthetic invoice review failed: $spoken" }
+        }
+    } else MailPresentation("3 messages across 2 accounts", listOf(
         MailRow.create("New sign-in on Android","Account team","alerts@example.org","work@example.net","Jun 12, 10:41 AM",true,risk=1),
         MailRow.create("Your monthly invoice","North Studio","billing@example.org","home@example.net","Jun 12, 9:08 AM",true),
         MailRow.create("Meeting moved to Thursday","Sam Lee","sam@example.org","work@example.net","Jun 11, 4:30 PM",false)
@@ -62,7 +73,8 @@ internal fun Instrumentation.checkMailCards(log: Bundle, sender: Boolean = false
         }
         fun text(n: AccessibilityNodeInfo?): String = if (n == null) "" else n.text.toString() +
             (0 until n.childCount).joinToString { text(n.getChild(it)) }
-        val labels = if (sender) listOf("Sender Verification Center","alerts@vendor.example","work@example.net","Payment details") else listOf("alerts@example.org","work@example.net","billing@example.org","home@example.net","Needs review","Bills & payments")
+        val labels = if (requests) listOf("What they want","Stated reason","How it fits your history","Sent folder","How to verify","saved before","work@example.net")
+            else if (sender) listOf("Sender Verification Center","alerts@vendor.example","work@example.net","Payment details") else listOf("alerts@example.org","work@example.net","billing@example.org","home@example.net","Needs review","Bills & payments")
         for (i in 1..80) {
             Thread.sleep(250)
             val shown = text(uiAutomation.rootInActiveWindow)
@@ -75,9 +87,10 @@ internal fun Instrumentation.checkMailCards(log: Bundle, sender: Boolean = false
                     shot = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
                     root.draw(android.graphics.Canvas(shot))
                 }
-                targetContext.openFileOutput(if (sender) "sender-preview.png" else "mail-preview.png",0).use { check(shot.compress(Bitmap.CompressFormat.PNG,100,it)) }
+                targetContext.openFileOutput(if (requests) "request-preview.png" else if (sender) "sender-preview.png" else "mail-preview.png",0).use { check(shot.compress(Bitmap.CompressFormat.PNG,100,it)) }
                 shot.recycle()
-                if (!sender) log.putString("mailCards","Both sender and mailbox pairs visible")
+                if (requests) log.putString("requests","Action, reason, Sent history and independent verification visible")
+                else if (!sender) log.putString("mailCards","Both sender and mailbox pairs visible")
                 return
             }
         }

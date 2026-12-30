@@ -31,6 +31,7 @@ internal object MailIntent {
     private val deadline = Regex("""(?i)\b(?:urgent(?:ly)?|immediately|asap|act now|right away|final (?:notice|warning)|within \d+ (?:minutes?|hours?|days?)|(?:ends?|expires?) (?:today|tonight|soon)|today only|last chance)\b""")
     private val threat = Regex("""(?i)\b(?:avoid|prevent|or (?:else|your)|will be|has been|is now|we will|risk)\b[^.!?\n]{0,60}\b(?:losing|loss|suspension|suspended|locked|closed|closure|blocked|deleted|termination|deactivated|restricted|penalty|arrest)\b""")
     private val ignore = Regex("""(?i)\b(?:do not|don't|never|avoid) (?:click|open|send|share|reply|call|pay|install|follow|give|enter|transfer)\b[^.!?;\n,]*""")
+    private val reported = Regex("""(?i)\b(?:(?:i|we|they|he|she) (?:will|can|may|might|have to|plan to|already|need to)|(?:i|we|they|he|she)['’]ll|you (?:do not|don['’]t) need to|no need to)\s+(?:pay|wire|transfer|send|reply|provide|share|install|call|open|scan|confirm|verify)\b[^.!?;\n,]*?(?=\b(?:but|however|please|could you|can you)\b|[.!?;\n,]|$)""")
     private val web = Regex("""(?i)https?://[^\s<>"']+""")
     private val clean = Regex("""[\p{Cc}\p{Cf}\s]+""")
     private fun display(s: String) = clean.replace(s, " ").trim().take(72)
@@ -64,7 +65,7 @@ internal object MailIntent {
     }
 
     data class Reading(val purpose: String, val action: String, val method: String, val reason: String,
-                       val pressure: String, val targets: List<Row>) {
+                       val pressure: String, val targets: List<Row>, val verify: String = "") {
         fun rows() = buildList {
             add(Row("Message type", purpose))
             add(Row(ACTION, action))
@@ -72,6 +73,7 @@ internal object MailIntent {
             if (reason.isNotEmpty() || targets.isNotEmpty()) add(Row(REASON, reason.ifEmpty { "The reason for the click is unclear." }))
             if (pressure.isNotEmpty()) add(Row(PRESSURE, pressure))
             addAll(targets)
+            if (verify.isNotEmpty()) add(Row("How to verify", verify))
         }
     }
 
@@ -95,14 +97,20 @@ internal object MailIntent {
     }
 
     fun read(raw: String, anchors: List<Pair<String,String>> = emptyList(), sms: Boolean = false): Reading {
+        val limited = raw.take(if (sms) 20_000 else 40_400)
+        val current = limited.lineSequence().takeWhile { !quotedHistory.matches(it.trim()) }
+            .filterNot { it.trimStart().startsWith(">") }.joinToString("\n")
+        val active = reported.replace(ignore.replace(Advice.without(current), " "), " ")
+        val base = interpret(current,active, anchors, sms)
+        if (base.purpose == "Account setup") return base.copy(verify = "Return to the signup screen you opened yourself. Keep the code private.")
+        return RequestGuide.explain(active, base)
+    }
+
+    private fun interpret(raw: String, active: String, anchors: List<Pair<String,String>>, sms: Boolean): Reading {
         if (anchors.isEmpty() && app.vigil.security.ml.RoutineNotice.signupOnly(raw)) {
             return Reading("Account setup", "Enter the code only if you started registration.",
                 "In the signup screen you opened yourself", "To confirm your email address.", "", emptyList())
         }
-        val text = raw.take(if (sms) 20_000 else 40_400)
-        val fresh = text.lineSequence().takeWhile { !quotedHistory.matches(it.trim()) }
-            .filterNot { it.trimStart().startsWith(">") }.joinToString("\n")
-        val active = ignore.replace(Advice.without(fresh), " ")
         val words = web.replace(active, " ") + anchors.asSequence()
             .map { it.second }.filter { rank(it) > 0 && !active.contains(it, true) }
             .take(5).joinToString(separator = "\n", prefix = "\n")
@@ -189,9 +197,9 @@ internal object MailIntent {
         }
         if (!sms && secret == null && payment == null && harm == null && timed == null &&
             !install.containsMatchIn(words) && !qr.containsMatchIn(words) && !attachment.containsMatchIn(words) &&
-            RegistrationAdvice.matches(fresh + " " + anchors.joinToString(" ") { it.second })) {
+            RegistrationAdvice.matches(raw + " " + anchors.joinToString(" ") { it.second })) {
             return Reading("Registration notice", RegistrationAdvice.ACTION, method,
-                "Check the account through the website you used to register.", "", targets)
+                "The sender offers a way to close an account you did not create.", "", targets)
         }
         return Reading(purpose,action,method,reason,pressure,targets)
     }

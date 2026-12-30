@@ -242,9 +242,11 @@ object EmailScanner {
             if (r.subject.isNotBlank() && r.subject != who) add(t("Subject:") + " " + r.subject.take(90))
             val intent = MailIntent.explain(r)
             add(intent.action)
+            if (intent.reason.isNotEmpty()) add(intent.reason)
             if (intent.method.isNotEmpty()) add(intent.method)
             if (intent.pressure.isNotEmpty()) add(intent.pressure)
             if (r.request.isNotBlank()) add(SenderVerification.next(r))
+            else if (intent.verify.isNotBlank()) add(intent.verify)
             if (r.severity >= Severity.HIGH) app.vigil.security.incident.NextRisk.path(r.eventTags)?.let { add(t(it.watch)) }
             if (r.followUp.isNotBlank()) add(r.followUp)
             if (why.isNotEmpty()) add(t("Why:"))

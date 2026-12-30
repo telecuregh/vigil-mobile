@@ -77,6 +77,7 @@ internal object SenderVerification {
             risky -> r.summary
             else -> "Identity and intent still need separate checks."
         }, next(r), bad = risky))
+        if (r.followUp.isNotBlank()) add(Row("How it fits your history",r.followUp))
         addAll(MailIntent.explain(r).rows())
         add(Row("Displayed name", name.ifBlank { "Unavailable" }))
         add(Row("From address", address.takeIf { '@' in it } ?: "Unavailable"))

@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 class DeviceChecks : Instrumentation() {
     private var channels = false
     private var chatOnly = false
+    private var requests = false
     private var mailCards = false
     private var sender = false
     private var voice = false
@@ -30,6 +31,7 @@ class DeviceChecks : Instrumentation() {
         voice = arguments?.getString("suite") == "voice"
         screens = arguments?.getString("suite") == "screens"
         sender = arguments?.getString("suite") == "sender"
+        requests = arguments?.getString("suite") == "requests"
         mailCards = arguments?.getString("suite") == "mailCards"
         start()
     }
@@ -59,8 +61,8 @@ class DeviceChecks : Instrumentation() {
                 finish(Activity.RESULT_OK, log)
                 return
             }
-            if (chatOnly || mailCards || sender) {
-                if (mailCards || sender) checkMailCards(log,sender) else checkChat(log)
+            if (chatOnly || mailCards || sender || requests) {
+                if (mailCards || sender || requests) checkMailCards(log,sender,requests) else checkChat(log)
                 log.putString("suite", "completed")
                 finish(Activity.RESULT_OK, log)
                 return

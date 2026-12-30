@@ -1,5 +1,15 @@
 # Personal protection across channels
 
+## Android 2.46
+
+Ask **“What are my emails asking me to do?”** in Ask Vigil or the connected email screen. With mail memory enabled, Vigil checks up to 100 new incoming messages across connected accounts from the last 24 hours and shows up to eight requests, prioritizing higher-risk mail. Use **Review new email checks** for the wider inbox view. The requests view can miss unsupported wording or instructions outside the saved excerpt. A message omitted here can still trigger a security warning.
+
+Each request shows the sender, receiving mailbox, action, stated reason, available history and an independent check. For example, a new invoice may have the same reference as a message in Sent but ask for payment to a different account. Confirm the recipient using a previously saved number. A matching message cannot prove who wrote the latest one.
+
+Follow-up evidence uses up to 30 days of earlier unflagged mail in the same mailbox. It requires the exact sender address or a matching recipient from a provider-designated Sent folder. A reference takes precedence over a similar subject. Without one, Vigil can compare registration wording or a specific matching subject. A matching denial in Sent takes precedence over a possible follow-up. Missing history may reflect a limit on stored messages, a website signup, or an unavailable Sent folder. Older messages stay out of the list.
+
+SMS and supported chat warning details explain the action and verification step. They indicate when recent messages under the same label contributed to the check. This short conversation window is separate from mail history and cannot verify identity.
+
 ## Android 2.45
 
 Ask Vigil **“Compare my alerts”** or open **Cases → Attack stories**. If an email warned about an invoice link and a WhatsApp warning later points to the same host, Vigil shows the order, the reason for concern and a way to check. Open either warning to inspect the original details while they remain in the log. Ask **“Why?”** to review the same pair.

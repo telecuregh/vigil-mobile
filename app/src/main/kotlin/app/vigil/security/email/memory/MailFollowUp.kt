@@ -8,7 +8,13 @@ import javax.mail.internet.InternetAddress
 internal object MailFollowUp {
     private const val WINDOW = 30L * 86400000L
     private val signup = Regex("""(?i)\b(?:partner (?:application|program(?:me)?|account)|affiliate (?:application|program(?:me)?|account)|register(?:ed|ing)?|registration|sign[ -]?up|signed up|created? (?:an |your |my )?account|account (?:creation|activation)|activate (?:your |my )?account|verify (?:your |my )?email|confirm (?:your |my )?email)\b""")
-    private val action = Regex("""(?i)\b(?:delete|remove|close|please|can you|could you|kindly|verify|activate|complete|click|confirm|reply|respond|send|upload|pay|transfer|approve|review|sign|submit|provide|follow up|following up|reminder|action required)\b""")
+    private val reference = Regex("""(?i)\b(invoice|order|ticket|booking|case|quote|application)\b[ \t]*(?:(?:number|no\.?|id|ref(?:erence)?)[ \t]*)?[:#-]?[ \t]*([a-z0-9][a-z0-9-]{3,29})\b""")
+    private fun refs(text: String) = reference.findAll(text).mapNotNull {
+        val id = it.groupValues[2].lowercase()
+        if (id.count(Char::isDigit) >= 3) it.groupValues[1].lowercase() to id else null
+    }.distinct().take(2).toSet()
+    private val decline = Regex("""(?i)\b(?:i|we) (?:did not|didn['’]t|never|have not|haven['’]t|do not|don['’]t) (?:register|sign up|apply|authori[sz]e|order|recognise|recognize|request|approve|create)\b""")
+    private val action = Regex("""(?i)\b(?:delete|remove|close|wire|remit|settle|redirect|bank details|please|can you|could you|kindly|verify|activate|complete|click|confirm|reply|respond|send|upload|pay|transfer|approve|review|sign|submit|provide|follow up|following up|reminder|action required)\b""")
     private val reply = Regex("""(?i)^(?:re:\s*)+""")
     private val address = Regex("""[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+""")
     private fun title(m: MailItem) = m.subject.trim().replace(reply, "").trim().lowercase()
@@ -27,29 +33,52 @@ internal object MailFollowUp {
 
     fun describe(m: MailItem, history: List<MailItem>): String {
         if (!eligible(m)) return ""
-        val registration = signup.containsMatchIn(content(m))
+        val text = content(m)
+        val registration = signup.containsMatchIn(text)
+        val currentRefs = refs(text)
         val subject = title(m)
         var received = false
         var sent = false
+        var denied = false
+        var byReference = false
         for (old in history) {
             if (old.risk != 0 || old.id == m.id || old.at <= 0 || old.at !in (m.at - WINDOW) until m.at ||
                 !old.account.equals(m.account, true)) continue
-            val related = if (registration) signup.containsMatchIn(content(old))
-                else subject.length >= 10 && subject == title(old)
-            if (!related) continue
             if (old.sent) {
-                if (m.address.lowercase() in recipients(old)) sent = true
-            } else if (SenderHistory.same(m, old)) received = true
-            if (sent && received) break
+                if (m.address.lowercase() !in recipients(old)) continue
+            } else if (!SenderHistory.same(m, old)) continue
+            val earlier = content(old)
+            val matches = if (currentRefs.isNotEmpty()) {
+                // A common subject cannot override a conflicting transaction reference.
+                val prior = refs(earlier)
+                currentRefs.size == 1 && prior == currentRefs
+            } else if (registration) signup.containsMatchIn(earlier)
+                else subject.length >= 10 && subject == title(old)
+            if (!matches) continue
+            byReference = currentRefs.isNotEmpty()
+            if (!old.sent) received = true
+            else if (decline.containsMatchIn(SenderVerification.currentText(old.body))) denied = true
+            else sent = true
         }
-        val topic = if (registration) "about registration" else "with this subject"
+        if (denied) return "A matching message in your Sent folder questions or denies the request. Check the original conversation before acting."
+        val topic = when {
+            byReference -> "with the same ${currentRefs.single().first} reference"
+            registration -> "about registration"
+            else -> "with this subject"
+        }
         val evidence = when {
             sent && received -> "Sent and received mail $topic matches this address."
             sent -> "Your Sent folder has an earlier message to this address $topic."
             received -> "I found an earlier message from this address $topic."
-            else -> return if (registration) "I found no matching registration email in the history checked. You may have signed up directly on the website." else ""
+            registration -> return "I found no matching registration email in the history checked. You may have signed up directly on the website."
+            currentRefs.isNotEmpty() -> return "I found no single matching reference for this address in the mail checked."
+            else -> return ""
         }
-        val caution = if (registration) "This does not confirm you signed up or that the link is safe." else "Check the request independently."
+        val caution = when {
+            SenderVerification.sensitive(m.subject,m.body).isNotEmpty() -> "The earlier exchange does not authorize this sensitive request."
+            registration -> "This does not confirm you signed up or that the link is safe."
+            else -> "A match does not confirm who sent this request."
+        }
         return "Possible follow-up. $evidence $caution"
     }
 

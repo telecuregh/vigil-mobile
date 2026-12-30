@@ -155,7 +155,7 @@ object MessageScreener {
         var v = ScamAnalyzer.analyze(ctx, body, wordingAt = at, stranger = stranger, around = before.isNotEmpty(), contact = fromContact)
         var detail = body
         // "I am from IRS" then "you owe $1500" as two texts: read the sender's recent texts together.
-        val historyKey = if (sender.isBlank()) "" else "$channel\u0000$sender"
+        val historyKey = if (sender.isBlank()) "" else "${originPackage.ifBlank { channel }}\u0000$sender"
         val prior = earlier(historyKey, now)
         if (v.evidence.isEmpty() && prior.isNotEmpty() && prior.none { it.alerted }) {
             val joined = (prior.map { it.body } + body).joinToString("\n")
@@ -261,11 +261,11 @@ object MessageScreener {
             AiScamCheck.later {
                 val ruleSays = if (sev >= Severity.MEDIUM && result.evidence.isNotEmpty()) "suspicious" else "safe"
                 val ai = AiScamCheck.ask(ctx, detail, channel, fromContact, ruleSays)?.let { ScamJudge.decide(it.verdict, detail, fromContact).copy(unread = it.unread) }
-                report(ctx, kind, channel, sender, fromContact, detail, result, sev, tags, false, ai)
+                report(ctx, kind, channel, sender, fromContact, detail, result, sev, tags, false, ai, body, prior.any { it.body != body })
             }
             return
         }
-        val alerted = report(ctx, kind, channel, sender, fromContact, detail, result, sev, tags, shouldAlert, null)
+        val alerted = report(ctx, kind, channel, sender, fromContact, detail, result, sev, tags, shouldAlert, null, body, prior.any { it.body != body })
         remember(historyKey, Recent(now, body, alerted))
     }
 
@@ -275,7 +275,7 @@ object MessageScreener {
      * (a trusted-payee call-back check, say) there is no second notification, but the record is the same as without it.
      */
     internal fun report(ctx: Context, kind: EventKind, channel: String, sender: String, fromContact: Boolean, detail: String,
-                        v: TextVerdict, sev: Severity, tags: List<String>, rulesAlert: Boolean, ai: ScamJudge.Decision?): Boolean {
+                        v: TextVerdict, sev: Severity, tags: List<String>, rulesAlert: Boolean, ai: ScamJudge.Decision?, current: String = detail, recent: Boolean = false): Boolean {
         val aiAlert = ai?.outcome == ScamJudge.Outcome.ALERT
         val flagged = rulesAlert || aiAlert
         val who = sender.ifBlank { "unknown" }
@@ -283,7 +283,16 @@ object MessageScreener {
             val said = v.proofs.map { it.text }.toSet()
             val file = app.vigil.security.proof.Proofs.message(ctx, detail, v, sender, fromContact, v.evidence.filter { it !in said }, if (ai != null && ai.outcome != ScamJudge.Outcome.NONE) ai.evidence else "",
                 before = Recently.trouble(e.ts, sender, e.id), note = if (channel == "SMS") "" else "Read from the notification. The app may have cut a long message short there.")
-            if (channel == "SMS") file.copy(smsContext = app.vigil.security.email.MailIntent.read(detail, sms = true).rows()) else file
+            val request = app.vigil.security.email.MailIntent.read(detail, sms = true)
+            val context = buildList {
+                if (recent && request.verify.isNotBlank()) {
+                    val note = if (current != detail) "Vigil read this with earlier messages under the same sender label in the past ten minutes."
+                        else "Another message used this sender label in the past ten minutes."
+                    add(app.vigil.security.proof.Row("Recent conversation", "$note This does not confirm identity."))
+                }
+                addAll(request.rows())
+            }
+            file.copy(smsContext = context)
         }
         if (flagged) {
             val level = if (rulesAlert) sev else Severity.HIGH

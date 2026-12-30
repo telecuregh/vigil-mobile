@@ -91,7 +91,8 @@ internal object FollowThrough {
     }
 
     fun readBack(v:app.vigil.security.ml.TextVerdict, routine:Boolean,
-                 channels:Set<app.vigil.security.incident.ChannelContext.Channel> = emptySet()):Answer {
+                 channels:Set<app.vigil.security.incident.ChannelContext.Channel> = emptySet(),
+                 reading:app.vigil.security.email.MailIntent.Reading? = null):Answer {
         val topic=when {
             v.isScam || v.evidence.isNotEmpty() || v.urls.any { !it.safe } -> Topic.REQUEST
             v.verdictStage == app.vigil.security.ml.PromotionContext.STAGE -> Topic.PROMOTION
@@ -100,12 +101,14 @@ internal object FollowThrough {
         }
         val words=when(topic){
             Topic.REQUEST -> {
+                val guide = reading?.takeIf { it.verify.isNotBlank() && it.purpose != "Advertisement or promotion" }
                 val detail=when {
                     "code" in v.proofIds -> "They're asking for a private code. Don't share it."
                     "walletprompt" in v.proofIds -> "Approving a debit can take money out. Don't approve it."
                     "safeacct" in v.proofIds -> "Don't move your money. Contact your bank directly."
                     "reroute" in v.proofIds || "bankchange" in v.proofIds -> "The payment destination may have changed. Confirm it separately."
                     "qrlogin" in v.proofIds -> "Don't scan that code. Open the official service yourself."
+                    guide != null -> listOf(guide.action,guide.reason,guide.verify).filter { it.isNotEmpty() }.joinToString(" ")
                     else -> "Something looks suspicious. Pause and verify it through the official app."
                 }
                 (if (channels.isNotEmpty()) "The same risky site appeared in warnings from the past 24 hours on ${channels.joinToString { it.label }}. "
@@ -113,7 +116,9 @@ internal object FollowThrough {
             }
             Topic.PROMOTION -> "That sounds like an ad. I can't verify the seller from those words."
             Topic.ROUTINE -> "That sounds like a routine notice. I can't verify the sender from spoken words. Does it match your activity in the official app?"
-            else -> "I can't verify the sender or the original links from that. Did they ask for money or a private code?"
+            else -> if (reading != null && reading.verify.isNotBlank())
+                listOf(reading.action,reading.reason,reading.verify).filter { it.isNotEmpty() }.joinToString(" ")
+            else "I can't verify the sender or the original links from that. Did they ask for money or a private code?"
         }
         return Answer("Local context",words,"screening",spoken=words,quoted=true,topic=topic,
             warning=WarningDialogue.reason(v.proofIds,link=v.urls.any { !it.safe }),askedExposure=topic==Topic.REQUEST)

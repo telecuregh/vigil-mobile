@@ -3,7 +3,8 @@ package app.vigil.security.email.memory
 /** Display only. Never infer the connected mailbox from a To header or email body. */
 internal data class MailRow(
     val subject: String, val sender: String, val mailbox: String, val date: String,
-    val category: String, val unread: Boolean, val sent: Boolean, val preview: String, val comparison: String = ""
+    val category: String, val unread: Boolean, val sent: Boolean, val preview: String, val comparison: String = "",
+    val request: app.vigil.security.email.MailIntent.Reading? = null, val spokenHistory: String = ""
 ) {
     companion object {
         private val controls = Regex("""[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+""")
@@ -37,7 +38,8 @@ internal data class MailPresentation(val intro: String, val rows: List<MailRow>,
             with(row) {
                 listOf("• $subject", if (sent) "To: $sender" else "From: $sender",
                     if (sent) "Sent from: $mailbox" else "Received in: $mailbox",
-                    date + if (unread) " · Unread" else "", preview, if (comparison.isBlank()) "" else "What changed · $comparison").filter(String::isNotBlank).joinToString("\n")
+                    date + if (unread) " · Unread" else "", preview,
+                    request?.rows()?.joinToString("\n") { it.label + " · " + it.value }.orEmpty(), if (comparison.isBlank()) "" else "What changed · $comparison").filter(String::isNotBlank).joinToString("\n")
             }
         }
     },footer).filter(String::isNotBlank).joinToString("\n\n")
