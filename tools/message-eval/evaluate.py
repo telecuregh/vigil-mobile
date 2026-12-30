@@ -64,6 +64,10 @@ def sample():
     for key, entries in sorted(groups.items()):
         for idx, digest in enumerate(sorted(entries)[:400]):
             yield ('sms-dev' if idx % 4 == 0 else 'sms-test', key, 'sms', 1, entries[digest])
+    yield from validation_emails()
+
+
+def validation_emails():
     for idx, (row, meta) in enumerate(zip(read('Phishing_validation_emails_v4.csv'),
                                          read('phishing_v4_metadata.csv'), strict=True), 1):
         assert row["record_id"] == f"R{idx:04d}" == meta['record_id'] and row['email_type'] == meta['email_type']
@@ -84,7 +88,7 @@ def score(batch):
 
 
 if __name__ == '__main__':
-    rows = list(sample())
+    rows = list(validation_emails() if '--email-only' in sys.argv[2:] else sample())
     jobs = list(enumerate(rows))
     answers = {}
     with ThreadPoolExecutor(max_workers=3) as workers:
@@ -92,9 +96,14 @@ if __name__ == '__main__':
             answers.update(part)
     assert len(answers) == len(rows)
     summary = defaultdict(Counter)
+    email_id = 0
     for i, (group, category, _, label, _) in enumerate(rows):
         flag, severity = answers[i]
-        for key in {group, group + '/' + category}:
+        groups = {group, group + '/' + category}
+        if group == 'email-v4':
+            email_id += 1  # record_id is verified against its one-based position above
+            groups.add('email-v4/odd' if email_id % 2 else 'email-v4/even')
+        for key in groups:
             if group in ('sms-dev', 'sms-test'):
                 summary[key]['reports'] += 1
                 summary[key]['flagged'] += flag

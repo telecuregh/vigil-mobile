@@ -1,6 +1,8 @@
 # Vigil Android | Checking reported messages
 
-## Results
+For the subsequent email update, see [Checking routine email alerts](EMAIL-FALSE-ALARMS.md).
+
+## Results at 58ecdd5
 
 The comparison starts at `10e3761`. A flag includes medium, high or critical risk. The neural model and decision thresholds are unchanged. The externally sourced results did not improve.
 

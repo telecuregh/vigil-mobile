@@ -8,6 +8,6 @@ export VIGIL_TEST_CLASSPATH="$work/classpath"
     --tests app.vigil.security.ml.PublicReportsTest --rerun >&2
 cp=$(cat "$work/classpath")
 javac -proc:none -cp "$cp" -d "$work" tools/message-eval/OfflineScore.java
-python3 tools/message-eval/evaluate.py "$work:$cp"
+python3 tools/message-eval/evaluate.py "$work:$cp" "$@"
 python3 tools/message-eval/examples.py "$work:$cp" > "$work/examples.html"
 mv "$work/examples.html" docs/Vigil-examples.html

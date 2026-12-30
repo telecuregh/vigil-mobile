@@ -384,7 +384,11 @@ object ScamAnalyzer {
             PromotionContext.wordingOnly(candidates) && PromotionContext.ordinary(rawText)
         val expired = !forDocument && !around && !hasStructuralIssues && urls.isEmpty() &&
             PromotionContext.wordingOnly(candidates) && PromotionContext.expired(rawText)
-        val routineNotice = !forDocument && !around && !hasStructuralIssues && urls.isEmpty() &&
+        val informational = asRead != null && !forDocument && !around && !hasStructuralIssues && !unread &&
+            candidates.any { it.id == WORDING } &&
+            candidates.all { it.id == WORDING || (it.id == "sign-who" && urls.isEmpty()) } &&
+            InformationalMail.matches(rawText, urls)
+        val routineNotice = informational || !forDocument && !around && !hasStructuralIssues && urls.isEmpty() &&
             ((PromotionContext.wordingOnly(candidates) && RoutineNotice.matches(rawText)) ||
                 (candidates.all { it.id == WORDING || it.id == "asks" } && RoutineNotice.onsiteOnly(rawText)))
         val proofs = if (promotion || expired || routineNotice) emptyList() else candidates
@@ -432,7 +436,8 @@ object ScamAnalyzer {
             (urls.isEmpty() || urls.any { !it.safe || it.reputationTier != "TRUSTED" && it.reputationTier != "KNOWN" }) &&
             !QuietRequest.lesson(text, reach) && !QuietRequest.aboutScams(text) && !QuietRequest.everyday(text, reach) && !QuietRequest.ownWay(text, reach) &&
             !NOTHING_TO_DO.containsMatchIn(text) && !(eased && !Household.hijacked(text))
-        val summary = (if (promotion) PromotionContext.SUMMARY else if (severity < Severity.MEDIUM && evidence.isEmpty() && urls.isEmpty() &&
+        val summary = (if (informational) "This looks like a status update. Check unfamiliar activity in the official app."
+            else if (promotion) PromotionContext.SUMMARY else if (severity < Severity.MEDIUM && evidence.isEmpty() && urls.isEmpty() &&
             !hasStructuralIssues && MessageContext.familiar(text))
             "This reads like a routine notice. Check any activity you don't recognize in the official app."
             else if (lookTwice) LOOK_TWICE
