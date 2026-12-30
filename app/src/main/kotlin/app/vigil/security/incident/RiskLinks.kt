@@ -11,12 +11,20 @@ internal object RiskLinks {
 
     fun keys(signal: Signal) = signal.facets.filter { it.startsWith("url:") }
 
-    fun seen(hosts: Collection<String>, stories: List<Story>, now: Long): Boolean {
+    fun seen(hosts: Collection<String>, stories: List<Story>, now: Long): Boolean =
+        sources(hosts, stories, now).isNotEmpty()
+
+    fun sources(hosts: Collection<String>, stories: List<Story>, now: Long): Set<ChannelContext.Channel> {
         val sites = hosts.mapNotNull(::key).toSet()
-        return sites.isNotEmpty() && stories.any { s ->
-            s.open && !s.muted && s.signals.any {
-                it.eventId !in s.clearedEventIds && now - it.ts in 0..StoryPatterns.DAY &&
-                    (it.type in mail || it.type in messages) && keys(it).any(sites::contains)
+        if (sites.isEmpty()) return emptySet()
+        return buildSet {
+            for (story in stories) {
+                if (!story.open || story.muted) continue
+                for (s in story.signals) {
+                    if (s.eventId in story.clearedEventIds || now - s.ts !in 0..StoryPatterns.DAY) continue
+                    if ((s.type in mail || s.type in messages) && keys(s).any(sites::contains))
+                        ChannelContext.channel(s)?.let { add(it) }
+                }
             }
         }
     }

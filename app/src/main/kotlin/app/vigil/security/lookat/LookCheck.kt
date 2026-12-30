@@ -67,9 +67,10 @@ object LookCheck {
 
         if (sites.isNotEmpty()) check("Recent warnings") {
             val cases = app.vigil.security.incident.IncidentCorrelationEngine.stories.value
-            if (app.vigil.security.incident.RiskLinks.seen(sites, cases, System.currentTimeMillis()))
+            val channels = app.vigil.security.incident.RiskLinks.sources(sites, cases, System.currentTimeMillis())
+            if (channels.isNotEmpty())
                 hits += RuleHit(LookLevel.CAUTION, "Seen in a recent warning",
-                    "A risky link in this picture uses the same site as a flagged email or message in the last 24 hours. This could be another copy.",
+                    "A risky link in this picture uses the same site as a recent warning (${channels.joinToString { it.label }}) in the last 24 hours. This could be another copy.",
                     todo = "Check the request separately in the official app.")
         }
 

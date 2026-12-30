@@ -296,6 +296,7 @@ object SignalMapper {
     private fun textFacets(title: String, detail: String, tags: List<String>, lower: List<String>): List<String> {
         val text = "$title\n$detail\n${tags.joinToString("\n")}".lowercase()
         val out = ArrayList<String>(4)
+        lower.singleOrNull { it.startsWith("channel:") }?.let { out += it }
         out += NextRisk.tags(lower.filter { it.startsWith("reason:") }.map { it.removePrefix("reason:") })
         lower.filter { it.startsWith("url:") }.mapNotNull { RiskLinks.key(it.drop(4)) }.distinct().take(8).forEach { out += it }
         if (lower.any { it.startsWith("url:") || it.startsWith("domain:") } || "http://" in text || "https://" in text) out += Facet.LINK

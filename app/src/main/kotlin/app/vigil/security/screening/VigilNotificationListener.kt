@@ -81,7 +81,7 @@ class VigilNotificationListener : NotificationListenerService() {
         if (pkg == packageName) return
         val sms = pkg in SMS_APPS
         val mail = pkg in MAIL_APPS || sbn.notification.category == Notification.CATEGORY_EMAIL
-        if (sms || mail) {
+        if (sms || mail || app.vigil.security.incident.ChannelContext.tag(pkg) != null) {
             val now = System.currentTimeMillis()
             val floor = app.vigil.security.core.NewMessages.since(if (sms) null else "", now)
             val received = NoticePreview.arrival(sbn.notification, sbn.postTime)
@@ -116,8 +116,14 @@ class VigilNotificationListener : NotificationListenerService() {
         // --- LAYER 1: Package-level filtering ---
         // Skip all system and platform apps unconditionally
         if (pkg in SYSTEM_APPS) return
-        // Skip all social media / networking apps -- their notifications are platform-generated
-        if (pkg in SOCIAL_APPS) return
+        // Ignore social activity. Only accept incoming structured Instagram messages via NoticePreview.
+        if (pkg in SOCIAL_APPS) {
+            if (pkg != "com.instagram.android" || sbn.notification.category != Notification.CATEGORY_MESSAGE ||
+                sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+            @Suppress("DEPRECATION")
+            val messages = sbn.notification.extras?.getParcelableArray(Notification.EXTRA_MESSAGES)
+            if (messages.isNullOrEmpty()) return
+        }
         // Skip all shopping / finance apps -- their notifications are legitimate alerts
         if (pkg in COMMERCE_FINANCE_APPS) return
         // Skip all productivity / work apps -- calendar reminders, doc shares, etc.
@@ -224,12 +230,12 @@ class VigilNotificationListener : NotificationListenerService() {
                             // An SMS is screened by the SMS check; an RCS chat message never reaches it, so screen those here.
                             later.schedule({
                                 try {
-                                    if (!app.vigil.security.core.ScreenDedup.seenRecently(text)) MessageScreener.screen(appCtx, channel, title, text, minAlertSeverity = Severity.HIGH, ids = preview.ids)
+                                    if (!app.vigil.security.core.ScreenDedup.seenRecently(text)) MessageScreener.screen(appCtx, channel, title, text, minAlertSeverity = Severity.HIGH, ids = preview.ids, originPackage = pkg)
                                 } catch (t: Throwable) {
                                     app.vigil.security.core.CrashReporter.recordCaught("VigilNotificationListener.scanLater", t)
                                 }
                             }, 4, TimeUnit.SECONDS)
-                        } else MessageScreener.screen(appCtx, channel, title, text, minAlertSeverity = Severity.HIGH, ids = preview.ids)
+                        } else MessageScreener.screen(appCtx, channel, title, text, minAlertSeverity = Severity.HIGH, ids = preview.ids, originPackage = pkg)
                     }
                 } catch (t: Throwable) {
                     app.vigil.security.core.CrashReporter.recordCaught("VigilNotificationListener.scan", t)

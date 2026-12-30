@@ -125,7 +125,7 @@ object MessageScreener {
                /** The second look, after its links were looked up ([LinkFollowUp]). */
                followed: Boolean = false,
                /** What Android says about who wrote it in a chat app ([NoticePreview.identities]). The name alone is not proof. */
-               ids: List<String> = emptyList()) {
+               ids: List<String> = emptyList(), originPackage: String = "") {
         if (NoticePreview.placeholder(body)) return
         val now = System.currentTimeMillis()
         val kind = if (channel == "SMS") EventKind.SMS else EventKind.MESSAGE
@@ -236,7 +236,7 @@ object MessageScreener {
         joinPack(packLevel, sev, confidence, cap).let { (s, c) -> sev = s; confidence = c }
 
         // --- Stage 4: Confidence-gated alerting ---
-        val tags = v.patterns.map { it.id } + v.proofIds.filter { it == "delivery" } +
+        val tags = listOfNotNull(app.vigil.security.incident.ChannelContext.tag(originPackage)) + v.patterns.map { it.id } + v.proofIds.filter { it == "delivery" } +
             app.vigil.security.incident.NextRisk.tags(v.proofs.filter { it.strong }.map { it.id }) + v.urls.filter { !it.safe }.map { "url:" + it.host } +
             if (packNote != null) pack.tags() else emptyList()
 
@@ -249,7 +249,7 @@ object MessageScreener {
 
         // --- Stage 4b: nothing to alert about yet, and there is a link nobody looked behind: a short link, or a site Vigil does not know.
         if (!followed && !shouldAlert && !forced && userSaid != 0 && !vouched && LinkFollowUp.needed(body)) {
-            Thread { runCatching { LinkFollowUp.look(ctx, body); screen(ctx, channel, sender, body, minAlertSeverity, followed = true, ids = ids) }.onFailure { app.vigil.security.core.CrashReporter.recordCaught("SmsReceiver.followed", it) } }.start()
+            Thread { runCatching { LinkFollowUp.look(ctx, body); screen(ctx, channel, sender, body, minAlertSeverity, followed = true, ids = ids, originPackage = originPackage) }.onFailure { app.vigil.security.core.CrashReporter.recordCaught("SmsReceiver.followed", it) } }.start()
             return
         }
 

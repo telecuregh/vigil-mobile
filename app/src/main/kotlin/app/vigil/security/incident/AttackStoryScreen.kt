@@ -83,13 +83,16 @@ fun AttackStoryScreen(onBack: () -> Unit = {}) {
     LaunchedEffect(Unit) { IncidentCorrelationEngine.refresh() }
 
     var outlook by remember(all) { mutableStateOf<NextRisk.Outlook?>(null) }
+    var connection by remember(all) { mutableStateOf<ChannelContext.Match?>(null) }
     var priority by remember(all) { mutableStateOf<ReviewOrder.Entry?>(null) }
     LaunchedEffect(all) {
         while (true) {
-            val (top,forecast) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val (top,forecast,linked) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 val now=System.currentTimeMillis()
-                ReviewOrder.rank(all,now).firstOrNull() to NextRisk.assess(all,now)
+                val ranked = ReviewOrder.rank(all,now)
+                Triple(ranked.firstOrNull(), NextRisk.assess(all,now), ChannelContext.latest(ranked))
             }
+            connection=linked
             priority=top
             outlook=forecast
             kotlinx.coroutines.delay(60_000)
@@ -128,7 +131,21 @@ fun AttackStoryScreen(onBack: () -> Unit = {}) {
                 }
             }
         }
-        outlook?.let { risk ->
+        connection?.let { pair ->
+            item {
+                SectionCard(title = "Across your channels · Last 24 hours") {
+                    Text(pair.explanation)
+                    Text(pair.step, fontWeight = FontWeight.SemiBold)
+                    listOf(pair.first, pair.last).forEach { signal ->
+                        val label = "${ChannelContext.channel(signal)?.label} · ${clock(signal.ts)}"
+                        val event = byId[signal.eventId]
+                        if (event != null) TextButton(onClick = { detail = event }) { Text("Review $label") }
+                        else Text(label, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        outlook?.takeUnless { it.eventId == connection?.last?.eventId && !it.learned }?.let { risk ->
             item {
                 SectionCard(title = "What to watch for") {
                     Text(risk.why())

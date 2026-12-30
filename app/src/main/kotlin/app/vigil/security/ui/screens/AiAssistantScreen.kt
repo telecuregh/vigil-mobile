@@ -194,10 +194,10 @@ internal class AssistantSession(app: Application) : AndroidViewModel(app) {
                     else {
                         val sample=text.take(20000)
                         val verdict=app.vigil.security.ml.ScamAnalyzer.analyze(ctx,sample)
-                        val repeated = app.vigil.security.incident.RiskLinks.seen(
+                        val repeated = app.vigil.security.incident.RiskLinks.sources(
                             verdict.urls.filter { !it.safe }.map { it.host },
                             app.vigil.security.incident.IncidentCorrelationEngine.stories.value, System.currentTimeMillis())
-                        FollowThrough.readBack(verdict,app.vigil.security.ml.MessageContext.familiar(sample), repeated)
+                        FollowThrough.readBack(verdict,app.vigil.security.ml.MessageContext.familiar(sample), channels = repeated)
                     }
                 }
                 return

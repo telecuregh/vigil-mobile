@@ -90,7 +90,8 @@ internal object FollowThrough {
         return reply(message,"baseline")
     }
 
-    fun readBack(v:app.vigil.security.ml.TextVerdict, routine:Boolean, repeated:Boolean=false):Answer {
+    fun readBack(v:app.vigil.security.ml.TextVerdict, routine:Boolean,
+                 channels:Set<app.vigil.security.incident.ChannelContext.Channel> = emptySet()):Answer {
         val topic=when {
             v.isScam || v.evidence.isNotEmpty() || v.urls.any { !it.safe } -> Topic.REQUEST
             v.verdictStage == app.vigil.security.ml.PromotionContext.STAGE -> Topic.PROMOTION
@@ -107,7 +108,8 @@ internal object FollowThrough {
                     "qrlogin" in v.proofIds -> "Don't scan that code. Open the official service yourself."
                     else -> "Something looks suspicious. Pause and verify it through the official app."
                 }
-                (if (repeated) "A risky site in this message also appears in a recent warning. " else "") + "$detail Have you already paid or shared a code?"
+                (if (channels.isNotEmpty()) "The same risky site appeared in warnings from the past 24 hours on ${channels.joinToString { it.label }}. "
+                 else "") + "$detail Have you already paid or shared a code?"
             }
             Topic.PROMOTION -> "That sounds like an ad. I can't verify the seller from those words."
             Topic.ROUTINE -> "That sounds like a routine notice. I can't verify the sender from spoken words. Does it match your activity in the official app?"
