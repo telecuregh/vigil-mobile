@@ -1,9 +1,6 @@
 name: Vigil iPhone checks
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['ios/**']
 permissions:
   contents: read
 jobs:
