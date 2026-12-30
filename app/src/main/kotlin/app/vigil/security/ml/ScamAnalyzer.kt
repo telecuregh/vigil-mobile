@@ -354,7 +354,9 @@ object ScamAnalyzer {
             }
             .let { found ->
                 if (forDocument) found else {
-                    val linked = LinkedRequest.evidence(text)
+                    val linked = LinkedRequest.evidence(text).filterNot { new ->
+                        !new.strong && found.any { it.id == new.id && it.strong }
+                    }
                     if (linked.isEmpty()) found else linked + found.filterNot { old -> linked.any { it.id == old.id } }
                 }
             }
@@ -447,6 +449,8 @@ object ScamAnalyzer {
     const val LOOK_TWICE = "Look twice: it reads very much like known scams, but Vigil could not prove it. Check with the sender another way before you do what it asks"
     const val UNREAD = "This message is too long for Vigil to read all of it. No signs of a scam in the parts it read"
 
+    private val unchangedBank = Regex("""\b(?:have not|haven't|has not|hasn't|never|did not|didn't) changed (?:our|my) bank (?:details|account|information)\b""")
+    private val verifyChange = Regex("""\b(?:new|updated|changed|different) (?:bank|payment) details\?\s*(?:please )?(?:verify|check|confirm) (?:first|independently)\b""")
     private val BANK_CHANGE = Regex("(new|updated|changed|different|temporary) (bank|account|iban|banking|remittance|payment) (details|info|information|account)|(changed|updated) (our|my) bank|(send|wire|pay) (it |the payment |funds )?to (this|our|my) new account")
 
     private const val PAY_METHOD = "(gift ?cards?|itunes( cards?)?|google play (cards?|gift ?cards?)|apple (gift )?cards?|steam (cards?|wallet)|amazon gift ?cards?|ebay (gift )?cards?|bitcoin|btc|usdt|usdc|ethereum|\\beth\\b|crypto(currency)?|western union|moneygram|wire transfer|prepaid (visa|cards?)|vouchers?)"
@@ -686,7 +690,7 @@ object ScamAnalyzer {
         if (EXTORTION.containsMatchIn(low) && EXTORTION_DEMAND.containsMatchIn(low)) add("blackmail", "Blackmail: threatens to share something unless you pay", true)
         if (FAMILY_STORY.containsMatchIn(low) && MONEY_ASK.containsMatchIn(low)) add("family", "\"New number / emergency\" story asking for money", true)
         if (TASK_SCAM.containsMatchIn(low)) add("task", "Promises guaranteed profits or paid tasks for a crypto deposit", true)
-        if (BANK_CHANGE.containsMatchIn(low)) add("bankchange", "Says bank or payment details have changed", true)
+        if (BANK_CHANGE.containsMatchIn(low) && BANK_CHANGE.containsMatchIn(verifyChange.replace(unchangedBank.replace(low, " "), " "))) add("bankchange", "Says bank or payment details have changed", true)
         if (GOLD_LURE.containsMatchIn(low) && (MONEY_ASK.containsMatchIn(low) || FEE.containsMatchIn(low))) add("gold", "Gold, inheritance or consignment story asking for money", true)
         val untrustedLinks = urls.filter { it.severity >= Severity.MEDIUM && it.reputationTier != "TRUSTED" && it.reputationTier != "KNOWN" }
         if (PAY_THREAT.containsMatchIn(low) && untrustedLinks.isNotEmpty()) add("paythreat", "Demands payment under a penalty threat through a link that doesn't belong to the company", true)

@@ -102,7 +102,7 @@ class ProofTest {
 
     @Test fun everyKindOfProofSaysWhyItMatters() {
         val root = File("src/main/kotlin/app/vigil/security/ml")
-        val ids = listOf("ScamAnalyzer.kt", "ScamReasoner.kt", "ScamWorld.kt", "ScamSpanish.kt", "AfricaMoney.kt", "MessageContext.kt").flatMap { f -> Regex("(?:Proof|\\badd)\\(\"([a-z]+)\"").findAll(File(root, f).readText()).map { it.groupValues[1] } }.toSet() + "wording"
+        val ids = listOf("ScamAnalyzer.kt", "ScamReasoner.kt", "ScamWorld.kt", "ScamSpanish.kt", "AfricaMoney.kt", "MessageContext.kt", "RequestPatterns.kt", "LinkedRequest.kt").flatMap { f -> Regex("(?:Proof|\\badd|\\bpattern)\\(\"([a-z]+)\"").findAll(File(root, f).readText()).map { it.groupValues[1] } }.toSet() + "wording"
         assertTrue(ids.size > 50)
         assertEquals("no reason written for", emptyList<String>(), ids.filter { Why.kind(it).isBlank() })
     }

@@ -20,11 +20,16 @@ data class RiskCard(val score: Int, val decision: Decision, val saw: String, val
 internal object RiskScore {
     /** What the sender is after, by the kind of proof. The first one present is named. */
     private val WANTS: List<Pair<Set<String>, String>> = listOf(
+        setOf("session") to "Access to your signed-in account.",
+        setOf("conceal") to "To keep your bank from checking the transaction.",
+        setOf("checkout", "ticketpay") to "Payment through a method that may offer less protection.",
+        setOf("advancefee") to "A payment before you receive the promised funds.",
         setOf("seed") to "Everything in your crypto wallet.",
         setOf("code", "verifyreal", "devicecode", "invitelink", "qrlogin", "ussdpin") to "Your code or PIN, to get into your account.",
         setOf("remote", "techsupport") to "Control of your phone or computer.",
         setOf("safeacct", "cashcourier", "reversal", "overpay", "fakecheck", "walletprompt") to "Your money, moved by you, so it is hard to get back.",
         setOf("giftpay") to "A payment that nobody can call back.",
+        setOf("reroute") to "To redirect a payment to another account.",
         setOf("bankchange", "payroll", "boss") to "A payment sent to the wrong account.",
         setOf("bankinfo", "interest", "prizecall") to "Your card or bank details.",
         setOf("ssn", "ssnsuspend") to "Your identity details, to open accounts in your name.",
@@ -33,17 +38,17 @@ internal object RiskScore {
         setOf("apk", "protectoff", "runcommand", "attachrun") to "To run a harmful program on your phone or computer.",
         setOf("trial") to "Your card number, for charges that keep coming.",
         setOf("appgrant") to "Lasting access to your mail or files.",
-        setOf("fee", "prizefee", "loanfee", "walletfee", "advancefee", "jobfee", "recovery", "gold", "delivery", "qrpay") to "A small payment first, and your card details with it.",
+        setOf("fee", "prizefee", "loanfee", "walletfee", "jobfee", "recovery", "gold", "delivery", "qrpay") to "A small payment first, and your card details with it.",
         setOf("blackmail", "kidnap", "hitman", "digitalarrest", "gov", "paythreat", "immigration", "utility") to "To frighten you into paying before you can check.",
         setOf("family", "newnumber", "romance", "wrongnum") to "Your trust first, and money after that.",
         setOf("invest", "incomebrag", "task", "jobpay") to "A deposit you will not see again.",
         setOf("reship", "mule") to "To move stolen goods or money through you.",
         setOf("bankcall", "callback", "accountblock") to "You on the phone with them, not with the real company.",
-        setOf("rental", "ticketpay") to "Money for something that is not theirs to sell.",
+        setOf("rental") to "Money for something that is not theirs to sell.",
         setOf("brandlink", "link", "riskylink") to "You on a site they control.",
     )
     /** Doing what these ask cannot be undone, so they are never less than "do not act". */
-    private val HARD = setOf("seed", "code", "devicecode", "invitelink", "ussdpin", "remote", "safeacct", "giftpay", "cashcourier", "walletprompt", "apk", "protectoff", "runcommand", "attachrun", "minor", "agentorder")
+    private val HARD = setOf("session", "conceal", "seed", "code", "devicecode", "invitelink", "ussdpin", "remote", "safeacct", "giftpay", "cashcourier", "walletprompt", "apk", "protectoff", "runcommand", "attachrun", "minor", "agentorder")
     private val byWhy: Map<String, String> by lazy { (WANTS.flatMap { it.first } + HARD).distinct().filter { Why.kind(it).isNotEmpty() }.associateBy { Why.kind(it) } }
 
     private fun kinds(c: CaseFile) = c.clues.mapNotNull { byWhy[it.why] }.toSet()

@@ -155,7 +155,7 @@ internal object ScamReasoner {
     val PERSONAL = setOf("code", "giftpay", "reversal", "family", "remote", "secret", "bankchange", "payroll", "ssn", "bankinfo", "romance", "boss", "wording")
 
     /** Proof that stands even when the message really came through a trusted company's mail system. */
-    val OVERRIDES_SENDER = setOf("reroute", "qrlogin", "advancefee", "callback", "code", "remote", "blackmail", "gov", "ssnsuspend", "replyy", "safeacct", "cashcourier",
+    val OVERRIDES_SENDER = setOf("session", "conceal", "reroute", "qrlogin", "advancefee", "callback", "code", "remote", "blackmail", "gov", "ssnsuspend", "replyy", "safeacct", "cashcourier",
         "techsupport", "kidnap", "hitman", "verifyreal", "digitalarrest", "ussdpin", "walletprompt", "apk", "invitelink", "devicecode")
 
     /** True when every proof is one a real contact might send, so a message from a saved contact is only marked "check this". */
@@ -698,6 +698,7 @@ internal object ScamReasoner {
     /** A real Google or Microsoft address that gives an app the run of an account. */
     private val APP_GRANT = Regex("""\b(?:accounts\.google\.com/(?:o/oauth2|signin/oauth)|login\.(?:microsoftonline|live)\.com/\S*oauth2?\S*authorize)\S*""")
     private val QR = Regex("""\b(?:scan|use)\b[^.\n]{0,40}\b(?:qr|barcode)\b(?:\W+code)?""")
+    private val OWN_QR = Regex("""\bscan the qr code (?:shown |displayed )?on your own (?:screen|device)\b""")
     private val QR_FOR = Regex("""\b(?:sign ?in|log ?in|verify|verification|authenticat\w*|two[- ]factor|2fa|mfa|password|mail ?box|(?:view|review|access|sign) (?:the |your |this )?(?:document|file|statement|message))\b""")
     private val QR_RUSH = Regex("""\b(?:expir\w*|within \d+|immediately|suspend\w*|lose access|avoid|disabled?|deactivat\w*|required|final)\b""")
 
@@ -774,7 +775,8 @@ internal object ScamReasoner {
             out += Proof("devicecode", "Gives you a code to type in on a sign-in page. That signs in the sender's device, not yours.", true)
         if (!doc && !ctx.senderTrusted && APP_GRANT.containsMatchIn(c))
             out += Proof("appgrant", "Its link asks you to let an app into your Google or Microsoft account.", false)
-        if (!alert && QR.containsMatchIn(c) && QR_FOR.containsMatchIn(c) && !ctx.senderTrusted)
+        if (!alert && QR.containsMatchIn(c) && QR_FOR.containsMatchIn(c) && !ctx.senderTrusted &&
+            !(urls.isEmpty() && "authenticator" in c && OWN_QR.containsMatchIn(c) && !QR.containsMatchIn(OWN_QR.replace(c, " "))))
             out += Proof("qrlogin", "Wants you to scan a QR code to sign in, verify or open a document.", !doc && QR_RUSH.containsMatchIn(c))
         if (!doc && WRONG_NUMBER.containsMatchIn(c))
             out += Proof("wrongnum", "Looks like a \"wrong number\" opener. These often turn into romance or investment scams; don't keep chatting with a stranger.", false)

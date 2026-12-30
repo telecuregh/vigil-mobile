@@ -105,7 +105,7 @@ internal object QuietRequest {
         Rule("devicecode", "Tells you to approve a sign-in that you did not start. Approving it lets them in.", true,
             rx("""\b(?:prompts?|(?:log-?in|sign-?in) requests?|approval requests?|push notifications?)\b"""),
             rx("""\b(?:just |then |please )?(?:tap|press|hit|click|choose)(?: on)? (?:approve|yes|accept|allow)\b|\bapprove (?:it|the next|that|this)\b|\b(?:accept|accepting) (?:it|the prompt|that)\b"""),
-            not = rx("""\b(?:when|after|each time|every time) you (?:sign|log) ?in\b|\bif you (?:did|do) ?n[o']t\b|\bonly approve\b|\byou (?:started|just requested|requested)\b""")),
+            not = rx("""\b(?:tap|click|press) approve only if you(?:'re the one asking| initiated| requested| started)\b|\b(?:when|after|each time|every time) you (?:sign|log) ?in\b|\bif you (?:did|do) ?n[o']t\b|\bonly approve\b|\byou (?:started|just requested|requested)\b""")),
         Rule("giftpay", "Asks you to buy gift cards and send the numbers. That is money nobody can get back.", true,
             rx("""\bgift ?cards?\b"""), rx("""\b(?:$HAND|photo|picture)\b$G{0,40}\b(?:numbers?|codes?|backs?|pins?)\b|\b(?:numbers?|codes?) (?:from|on) the back\b"""), rx("""\b(?:pick(?:ing)? up|collect|buy|get|purchase|grab)\b"""), not = rx("""\b(?:order|tracking|phone|confirmation) numbers?\b""")),
         Rule("giftpay", "Points you to a cash machine that takes digital currency. No office is paid that way.", true,
@@ -158,7 +158,7 @@ internal object QuietRequest {
     fun evidence(raw: String): List<Proof> {
         val text = raw.take(16_000).replace('\u2019', '\'').replace("\r\n", "\n").let { it.take(quoted.find(it)?.range?.first ?: it.length) }
         if (aboutScams(text)) return emptyList()
-        val lines = sentence.split(text).map { it.trim() }.filter { it.length in 2..600 && !told.containsMatchIn(it) }.take(200)
+        val lines = sentence.split(Advice.without(text)).map { it.trim() }.filter { it.length in 2..600 && !told.containsMatchIn(it) }.take(200)
         if (lines.isEmpty()) return emptyList()
         val found = LinkedHashMap<String, Proof>()
         // Six sentences at a time: what belongs to one request stands together, and a long mail does not add up unrelated words.

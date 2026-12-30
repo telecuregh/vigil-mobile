@@ -28,6 +28,9 @@ object Advice {
     private val CARD = Regex("""(?i)\b(?:bank|debit|credit|atm)\b|\bcash\b|\bcard\b""")
     private val ANY = Regex("""(?i)\b(?:pins?|codes?|otps?|passcodes?|passwords?|cvv|card|account|personal|login|credentials|security|ssn|phrase|keys?|information|details)\b""")
 
+    private val BANK_WARNING = Regex("""(?i)\bno (?:real |legitimate |genuine |reputable )?(?:bank|lender|credit union|company|support agent) (?:will |would |should |ever ){0,2}asks? (?:you )?to\b[^.!?;\n]{0,200}""")
+    private val CONTRAST = Regex("""(?i)\b(?:but|however|instead|except|unless|now please|so please)\b""")
+
     /** [text] without its advice; every other character stays where it was. The same text when it has none. */
     fun without(text: String): String {
         if (text.length < 8 || !ANY.containsMatchIn(text)) return text
@@ -38,6 +41,10 @@ object Advice {
             drop(m.range.first, end)
         } }
         listOf(KEEP, PRIVATE, NEEDLESS, HARM).forEach(::advice)
+        for (m in BANK_WARNING.findAll(text)) {
+            val end = CONTRAST.find(m.value)?.range?.first ?: m.value.length
+            drop(m.range.first, m.range.first + end)
+        }
         for (m in PROMISE.findAll(text)) if (ANY.containsMatchIn(m.value) && !Regex("(?i)^(?:if|please|you)\\b").containsMatchIn(m.value)) drop(m.range.first, m.range.last + 1)
         for (m in WARNING.findAll(text)) drop(m.range.first, m.range.last + 1)
         if (!CARD.containsMatchIn(text)) for (m in HANDOVER.findAll(text)) drop(m.range.first, m.range.last + 1)

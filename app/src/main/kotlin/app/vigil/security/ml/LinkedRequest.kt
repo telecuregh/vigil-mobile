@@ -18,16 +18,21 @@ internal object LinkedRequest {
     private val funds = Regex("""\b(?:suspicious (?:activity|transfer|transaction)|unauthori[sz]ed (?:access|payment|transfer|activity)|account (?:is |has been )?(?:compromised|at risk|breached)|fraud (?:alert|department|team))\b""")
     private val move = Regex("""\b(?:move|transfer|send|wire) (?:all |the |your |remaining |available ){0,4}(?:money|funds|savings|balance) (?:over )?(?:to|into) (?:a |our |the |this |your ){0,2}(?:temporary|protected|secure|holding|reserve|safeguarding|safety|suspense) (?:wallet|account)\b""")
 
+    private val concealmentAdvice = Regex("""\b(?:scammers?|fraudsters?|warning|beware|example|anyone|someone|they (?:say|said|told)|asked me|told me)\b""")
     private val bankingScreen = Regex("""\b(?:share your screen|start screen sharing|turn on screen sharing)\b.{0,48}\b(?:open|sign in to|log in to|show) (?:your |the )?(?:bank(?:ing)?|mobile money|wallet) (?:app|account|portal)\b""")
     fun evidence(raw: String): List<Proof> {
         val input = raw.take(16000).lowercase(Locale.ROOT).replace('’','\'').replace("\r\n","\n")
-        val current = input.substringBeforeQuote()
+        val current = Advice.without(input.substringBeforeQuote())
         val found = linkedMapOf<String, Proof>()
         for (block in paragraph.splitToSequence(current).take(80)) {
+            if (block.length <= 600 && "conceal" !in found && !concealmentAdvice.containsMatchIn(block))
+                RequestPatterns.concealment(block)?.let { found[it.id] = it }
             var previous = ""
+            var earlier = ""
             for (part in sentence.splitToSequence(block).take(100)) {
                 val line = part.trim().replace(space," ")
                 if (line.length !in 4..420 || negative.containsMatchIn(line)) {
+                    earlier = ""
                     previous = ""
                     continue
                 }
@@ -44,6 +49,8 @@ internal object LinkedRequest {
                 if (match(code,relay)) found["code"] = Proof("code","Asks you to pass along a private login code. Keep it to yourself.",true)
                 if (match(funds,move)) found["safeacct"] = Proof("safeacct","Uses a fraud warning to move money into another account. Contact your bank independently.",true)
                 if (match(bank,route)) found["reroute"] = Proof("reroute","New banking instructions redirect a payment. Verify the change using a number you already trust.",true)
+                RequestPatterns.collect("$earlier $previous".trim(), line, found)
+                earlier = previous
                 previous = line
             }
         }

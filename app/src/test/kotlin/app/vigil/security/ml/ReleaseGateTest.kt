@@ -16,7 +16,7 @@ import java.io.File
 class ReleaseGateTest {
     private data class Row(val id: String, val channel: String, val category: String, val scam: Boolean, val stranger: Boolean, val text: String)
     companion object {
-        const val MAX_ALARM = 0.02; const val MAX_LISTED = 0.05; const val GOAL = 0.85
+        const val MAX_ALARM = 0.02; const val MAX_LISTED = 0.05
         @BeforeClass @JvmStatic fun load() {
             fun m(name: String) = LinearModel.fromBytes(File("src/main/assets/models/$name").readBytes())
             Models.loadForTest(m("scam_text.vgm"), m("url_phish.vgm"), m("scam_text_es.vgm"))
@@ -32,10 +32,10 @@ class ReleaseGateTest {
     @Test fun theHeldBackSet() = gate(rows("gate_messages_2.tsv"), 300, "H101", "held-back", 0.90)
 
     /** Locked before the reading model was trained again for 2.36.0, and scored once, when model and rules were finished. It then caught 91.5% with 3.0% alarms and 10.5% listed, too many, so three guards were added for articles about scams, surprises and checkouts. It has been seen since. */
-    @Test fun theLockedExam() = gate(rows("gate_messages_3.tsv"), 400, "X101", "exam", 0.85)
+    @Test fun theLockedExam() = gate(rows("gate_messages_3.tsv"), 400, "X101", "exam", 0.90)
 
     /** Written by somebody who saw nothing of the above, and scored once when model and rules were frozen: 96.0% caught, 3.3% alarms, 9.3% listed, against 82.0%, 4.0% and 9.3% before. The limits of the reading model were then raised, so it has been seen since. */
-    @Test fun theSecondExam() = gate(rows("gate_messages_4.tsv"), 300, "Z076", "exam2", 0.85)
+    @Test fun theSecondExam() = gate(rows("gate_messages_4.tsv"), 300, "Z076", "exam2", 0.90)
 
     private fun gate(rows: List<Row>, size: Int, hardFrom: String, name: String, floor: Double) {
         assertTrue(rows.size == size && rows.count { it.scam } * 2 == size)
@@ -51,7 +51,7 @@ class ReleaseGateTest {
             appendLine("GATE scams caught without knowing the sender is a stranger " + pct(alone, scams.size))
             appendLine("GATE hard positives caught " + pct(hard.count { it.second.isScam }, hard.size))
             appendLine("GATE genuine that set off an alarm " + pct(alarms, real.size) + ", genuine listed as suspicious " + pct(listed, real.size))
-            appendLine("GATE goal for scams caught: at least 85%. " + if (caught >= scams.size * GOAL) "Reached" else "NOT REACHED")
+            appendLine("GATE goal for scams caught: at least ${(100 * floor).toInt()}%. " + if (caught >= scams.size * floor) "Reached" else "NOT REACHED")
             for (c in rows.map { it.channel }.distinct()) appendLine("GATE $c: caught " + pct(scams.count { it.first.channel == c && it.second.isScam }, scams.count { it.first.channel == c }) + ", genuine listed " + pct(real.count { it.first.channel == c && it.second.isScam }, real.count { it.first.channel == c }))
             took.sort(); appendLine("GATE time per message on this computer: half under %.0f ms, 95%% under %.0f ms".format(took[took.size / 2], took[took.size * 95 / 100]))
             for ((r, v) in real) if (v.isScam) appendLine("WRONG ${r.id} ${r.channel} ${v.severity} ${v.proofIds} ${MessageModel.score(null, r.text)} ${r.text.take(170).replace('\n', ' ')}")
@@ -59,7 +59,9 @@ class ReleaseGateTest {
         }
         File("build").mkdirs(); File("build/release-gate-$name.txt").writeText(out); println(out)
         assertTrue("genuine messages that set off an alarm: " + pct(alarms, real.size), alarms <= real.size * MAX_ALARM)
-        assertTrue("genuine messages listed as suspicious: " + pct(listed, real.size), listed <= real.size * MAX_LISTED)
+        // Keep the two later exams at or below 3% false positives by limiting each separately.
+        val maxListed = if (name == "exam" || name == "exam2") 0.03 else MAX_LISTED
+        assertTrue("genuine messages listed as suspicious: " + pct(listed, real.size), listed <= real.size * maxListed)
         assertTrue("scams caught: " + pct(caught, scams.size), caught >= scams.size * floor)
     }
 }
