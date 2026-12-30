@@ -48,29 +48,28 @@ class ModelUpdateTest {
         override fun manifest(have: Int): Reply { asked++; this.have = have; return answer }
         override fun model(version: Int, read: (InputStream, Long) -> Unit): Int { loads++; if (code == 200) read(body.inputStream(), length); return code }
     }
-    private fun server(version: Int = 2, state: String = "release", bytes: ByteArray = model) = Server(Reply(200, Signer.answer(Signer.manifest(bytes, version, words, state))), bytes)
+    private fun server(version: Int = 3, state: String = "release", bytes: ByteArray = model) = Server(Reply(200, Signer.answer(Signer.manifest(bytes, version, words, state))), bytes)
     private fun run(link: ModelLink, room: Long = 1L shl 40, old: () -> List<Float?>? = { fine }, new: (ByteArray) -> List<Float?> = { fine }, go: () -> Boolean = { true }) =
         ModelUpdater(store, link, 167, words, Signer.publicHex, BouncyCastleEd25519, rows, old, new, { room }, go).run()
     private fun nothingLeft() { assertFalse(store.part.exists()); assertFalse(File(dir, "testing").exists()) }
 
     // ---- What a manifest may say ----
-    @Test fun aSignedNewerModelIsTaken() { assertEquals(2, (decide(Signer.manifest(model, 2, words)) as Decision.Get).m.version); assertTrue(decide(Signer.manifest(model, 2, words, "trial")) is Decision.Get) }
+    @Test fun aSignedNewerModelIsTaken() { assertEquals(3, (decide(Signer.manifest(model, 3, words)) as Decision.Get).m.version); assertTrue(decide(Signer.manifest(model, 3, words, "trial")) is Decision.Get) }
     @Test fun aForgedOrAlteredManifestIsRefused() {
-        val good = Signer.manifest(model, 2, words)
-        assertEquals(Why.FORGED, why(decide(good.replace("\"version\":2", "\"version\":3"), signature = Signer.sign(good))))
+        val good = Signer.manifest(model, 3, words)
+        assertEquals(Why.FORGED, why(decide(good.replace("\"version\":3", "\"version\":4"), signature = Signer.sign(good))))
         assertEquals(Why.FORGED, why(decide(good, signature = ByteArray(64)))); assertEquals(Why.FORGED, why(decide(good, signature = ByteArray(10))))
         assertEquals("one space more", Why.FORGED, why(decide("$good ", signature = Signer.sign(good))))
         val other = "38d62dfda8693b09e79b234dcfcb880bf924744c48a99cf67b7a7085ad5c29c8"
         assertEquals(Why.FORGED, why(ModelRules.decide(Signer.answer(good), ModelState(), 167, words, other, BouncyCastleEd25519)))
     }
-    /** Made by server/src/models.ts itself, with a key that was thrown away, for the model and the word list in this app. */
+    /** Made by server/src/models.ts itself, with a key that was thrown away, for the previous model and the same word list. */
     @Test fun whatTheRealServerSendsIsUnderstood() {
         val o = Json.parseToJsonElement(File("src/test/resources/server_model_manifest.json").readText()).jsonObject
         fun ask(name: String, state: ModelState) = ModelRules.decide(o[name]!!.jsonPrimitive.content.toByteArray(), state, 167,
             ModelRules.wordsHash(File("src/main/assets/models/message_words.txt").readBytes()), o["key"]!!.jsonPrimitive.content, BouncyCastleEd25519)
-        val m = (ask("release", ModelState()) as Decision.Get).m
-        assertEquals(2, m.version); assertEquals(64, m.sha256.length); assertTrue(m.size > 1_000_000)
-        assertEquals(Decision.TakeBack(2), ask("withdrawn", ModelState(version = 2, sha256 = m.sha256, highest = 2)))
+        assertEquals(Why.OLD, why(ask("release", ModelState())))
+        assertEquals(Decision.TakeBack(2), ask("withdrawn", ModelState(version = 2, highest = 2)))
         assertEquals(Why.OLD, why(ask("release", ModelState(highest = 2))))
     }
     @Test fun anotherSignedTextIsNotAManifest() {
@@ -91,8 +90,8 @@ class ModelUpdateTest {
         assertEquals(Decision.Nothing, decide(Signer.manifest(model, 2, words, "withdrawn"), now))
     }
     @Test fun wrongWordListSizeAndApp() {
-        assertEquals(Why.OTHER_WORDS, why(decide(Signer.manifest(model, 2, "b".repeat(64)))))
-        assertEquals(Why.NEEDS_NEWER_APP, why(decide(Signer.manifest(model, 2, words, minApp = 168))))
+        assertEquals(Why.OTHER_WORDS, why(decide(Signer.manifest(model, 3, "b".repeat(64)))))
+        assertEquals(Why.NEEDS_NEWER_APP, why(decide(Signer.manifest(model, 3, words, minApp = 168))))
         for (s in listOf(-1L, 0L, 1_048_575L, 25L * 1024 * 1024 + 1)) assertEquals(Why.NOT_A_MODEL, why(decide(Signer.manifest(model, 2, words, size = s))))
         assertEquals(Why.NOT_A_MODEL, why(decide(Signer.manifest(model, 2, words, sha = "../../x"))))
     }
@@ -107,19 +106,19 @@ class ModelUpdateTest {
 
     // ---- One check, start to end ----
     @Test fun aBetterModelIsStoredAndUsed() {
-        val s = server(); assertEquals(Result.Updated(2), run(s)); nothingLeft(); assertEquals(1, s.have)
+        val s = server(); assertEquals(Result.Updated(3), run(s)); nothingLeft(); assertEquals(2, s.have)
         assertArrayEquals(model, store.take(words)!!.bytes); store.loaded()
-        assertEquals(Result.Nothing, run(s)); assertEquals(1, s.loads); assertEquals(2, s.have)
+        assertEquals(Result.Nothing, run(s)); assertEquals(1, s.loads); assertEquals(3, s.have)
         val next = model.copyOf().also { it[9] = 7 }
-        assertEquals(Result.Updated(3), run(server(3, bytes = next))); assertEquals(listOf("model-3.onnx"), dir.list()!!.filter { it.startsWith("model") })
+        assertEquals(Result.Updated(4), run(server(4, bytes = next))); assertEquals(listOf("model-4.onnx"), dir.list()!!.filter { it.startsWith("model") })
     }
     @Test fun aWithdrawnModelIsGoneAndStaysGone() {
-        run(server()); assertEquals(Result.TakenBack(2, true), run(server(state = "withdrawn"))); assertNull(store.take(words))
+        run(server()); assertEquals(Result.TakenBack(3, true), run(server(state = "withdrawn"))); assertNull(store.take(words))
         assertTrue(dir.list()!!.none { it.startsWith("model") })
-        val s = server(); assertEquals("replayed", Result.Refused(Why.OLD), run(s)); assertEquals("the one in use, not the highest seen", 1, s.have); assertEquals(Result.Nothing, run(server(state = "withdrawn")))
-        assertEquals(Result.Updated(3), run(server(3)))
+        val s = server(); assertEquals("replayed", Result.Refused(Why.OLD), run(s)); assertEquals("the one in use, not the highest seen", 2, s.have); assertEquals(Result.Nothing, run(server(state = "withdrawn")))
+        assertEquals(Result.Updated(4), run(server(4)))
     }
-    @Test fun aWithdrawalSeenFirstBlocksThatVersion() { assertEquals(Result.TakenBack(2, false), run(server(state = "withdrawn"))); assertEquals(Result.Refused(Why.OLD), run(server())) }
+    @Test fun aWithdrawalSeenFirstBlocksThatVersion() { assertEquals(Result.TakenBack(3, false), run(server(state = "withdrawn"))); assertEquals(Result.Refused(Why.OLD), run(server())) }
     @Test fun truncatedOversizedOrOtherBytesAreThrownAway() {
         val s = server()
         s.body = model.copyOf(900_000); assertEquals(Result.Refused(Why.DAMAGED), run(s)); nothingLeft()
@@ -127,7 +126,7 @@ class ModelUpdateTest {
         s.body = model + 1; assertEquals(Result.Refused(Why.DAMAGED), run(s))
         s.body = model.copyOf().also { it[500] = 1 }; assertEquals(Result.Refused(Why.DAMAGED), run(s)); nothingLeft()
         assertNull(store.take(words))
-        s.body = model; assertEquals("a bad connection is not held against it", Result.Updated(2), run(s))
+        s.body = model; assertEquals("a bad connection is not held against it", Result.Updated(3), run(s))
     }
     @Test fun anEndlessAnswerIsCutOff() {
         val s = server(); var given = 0L
@@ -143,57 +142,57 @@ class ModelUpdateTest {
     @Test fun aModelThatIsWorseIsNotTriedAgain() {
         val s = server(); assertEquals(Result.Refused(Why.WORSE), run(s, new = { List(10) { 0.99f } })); nothingLeft(); assertNull(store.take(words))
         assertEquals(Result.Refused(Why.OLD), run(s)); assertEquals(1, s.loads)
-        assertEquals(Result.Refused(Why.WORSE), run(server(3), new = { throw IllegalStateException("not a model") }))
+        assertEquals(Result.Refused(Why.WORSE), run(server(4), new = { throw IllegalStateException("not a model") }))
     }
     @Test fun aTestThatNeverEndedGetsOneMoreTry() {
-        store.begin(2)   // the process ended here
-        assertEquals(Result.Updated(2), run(server())); nothingLeft()
+        store.begin(3)   // the process ended here
+        assertEquals(Result.Updated(3), run(server())); nothingLeft()
     }
     @Test fun aModelThatBringsTheAppDownTwiceInTheTestIsNotTriedAgain() {
-        store.begin(2); store.settle(); assertEquals(1, store.state().failures)
-        store.begin(2); assertEquals(Result.Refused(Why.OLD), run(server())); nothingLeft()
-        assertEquals("a newer one starts afresh", Result.Updated(3), run(server(3)))
+        store.begin(3); store.settle(); assertEquals(1, store.state().failures)
+        store.begin(3); assertEquals(Result.Refused(Why.OLD), run(server())); nothingLeft()
+        assertEquals("a newer one starts afresh", Result.Updated(4), run(server(4)))
     }
     @Test fun aModelThatBringsTheAppDownTwiceWhileLoadingIsNotTriedAgain() {
         run(server()); assertNotNull(store.take(words))   // and the process ended before loaded()
         val second = ModelStore(dir); assertNotNull("one more try", second.take(words))   // and it ended again
-        val third = ModelStore(dir); assertNull(third.take(words)); assertNull(third.take(words)); assertEquals(2, third.state().highest)
+        val third = ModelStore(dir); assertNull(third.take(words)); assertNull(third.take(words)); assertEquals(3, third.state().highest)
         assertEquals(Result.Refused(Why.OLD), run(server()))
     }
     @Test fun stoppedOnceWhileLoadingItIsUsedTheNextTime() {
         run(server()); store.take(words); val after = ModelStore(dir); assertNotNull(after.take(words)); after.loaded()
-        assertEquals(2, ModelStore(dir).take(words)!!.version)
+        assertEquals(3, ModelStore(dir).take(words)!!.version)
     }
     @Test fun aModelThatCannotBeLoadedGetsOneMoreTry() {
         run(server()); store.take(words); assertTrue(store.failed()); assertNotNull(store.take(words)); assertFalse(store.failed())
         assertNull(store.take(words)); assertTrue(dir.list()!!.none { it.startsWith("model") }); assertEquals(Result.Refused(Why.OLD), run(server()))
     }
     @Test fun aDamagedFileIsFetchedOnceMoreAndNoOlderOneComesWithIt() {
-        fun damage() = File(dir, "model-3.onnx").let { it.writeBytes(it.readBytes().also { b -> b[77]++ }) }
-        run(server(3)); damage(); assertNull(store.take(words)); assertEquals(3, store.state().again)
-        assertEquals("an older one", Result.Refused(Why.OLD), run(server(2)))
-        assertEquals(Result.Updated(3), run(server(3))); assertEquals(3, store.take(words)!!.version); store.loaded()
-        damage(); assertNull(store.take(words)); assertEquals("twice is enough", Result.Refused(Why.OLD), run(server(3)))
-        assertEquals(Result.Updated(4), run(server(4)))
+        fun damage() = File(dir, "model-4.onnx").let { it.writeBytes(it.readBytes().also { b -> b[77]++ }) }
+        run(server(4)); damage(); assertNull(store.take(words)); assertEquals(4, store.state().again)
+        assertEquals("an older one", Result.Refused(Why.OLD), run(server(3)))
+        assertEquals(Result.Updated(4), run(server(4))); assertEquals(4, store.take(words)!!.version); store.loaded()
+        damage(); assertNull(store.take(words)); assertEquals("twice is enough", Result.Refused(Why.OLD), run(server(4)))
+        assertEquals(Result.Updated(5), run(server(5)))
     }
     @Test fun aDamagedOneThatIsWithdrawnStaysGone() {
-        run(server()); File(dir, "model-2.onnx").delete(); assertNull(store.take(words))
-        assertEquals(Result.TakenBack(2, false), run(server(state = "withdrawn"))); assertEquals(Result.Refused(Why.OLD), run(server()))
+        run(server()); File(dir, "model-3.onnx").delete(); assertNull(store.take(words))
+        assertEquals(Result.TakenBack(3, false), run(server(state = "withdrawn"))); assertEquals(Result.Refused(Why.OLD), run(server()))
     }
     @Test fun everyPaidPlanGetsModels() {
         for (t in app.vigil.security.license.Tier.entries) assertEquals(t.wire, t != app.vigil.security.license.Tier.FREE,
             app.vigil.security.license.Licensing.permits(t, app.vigil.security.license.Licensing.Feature.AI_CHECK))
     }
     @Test fun aChangedStoredFileIsDeleted() {
-        run(server()); val f = File(dir, "model-2.onnx"); f.writeBytes(model.copyOf().also { it[77]++ }); assertNull(store.take(words)); assertFalse(f.exists())
-        run(server(3)); File(dir, "model-3.onnx").delete(); assertNull(store.take(words)); assertEquals(0, store.state().version)
-        run(server(4)); assertNull("a new app with another word list", store.take("b".repeat(64))); assertEquals(4, store.state().highest)
+        run(server()); val f = File(dir, "model-3.onnx"); f.writeBytes(model.copyOf().also { it[77]++ }); assertNull(store.take(words)); assertFalse(f.exists())
+        run(server(4)); File(dir, "model-4.onnx").delete(); assertNull(store.take(words)); assertEquals(0, store.state().version)
+        run(server(5)); assertNull("a new app with another word list", store.take("b".repeat(64))); assertEquals(5, store.state().highest)
     }
     @Test fun aNewerModelInsideTheAppWins() {
-        File(dir, "state.json").writeText("""{"version":1,"sha256":"${ModelRules.sha256(model)}","size":${model.size},"words":"$words","highest":1}"""); File(dir, "model-1.onnx").writeBytes(model)
-        assertNull(store.take(words)); assertFalse(File(dir, "model-1.onnx").exists())
+        File(dir, "state.json").writeText("""{"version":2,"sha256":"${ModelRules.sha256(model)}","size":${model.size},"words":"$words","highest":2}"""); File(dir, "model-2.onnx").writeBytes(model)
+        assertNull(store.take(words)); assertFalse(File(dir, "model-2.onnx").exists())
     }
-    @Test fun aBrokenStateFileMeansTheBuiltInModel() { dir.mkdirs(); File(dir, "state.json").writeText("{\"vers"); assertNull(store.take(words)); assertEquals(Result.Updated(2), run(server())) }
+    @Test fun aBrokenStateFileMeansTheBuiltInModel() { dir.mkdirs(); File(dir, "state.json").writeText("{\"vers"); assertNull(store.take(words)); assertEquals(Result.Updated(3), run(server())) }
     @Test fun noRoomNoWifiNoConnection() {
         val s = server(); assertEquals(Result.Later, run(s, room = 5_000_000)); assertEquals(0, s.loads)
         assertEquals("metered from the start", Result.Later, run(s, go = { false })); assertEquals("not even asked", 1, s.asked)
@@ -201,11 +200,11 @@ class ModelUpdateTest {
         val off = object : ModelLink { override fun manifest(have: Int): Reply = throw IOException("off"); override fun model(version: Int, read: (InputStream, Long) -> Unit) = 0 }
         assertEquals(Result.Later, run(off)); assertEquals("the built-in model can't be loaded now", Result.Later, run(s, old = { null }))
         assertEquals("too little memory", Result.Later, run(s, new = { throw OutOfMemoryError() })); nothingLeft()
-        assertEquals("none of that was held against it", Result.Updated(2), run(s))
+        assertEquals("none of that was held against it", Result.Updated(3), run(s))
     }
     @Test fun aFullDiskWhileWritingKeepsTheOldModel() {
         run(server()); File(dir, "new.part").mkdir(); File(dir, "new.part/x").writeText("x")   // nothing can be written there
-        assertEquals(Result.Later, run(server(3))); assertEquals(2, store.take(words)!!.version)
+        assertEquals(Result.Later, run(server(4))); assertEquals(3, store.take(words)!!.version)
     }
 
     @Test fun oneMissIsAllowedAndNoNewFalseAlarm() {
@@ -247,10 +246,10 @@ class ModelCheckTest {
                 override fun manifest(have: Int) = Reply(200, Signer.answer(Signer.manifest(b, v, words)))
                 override fun model(version: Int, read: (InputStream, Long) -> Unit): Int { read(b.inputStream(), b.size.toLong()); return 200 }
             }, 167, words, Signer.publicHex, BouncyCastleEd25519, rows, { ModelUpdate.scores(bytes, list, rows) }, { ModelUpdate.scores(it, list, rows) }, { 1L shl 40 }, { true }).run()
-            assertEquals("not a model at all", Result.Refused(Why.WORSE), run(ByteArray(1_100_000) { 8 }, 2))
-            assertEquals("cut in half", Result.Refused(Why.WORSE), run(bytes.copyOf(bytes.size / 2), 3))
+            assertEquals("not a model at all", Result.Refused(Why.WORSE), run(ByteArray(1_100_000) { 8 }, 3))
+            assertEquals("cut in half", Result.Refused(Why.WORSE), run(bytes.copyOf(bytes.size / 2), 4))
             // The same network with a remark at the end of the file: other bytes, a model that works.
-            assertEquals(Result.Updated(4), run(bytes + byteArrayOf(0x32, 2, 'v'.code.toByte(), '4'.code.toByte()), 4))
+            assertEquals(Result.Updated(5), run(bytes + byteArrayOf(0x32, 2, 'v'.code.toByte(), '4'.code.toByte()), 5))
             MessageModel.Reader(store.take(words)!!.bytes, list).use { assertTrue(it.passes()) }
         } finally { dir.deleteRecursively() }
     }

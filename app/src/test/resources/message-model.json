@@ -23,7 +23,7 @@
    1012,
    102
   ],
-  "p": 0.984
+  "p": 0.987
  },
  {
   "text": "Subject: Your mailbox is full\nDear user, verify sam@acme.org now at http://mail-acme.xyz/login or lose access.",
@@ -54,7 +54,7 @@
    1012,
    102
   ],
-  "p": 0.983
+  "p": 0.986
  },
  {
   "text": "hey are we still on for lunch tomorrow at 1? Call me at (202) 555-0101",
@@ -79,7 +79,7 @@
    5677,
    102
   ],
-  "p": 0.013
+  "p": 0.015
  },
  {
   "text": "Hello, this is Officer Brown from Social Security. Due to suspicious activity we are forced to suspend your number. Press 1 to speak to an agent.",
@@ -117,7 +117,7 @@
    1012,
    102
   ],
-  "p": 0.984
+  "p": 0.987
  },
  {
   "text": "Subject: Your receipt\nHi Eimear, thanks for ordering. Total €10.10, order #20411223. Café Zoë",
@@ -152,7 +152,7 @@
    11199,
    102
   ],
-  "p": 0.011
+  "p": 0.013
  },
  {
   "text": "Thіs is Chаse Bаnk. Yоur acc​ount is lосked, click the link now to restore it.",
@@ -178,6 +178,6 @@
    1012,
    102
   ],
-  "p": 0.983
+  "p": 0.987
  }
 ]

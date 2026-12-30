@@ -53,7 +53,7 @@ internal data class ModelState(val version: Int = 0, val sha256: String = "", va
 /** Every decision about a newer model. Kept apart from the phone, so it can be tested. */
 internal object ModelRules {
     /** The model inside this app. Raise it when ml/message ships a new one: it then wins over an older one from the server. */
-    const val BUNDLED_VERSION = 1
+    const val BUNDLED_VERSION = 2
     const val KIND = "vigil-message-model"
     const val MIN_SIZE = 1024L * 1024
     const val MAX_SIZE = 25L * 1024 * 1024
