@@ -711,6 +711,24 @@ internal object ScamReasoner {
 
     private fun asked(rx: Regex, c: String) = rx.findAll(c).any { m -> !NEGATED.containsMatchIn(c.substring(maxOf(0, m.range.first - 40), m.range.first)) }
 
+    // The catalogue's sales line and its mailing preferences are unrelated.
+    // Only discount the footer when every call instruction precedes it and
+    // there is no billing language elsewhere.
+    private val newsletterChoice = Regex("""\bif you (?:want|wish|would like) to cancel (?:your |a )?subscription to (?:this|our|the) newsletter\b""")
+    private val salesCopy = Regex("""\b(?:to order (?:your |a )?copy|sample chapter|table of contents)\b""")
+    private val billing = Regex("""\b(?:charg\w*|debit\w*|payment\w*|invoice\w*|renew\w*|refund\w*|bill\w*|dispute|urgent\w*|immediately|unauthori[sz]ed|transaction\w*|avoid|fraud|purchase\w*)\b""")
+    private fun catalogue(c: String): Boolean {
+        val footer = newsletterChoice.find(c) ?: return false
+        val before = c.substring(0, footer.range.first)
+        val after = c.substring(footer.range.last + 1)
+        val sales = salesCopy.find(before) ?: return false
+        return calledUnofficial(before.substring(sales.range.last + 1)).isNotEmpty() &&
+            !CALLED_NUMBER.containsMatchIn(digitsFixed(before.takeLast(100))) &&
+            !billing.containsMatchIn(c) && !CHARGE.containsMatchIn(before) &&
+            !CHARGE.containsMatchIn(after) && unofficialPhones(after).isEmpty() &&
+            !Regex("""\b(?:call|dial|phone|contact)\b""").containsMatchIn(after)
+    }
+
     /** Every proof found in the message (already canonical: see [Canon]). */
     fun reason(c: String, urls: List<UrlVerdict>, ctx: ReasonContext = ReasonContext(), p: String = c): List<Proof> {
         val out = ArrayList<Proof>()
@@ -720,7 +738,7 @@ internal object ScamReasoner {
         val called = calledUnofficial(c)
         if (!doc) government(c, urls, ctx)?.let { out += it }
         if (!doc) brandLink(c, p, urls, ctx)?.let { out += it }
-        if (called.isNotEmpty() && CHARGE.containsMatchIn(c) && MONEY_CTX.containsMatchIn(c)) {
+        if (called.isNotEmpty() && CHARGE.containsMatchIn(c) && MONEY_CTX.containsMatchIn(c) && !catalogue(c)) {
             // In a verified company email the charge text is only proof when it sits in a field anyone can write (an invoice note).
             val strong = !ctx.senderTrusted || INVOICE_ABUSE.containsMatchIn(c)
             // A cancellation policy and an optional contact do not establish a disputed charge.

@@ -55,8 +55,8 @@ def body(raw):
     return ' '.join((str(message.get('subject', '')) + '. ' + text).split())
 
 
-def sample():
-    for group, digest in ARCHIVES.items():
+def messages(archives):
+    for group, digest in archives.items():
         path = Path(__file__).resolve().parents[2] / 'ml/data/external-check' / ('20030228_' + group + '.tar.bz2')
         if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError('Unexpected archive version')
@@ -68,5 +68,19 @@ def sample():
                 text = body(archive.extractfile(item).read())
                 if 30 <= len(text) <= 4000:
                     messages[hashlib.sha256(text.encode()).digest()] = text
-        for key in sorted(messages)[:250]:
-            yield ('archive', group, 'email', 0, messages[key])
+        yield group, messages
+
+
+def sample():
+    for group, texts in messages(ARCHIVES):
+        for key in sorted(texts)[:250]:
+            yield ('archive', group, 'email', 0, texts[key])
+
+
+def comparison():
+    # Exclude exact duplicates from both development archives, including unused rows.
+    seen = {key for _, texts in messages(ARCHIVES) for key in texts}
+    extra = {'easy_ham': '2b7b65904bcfcc31d2b5f51946f2d261370b257402cbbd62930b46ab83367438'}
+    for group, texts in messages(extra):
+        for key in sorted(texts.keys() - seen):
+            yield ('comparison', group, 'email', 0, texts[key])

@@ -502,7 +502,9 @@ object ScamAnalyzer {
     private val BANK_CALL = Regex("""(call|contact|phone|ring)( us| our| the| fraud| security)?$GAP{0,40}(on|at|immediately|now|urgently|asap)?$GAP{0,20}\+?\d[\d ()-]{6,}""")
     private val BANK_ALERT = Regex("""(suspicious|unauthori[sz]ed|unusual|fraud(ulent)?|locked|suspended|declined|compromised)$GAP{0,60}(activity|transaction|charge|payment|purchase|sign-?in|login|account|card)|(payment|purchase|charge|transaction) of [$]?\d""")
     private val SEED_PHRASE = Regex("""(seed phrase|recovery phrase|secret recovery|(12|24)[- ]word|private key|mnemonic)""")
-    private val SEED_ASK = Regex("""\b(send|share|enter|provide|verify|confirm|type|submit|reply|paste|sync|validate)\b""")
+    private val SEED_ASK = Regex("""\b(send|share|enter|provide|verify|confirm|type|submit|reply|paste|sync|validate|upload|disclose|reveal)\b""")
+    private val localSigning = Regex("""\bsign (?:it|the (?:file|document|message|release)) (?:using|with) your private key(?=[.!?](?:\s|$)|$)""")
+    private val secretDisclosure = Regex("""\b(?:send|share|enter|provide|submit|reply|paste|upload|disclose|reveal|forward|email|give)\b[^.!?]{0,36}\b(?:it|(?:the|your|that|this) key(?! (?:info|id|size|type|fingerprint)\b)|secret|phrase)\b""")
     private val OVERPAY = Regex("""(overpaid|over-paid|overpayment|sent (you )?too much|paid (you )?too much|extra [$]?\d)[^\n]{0,120}(refund|send back|return|difference|wire|zelle|cash ?app|venmo|gift ?card)|(refund|send back|return|wire)[^\n]{0,40}(the )?(difference|excess|extra)""")
     private val INCOME_BRAG = Regex("""\b(i|we|my (team|mentor|uncle|aunt|friend|teacher|analyst))( just)? (make|made|earn|earned|get|got|profit|profited|turned)$GAP{0,30}\d+ ?%$GAP{0,25}(daily|weekly|monthly|a week|per week|a day|per day|a month|per month|every week|every day)""")
     private val PRIZE = Regex("""(you('ve| have)? (won|been selected|are selected|were selected)|congratulations|you are a winner|reward(s)? (is |are )?waiting|exclusive (gift|reward|offer))$GAP{0,120}(survey|claim|gift|prize|iphone|reward|voucher|free)|(complete|take|answer)( a| the| our| this)? (short )?survey$GAP{0,80}(win|prize|gift|reward|iphone|voucher)""")
@@ -708,7 +710,9 @@ object ScamAnalyzer {
         urls.filter { it.reputationTier != "TRUSTED" && it.reputationTier != "KNOWN" }.firstNotNullOfOrNull { u -> wrapsBrand(u.host)?.let { u to it } }
             ?.let { (u, b) -> add("brandlink", "Link ${u.displayHost} imitates $b but isn't $b's real website", true) }
         if (BANK_CALL.containsMatchIn(low) && BANK_ALERT.containsMatchIn(low) && !onlyOfficialNumbers(low)) add("bankcall", "Fake bank alert telling you to call a number about a charge or locked account", true)
-        if (SEED_PHRASE.containsMatchIn(low) && SEED_ASK.containsMatchIn(low)) add("seed", "Asks for your wallet seed phrase or private key", true)
+        if (SEED_PHRASE.containsMatchIn(low) && SEED_ASK.containsMatchIn(low) &&
+            (SEED_PHRASE.containsMatchIn(localSigning.replace(low, " ")) || secretDisclosure.containsMatchIn(low)))
+            add("seed", "Asks for your wallet seed phrase or private key", true)
         if (OVERPAY.containsMatchIn(low)) add("overpay", "Overpayment story asking you to send the difference back", true)
         if (INCOME_BRAG.containsMatchIn(low)) add("incomebrag", "Brags about huge weekly or daily returns (investment-scam opener)", true)
         if (PRIZE.containsMatchIn(low) && untrustedLinks.isNotEmpty()) add("prize", "Prize or survey reward pushed through a link that doesn't belong to a real company", true)

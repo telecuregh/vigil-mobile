@@ -93,7 +93,10 @@ def score(batch):
 
 
 if __name__ == '__main__':
-    if '--with-archive' in sys.argv[2:]:
+    if '--comparison' in sys.argv[2:]:
+        from archive_mail import comparison
+        rows = list(comparison())
+    elif '--with-archive' in sys.argv[2:]:
         from archive_mail import sample as archive_sample
         rows = list(sample()) + list(archive_sample())
     elif '--archive' in sys.argv[2:]:

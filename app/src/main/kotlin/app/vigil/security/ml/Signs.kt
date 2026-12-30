@@ -22,6 +22,10 @@ internal object Signs {
     }
     private val TROUBLE = Regex("""(?i)\b(?:account|mailbox|mail ?box|e-?mails?|in-?box|password|storage|quota|card|payment|invoice|parcel|package|delivery|shipment|subscription|membership|profile|online access|access|wallet|messages?|mails?|tax|return|refund|benefits?|domain|session|server)\b[^.!?\n]{0,60}\b(?:suspend\w*|block\w*|lock\w*|restrict\w*|limit(?:ed)?|expir\w*|disabl\w*|deactivat\w*|terminat\w*|clos(?:ed|ure)|on hold|held|fail\w*|undeliver\w*|not (?:been )?deliver\w*|pending|full|exceed\w*|declin\w*|overdue|unusual|unrecogni[sz]ed|unauthori[sz]ed|suspicious|problem|issue|error|outstanding|due to expire|deletion|delet(?:ed|ion)|shut ?down)\b|\b(?:suspend\w*|block(?:ed|ing)|lock(?:ed|ing)|restrict\w*|expir\w*|disabl\w*|deactivat\w*|terminat\w*|fail(?:ed|ure)|undeliver\w*|pending|unusual|unrecogni[sz]ed|unauthori[sz]ed|suspicious|\d+ (?:new |incoming |pending |unread )?(?:mails?|messages?|emails?|documents?|files?))\b[^.!?\n]{0,60}\b(?:account|mailbox|e-?mails?|in-?box|password|storage|card|payment|parcel|package|delivery|messages?|mails?|access|sign-?in|log-?in|activity|transaction|document|files?|quarantine\w*)\b|\b(?:quota|storage)\b[^.!?\n]{0,40}\b(?:reached|low|used|\d+ ?%)|\brunning out of (?:storage|space)\b|\b(?:unauthori[sz]ed|unrecogni[sz]ed|recent|new|suspicious) (?:sign-?in|log-?in|device|charge|payment)\b|\b(?:cancell?ation|termination|closure|deletion) request\b|\binfected|malware|virus(?:es)? (?:detected|found)|trouble with your\b""")
     private val ACT = Regex("""(?i)\b(?:verif\w+|confirm|validat\w+|re-?validat\w+|updat\w+|upgrad\w+|re-?activat\w+|activat\w+|restor\w+|retriev\w+|releas\w+|unlock|recover|keep|retain|review|resolve|log ?in|sign ?in|re-?authenticate|authenticate|renew|re-?confirm|re-?schedule|complete|submit|provide)\b[^.!?\n]{0,50}\b(?:account|identity|mailbox|e-?mail|in-?box|password|details|information|payment|billing|credentials?|access|messages?|mails?|delivery|address|card|ownership|storage|quota|form|document|same|activity|here|below|now)\b""")
+    // "Release" and "updates" can describe software rather than a request.
+    // Preserve offsets for highlights and re-check every other action verb.
+    private val descriptive = Regex("""(?i)\b(?:(?:major|minor|stable|software|maintenance|new) release (?:and )?(?:now )?(?:supports|includes|contains|fixes)\b|(?:instant|automatic|regular) updates to keep (?:site|product|the website's) information (?:fresh|current|up to date)\b|(?:we were|i was) trying to verify (?:the )?(?:client|server)'s identity\b|version \d+(?:\.\d+){1,3} updates (?:all|the) components\b)""")
+    private fun actionText(text: String) = descriptive.replace(text) { " ".repeat(it.value.length) }
     /** Money, a gift card or a code to be sent. */
     private val HAND = Regex("""(?i)\b(?:send|pay|deposit|transfer|wire|buy|purchase|forward|return)\b[^.!?\n]{0,50}(?:\b(?:money|remainder|rest|fees?|amount|balance|difference|gift ?cards?|codes?|bitcoin|btc|usdt|crypto|zelle|cash ?app|venmo|western union|moneygram|check|cheque)\b|[$\u20AC\u00A3\u20B9]\s?\d)""")
     private val WRITE = Regex("""(?i)\b(?:contact|write|e-?mail|reply|reach|message|respond)\b[^.!?\n]{0,60}[\w.+-]+@[\w-]+\.[a-z]{2,}""")
@@ -52,7 +56,7 @@ internal object Signs {
         val text = Advice.without(UNSEEN.replace(raw.take(MAX), ""))
         val foreign = urls.any { u -> !UrlAnalyzer.isPrivateHost(u.host) && u.reputationTier == "UNKNOWN" && (senderDomain.isBlank() || UrlFeaturizer.registeredDomain(u.host) != senderDomain) }
         val story = storyText(text)
-        val act = ACT.containsMatchIn(text); val click = CLICK.containsMatchIn(text)
+        val act = ACT.containsMatchIn(actionText(text)); val click = CLICK.containsMatchIn(text)
         return buildSet {
             if (act || click && foreign || NUMBER.containsMatchIn(text) || HAND.containsMatchIn(text) || WRITE.containsMatchIn(text)) add(Kind.WANT)
             if (TROUBLE.containsMatchIn(story)) add(Kind.TROUBLE) else if (PRIZE.containsMatchIn(story)) add(Kind.PRIZE) else if (MONEY.containsMatchIn(text)) add(Kind.MONEY)
@@ -66,7 +70,7 @@ internal object Signs {
 
     /** For the proof page: where the words of a sign stand. */
     fun words(id: String, text: String): List<IntRange> = Advice.without(text).let { t -> when (id) {
-        "sign-want" -> HAND.findAll(t) + ACT.findAll(t) + CLICK.findAll(t) + NUMBER.findAll(t) + WRITE.findAll(t)
+        "sign-want" -> HAND.findAll(t) + ACT.findAll(actionText(t)) + CLICK.findAll(t) + NUMBER.findAll(t) + WRITE.findAll(t)
         "sign-story" -> storyText(t).let { story -> TROUBLE.findAll(story).ifEmpty { PRIZE.findAll(story) }.ifEmpty { MONEY.findAll(t) } }
         "sign-push" -> PUSH.findAll(t)
         "sign-who" -> GREET.findAll(t)

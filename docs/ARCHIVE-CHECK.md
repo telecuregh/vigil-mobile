@@ -1,5 +1,28 @@
 # Vigil Android email evaluation
 
+## Android 2.42.1 compared with 2.42.0
+
+Vigil now distinguishes software descriptions from requests to act, a sales contact from a separate newsletter cancellation option, and signing a document from disclosing a private key. Tests include messages with both a description and a demand. Link checks, model weights and thresholds are unchanged.
+
+| Measure | 2.42.0 | 2.42.1 |
+|---|---:|---:|
+| Development archive flagged | 103/361 | 102/361 |
+| Development high or critical | 16/361 | 12/361 |
+| Development even positions flagged | 51/180 | 50/180 |
+| Additional comparison flagged | 431/2,362 | 431/2,362 |
+| Additional high or critical | 25/2,362 | 25/2,362 |
+| Simulated phishing detected | 991/1,000 | 991/1,000 |
+| Simulated ordinary email flagged | 38/1,000 | 38/1,000 |
+| Ordinary SMS flagged | 1/500 | 1/500 |
+
+The original archive shows four fewer high or critical alerts and one fewer overall warning. High and critical alerts are included in the totals. The larger comparison shows **no aggregate improvement**. The results support a narrow correction to how Vigil explains particular requests. They do not establish better overall accuracy on contemporary mail. All 2,781 Android unit tests passed.
+
+## Additional comparison archive
+
+For a separate check, download Apache's [easy_ham](https://spamassassin.apache.org/old/publiccorpus/20030228_easy_ham.tar.bz2) to the same ignored directory as the two archives listed below. Run `tools/message-eval/run.sh --comparison`. This mode requires all three archives. It excludes exact matches with the eligible text of both development archives before scoring all remaining messages. The SHA-256 checks cover the compressed files.
+
+Only aggregate results from this additional archive informed the comparison. The same topics, correspondents or mailing lists can recur across the collections. Exact text matching does not remove all such overlaps. The labels describe spam status, not present-day safety of links.
+
 ## Android 2.42.0 compared with cbd4c43
 
 Vigil now checks whether an email address records where a newsletter was sent. It requires publication context and subscription controls, then checks the remaining wording for requests. A technical discussion can contain several references. Both checks reject risky destinations and redirects. Adding the default HTTP scheme to a bare domain alone does not count as a redirect.
