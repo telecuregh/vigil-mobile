@@ -1,0 +1,34 @@
+name: Vigil iPhone checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ios/**']
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          lfs: false
+      - name: Verify Xcode and iOS SDK
+        run: |
+          xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          test "${sdk%%.*}" -ge 26
+          plutil -lint ios/Vigil/PrivacyInfo.xcprivacy
+      - name: Compile unsigned iPhone release
+        run: |
+          xcodebuild -quiet -project ios/Vigil.xcodeproj -scheme Vigil -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Vigil" \
+            CODE_SIGNING_ALLOWED=NO build
+          test -f "$RUNNER_TEMP/Vigil/Build/Products/Release-iphoneos/Vigil.app/PrivacyInfo.xcprivacy"
+      - name: Test message and link checks
+        if: always()
+        run: |
+          xcrun --sdk macosx swiftc ios/Vigil/Inspection.swift ios/Tests/main.swift -o "$RUNNER_TEMP/checks"
+          "$RUNNER_TEMP/checks"
