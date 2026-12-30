@@ -59,7 +59,7 @@ a parent and moves to the Play edition, the parent is told that the reports ende
 Paste the text in the quotes.
 
 ### Privacy policy, sign-in details, ads, audience, health
-- Privacy policy: `https://vigil.getonthejob.com/privacy`. Data deletion: `https://vigil.getonthejob.com/delete-account`, and in the app More, Delete my data.
+- Privacy policy: `https://vigil.holysteps.org/privacy`. Data deletion: `https://vigil.holysteps.org/delete-account`, and in the app More, Delete my data.
 - Ads: **No**.
 - Target audience: **18 and over**. Do not select any age under 18: Vigil is for adults who set limits on a child's phone, and
   choosing children brings in the Families rules, under which an app aimed at children may not ask for location ([permissions policy](https://support.google.com/googleplay/android-developer/answer/16558241?hl=en)).

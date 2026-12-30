@@ -6,6 +6,7 @@
         <trust-anchors><certificates src="system" /></trust-anchors>
     </base-config>
     <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">vigil.holysteps.org</domain>
         <domain includeSubdomains="false">vigil.getonthejob.com</domain>
         <trust-anchors><certificates src="system" /></trust-anchors>
         <!-- Pinned to Let's Encrypt's roots (the CA vigil.getonthejob.com uses): a certificate from any other CA, even one the

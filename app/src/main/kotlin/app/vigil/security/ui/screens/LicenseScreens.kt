@@ -85,7 +85,7 @@ fun Paywall(feature: Licensing.Feature) {
         SectionCard("Business and Enterprise") {
             Bullet("Seat-based licenses for teams and organizations"); if (app.vigil.security.edition.Edition.FULL) Bullet("Central console: policy, audit log, admin two-factor sign-in")
             Bullet("Verified business caller ID for your company's calls"); Bullet("Priority onboarding and support")
-            if (canBuy) OutlinedButton({ open(BuildConfig.ENTERPRISE_URL + "/contact-sales") }, Modifier.fillMaxWidth()) { Text("Talk to sales") }
+            if (canBuy) OutlinedButton({ open(BuildConfig.WEBSITE_URL + "/contact-sales") }, Modifier.fillMaxWidth()) { Text("Talk to sales") }
         }
 
         Text("Have a code or QR? Scan or type it below. Activating needs the internet once; after that your plan works offline. No account needed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

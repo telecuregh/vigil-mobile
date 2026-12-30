@@ -76,7 +76,7 @@ private fun isVigilAutofillSelected(ctx: Context): Boolean = try {
 /** Vigil's own pages on the web, the same ones the stores link to. */
 internal enum class LegalPage(val title: String, val path: String) {
     PRIVACY("Privacy policy", "/privacy"), TERMS("Terms", "/terms"), DELETE("How to delete your data", "/delete-account");
-    val url: String get() = BuildConfig.ENTERPRISE_URL + path
+    val url: String get() = BuildConfig.WEBSITE_URL + path
 }
 
 /** Links to [pages]. Opens the browser; says the address when there is none. */
@@ -756,10 +756,10 @@ fun MoreScreen(nav: NavHostController, settings: Boolean = false) {
                     SettingsRow(
                         icon = Icons.Outlined.Email,
                         title = "Contact support",
-                        subtitle = "support@vigil.getonthejob.com",
+                        subtitle = "vigil@getonthejob.com",
                         tint = Color(0xFF26A69A).readable(),
                     ) {
-                        ctx.safeStart(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:support@vigil.getonthejob.com"))
+                        ctx.safeStart(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:vigil@getonthejob.com"))
                             .putExtra(Intent.EXTRA_SUBJECT, "Vigil support (v${app.vigil.security.BuildConfig.VERSION_NAME})"))
                     }
                 }

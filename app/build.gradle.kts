@@ -128,7 +128,8 @@ android {
         // this constant means every license the server issues silently fails to verify in the app.
         buildConfigField("String", "LICENSE_PUBKEY_HEX", "\"50eb988677ef83815ed52772476662c3e134c69000eddac30b2a61d8fda1da81\"")
         // Where "Buy" buttons send people — the real Amdan checkout page for this deployment.
-        buildConfigField("String", "PURCHASE_URL", "\"https://vigil.getonthejob.com/pricing\"")
+        buildConfigField("String", "WEBSITE_URL", "\"https://vigil.holysteps.org\"")
+        buildConfigField("String", "PURCHASE_URL", "\"https://vigil.holysteps.org/pricing\"")
         // SHA-256 of the release signing certificate — IntegrityGuard checks this at runtime
         // to detect repackaging. Get it with: keytool -printcert -jarfile app-release.apk | grep SHA-256
         // then lowercase and remove colons. Set to "" to skip the check during development.
