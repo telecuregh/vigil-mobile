@@ -93,6 +93,25 @@ def merged_from_sources(root):
     return main
 
 
+def service_types(value):
+    # bundletool prints the compiled Android flags, while source XML uses names.
+    if not value:
+        return set()
+    if value.startswith('0x') or value.isdecimal():
+        bits = int(value, 16 if value.startswith('0x') else 10)
+        names = set()
+        for flag, name in ((0x08, 'location'), (0x20, 'mediaProjection'),
+                           (0x80, 'microphone'), (0x800, 'shortService'),
+                           (0x40000000, 'specialUse')):
+            if bits & flag:
+                names.add(name)
+                bits &= ~flag
+        if bits or not names:
+            names.add(hex(bits))
+        return names
+    return set(value.split('|'))
+
+
 def check_manifest(m, where, docs):
     asked = {}
     for tag in ('uses-permission', 'uses-permission-sdk-23'):
@@ -121,8 +140,9 @@ def check_manifest(m, where, docs):
         kind = n.get(A + 'foregroundServiceType')
         # WorkManager's own service is listed by the library and used only for long-running work, which Vigil has none of.
         # shortService is the fallback a service takes when Android refuses its real type, so it does not die.
-        real = '|'.join(t for t in kind.split('|') if t != 'shortService') if kind else kind
-        if kind and name != 'androidx.work.impl.foreground.SystemForegroundService' and fgs.get(name) != real:
+        real = service_types(kind) - {'shortService'}
+        if (kind or name in fgs) and name != 'androidx.work.impl.foreground.SystemForegroundService' and (
+                name not in fgs or service_types(fgs[name]) != real):
             errors.append(f'{where}: {name} runs as "{kind}", expected {fgs.get(name) or "no foreground type"}')
         if name.startswith(PKG) and kind and name.rsplit('.', 1)[1] not in docs:
             errors.append(f'docs/PLAY-STORE.md does not mention the foreground service {name.rsplit(".", 1)[1]}')
@@ -219,11 +239,14 @@ def check_docs(docs):
 
 def check_mapping(path):
     kept = {}
-    for line in Path(path).read_text().splitlines():
-        m = re.match(r'(\S+) -> (\S+):$', line)
-        # R8 lists a class it removed after inlining it under this name.
-        if m and not m[2].startswith('R8$$REMOVED'):
-            kept[m[1]] = m[2]
+    with Path(path).open() as mapping:
+        for line in mapping:
+            if line.startswith((' ', '#')):
+                continue
+            m = re.match(r'(\S+) -> (\S+):$', line)
+            # R8 lists a class it removed after inlining it under this name.
+            if m and not m[2].startswith('R8$$REMOVED'):
+                kept[m[1]] = m[2]
     if not any(k.startswith(PKG) for k in kept):
         return errors.append(f'{path}: no Vigil classes in it, so it proves nothing')
     for c in GONE_CLASSES:

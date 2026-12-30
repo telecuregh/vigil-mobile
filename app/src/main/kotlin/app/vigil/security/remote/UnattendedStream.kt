@@ -53,24 +53,17 @@ object UnattendedStream {
     private val stopFlag = AtomicBoolean(false)
     private val exec = Executors.newSingleThreadExecutor()
     private const val NOTICE_ID = app.vigil.security.core.NoticeIds.REMOTE_UNATTENDED
-    /** Vigil's own preferences file for the helpers approved on this phone (never the shared Prefs). */
-    private const val FILE = "remote_unattended_local"
-
     fun supported() = Build.VERSION.SDK_INT >= 30 && RemoteControlService.isOn()
 
     // ---- the helpers the owner approved on THIS phone ------------------------------------------------------------------
-    private fun store(ctx: Context) = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-    fun approvals(ctx: Context): List<RemoteHelpRules.Approval> = RemoteHelpRules.decodeApprovals(store(ctx).getString("list", null))
+    fun approvals(ctx: Context): List<RemoteHelpRules.Approval> = RemoteHelpRules.decodeApprovals(HelperApprovals.store(ctx).getString("list", null))
     /** Called when the owner switches a helper on (or confirms it again) on this phone's Remote help screen. */
     fun approveLocally(ctx: Context, helperId: Long, name: String, control: Boolean) {
-        store(ctx).edit().putString("list", RemoteHelpRules.encodeApprovals(RemoteHelpRules.approve(approvals(ctx), helperId, name, control, System.currentTimeMillis()))).apply()
+        HelperApprovals.store(ctx).edit().putString("list", RemoteHelpRules.encodeApprovals(RemoteHelpRules.approve(approvals(ctx), helperId, name, control, System.currentTimeMillis()))).apply()
     }
     fun revokeLocally(ctx: Context, helperId: Long) {
-        store(ctx).edit().putString("list", RemoteHelpRules.encodeApprovals(RemoteHelpRules.revoke(approvals(ctx), helperId))).apply()
+        HelperApprovals.store(ctx).edit().putString("list", RemoteHelpRules.encodeApprovals(RemoteHelpRules.revoke(approvals(ctx), helperId))).apply()
     }
-
-    /** The approvals name phones by the number the server gave them, so they mean nothing on another server. */
-    fun revokeAll(ctx: Context) { store(ctx).edit().remove("list").commit() }
 
     fun stop(ctx: Context) {
         stopFlag.set(true)
@@ -234,4 +227,13 @@ object UnattendedStream {
         latch.await(3, TimeUnit.SECONDS)
         return out
     }
+}
+
+// Clear stale approvals on a server change even after moving to the Play edition.
+object HelperApprovals {
+    /** Vigil's own preferences file for the helpers approved on this phone (never the shared Prefs). */
+    private const val FILE = "remote_unattended_local"
+
+    internal fun store(ctx: Context) = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    fun revokeAll(ctx: Context) { HelperApprovals.store(ctx).edit().remove("list").commit() }
 }

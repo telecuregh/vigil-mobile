@@ -169,7 +169,7 @@ object EnterpriseClient {
      * approved by its numbers do not go along.
      */
     private fun useServer(ctx: Context, url: String) {
-        if (!ServerTrust.same(url, Prefs.orgUrl)) { Prefs.orgToken = ""; app.vigil.security.remote.UnattendedStream.revokeAll(ctx) }
+        if (!ServerTrust.same(url, Prefs.orgUrl)) { Prefs.orgToken = ""; app.vigil.security.remote.HelperApprovals.revokeAll(ctx) }
         Prefs.orgUrl = url
     }
 

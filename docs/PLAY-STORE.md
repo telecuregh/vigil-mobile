@@ -1,12 +1,12 @@
 # Vigil on Google Play: what the edition contains and what to declare
 
-Checked against Google's pages on December 23, 2026. Google decides each review by hand, so nothing here promises approval.
+Review the current Google Play declarations before each submission. Passing local checks cannot guarantee approval.
 Do not call Vigil an antivirus anywhere: not in the listing, the forms, the screenshots or replies to reviewers.
 There is no malware engine and no lab test behind that word.
 
 **Before every Play release**
 ```
-VIGIL_PLAY_CERT_SHA256=<Play app signing SHA-256> ./store-release.sh    # builds, then runs the audit on the built file
+tools/prepare-play-beta.sh                                             # see README.md for required local settings
 python3 tools/audit-play.py                                             # source and docs only, any time
 python3 tools/audit-play.py --built                                     # after ./gradlew :app:bundlePlay -PplayCert=...
 ```

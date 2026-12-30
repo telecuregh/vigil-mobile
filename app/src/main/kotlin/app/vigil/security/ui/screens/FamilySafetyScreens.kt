@@ -101,7 +101,7 @@ fun DrivingScreen() {
     var metric by remember { mutableStateOf(app.vigil.security.core.Prefs.unitsMetric) }
     var mayText by remember { mutableStateOf(app.vigil.security.sos.SosManager.hasPermissions(ctx)) }
     val sms = app.vigil.security.ui.rememberPermissionAsk { mayText = app.vigil.security.sos.SosManager.hasPermissions(ctx) }
-    val members by app.vigil.security.family.FamilyLocationStore.members.collectAsState()
+    val members = if (app.vigil.security.edition.Edition.FULL) app.vigil.security.family.FamilyLocationStore.members.collectAsState().value else emptyList()
     val lock = app.vigil.security.parental.rememberParentalLock()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Driving safety", modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)

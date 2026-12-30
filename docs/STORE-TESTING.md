@@ -20,6 +20,10 @@ Choose whether to enable incoming call and text checks. These use call screening
 
 Try the new Talk panel and Phone checkup in Ask Vigil. Check the map controls and review recent warnings with larger text. This edition limits installed-app checks to apps Android makes visible.
 
+**Voice test coverage**
+
+On a phone with speech recognition and a downloaded system voice, check microphone denial, then allow the microphone and try a synthetic question in quiet and noisy settings. Check spoken replies, interruption, Stop and audio routing with headphones. Repeat in airplane mode. The Google Play edition relies on system speech services. The Android 15 test image lacks both services, so the visible greeting and playback error on that image do not establish whether speech works on a supported phone. Check paid features with a reviewer account that has access.
+
 **Setup and review gates**
 
 1. Use Play Console → Testing → Internal testing. Add chosen testers, create a release, validate the AAB, review device coverage and share the opt-in link only after approval to distribute. Internal testing supports up to 100 testers. For affected new personal developer accounts, production access requires a separate closed test with at least 12 continuously opted-in testers for 14 days. [Tracks](https://support.google.com/googleplay/android-developer/answer/9859348?hl=en) · [Closed test rules](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)
