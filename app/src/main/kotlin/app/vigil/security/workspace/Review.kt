@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -51,7 +53,14 @@ internal fun PageReview(doc: Document, start: Int, busy: Boolean, export: (List<
             if (b != null) {
                 Box(Modifier.fillMaxWidth().aspectRatio(b.width.toFloat()/b.height)) {
                     Image(b.asImageBitmap(),"Page ${index+1}",Modifier.fillMaxSize())
-                    if (!original) Canvas(Modifier.matchParentSize().pointerInput(boxes,busy) {
+                    if (!original) Canvas(Modifier.matchParentSize().semantics {
+                        val count = when (boxes.size) {
+                            0 -> "No redaction boxes"
+                            1 -> "One redaction box"
+                            else -> "${boxes.size} redaction boxes"
+                        }
+                        contentDescription = if (first == null) count else "$count. First corner selected."
+                    }.pointerInput(boxes,busy) {
                         if (!busy) detectTapGestures { point ->
                             val p = Offset((point.x/size.width).coerceIn(0f,1f),(point.y/size.height).coerceIn(0f,1f))
                             val a = first
