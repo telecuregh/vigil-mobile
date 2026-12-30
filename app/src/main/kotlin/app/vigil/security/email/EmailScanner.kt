@@ -68,7 +68,7 @@ data class MailSource(val text: String, val proofs: List<app.vigil.security.ml.P
                       /** The computer it was sent from and the like, and the things about it that do not fit. */
                       val trail: MailTrail = MailTrail(), val gaps: List<String> = emptyList(),
                       val providerAuth: Boolean = false, val familiar: Boolean? = null,
-                      val buttons: List<Pair<String,String>> = emptyList())
+                      val buttons: List<Pair<String,String>> = emptyList(), val requestPassage: String = "")
 
 /** What the receiving mail server found when it checked who really sent an email (SPF, DKIM, DMARC). */
 enum class SenderCheck { VERIFIED, FORGED, UNCHECKED }
@@ -842,7 +842,9 @@ object EmailScanner {
             score = 0.55f
             verdictStage = "email-review-only"
         }
-        val request = SenderVerification.sensitive(subject, if (MailBody.looksHtml(body)) MailBody.text(body) else body)
+        val visibleBody = if (MailBody.looksHtml(body)) MailBody.text(body) else body
+        val extended = LongMail.request(visibleBody)
+        val request = SenderVerification.sensitive(subject, visibleBody).ifEmpty { extended?.reason.orEmpty() }
         if (request.isNotEmpty()) {
             findings += request
             if (score < 0.5f) {
@@ -909,7 +911,7 @@ object EmailScanner {
             aiTargeting, vouched && structuralFindings.isEmpty() && request.isEmpty(), age,
             MailSource("$subject.\n$plain".take(20_000), tv.proofs, structuralFindings.toSet() + badLinks.filter { it.severity >= Severity.HIGH }.map { "Link goes to a dangerous site (${it.displayHost})" },
                 identity.any { it.strong }, fromReg.takeIf { it.isNotBlank() && !openSender }, senderTier != UrlFeaturizer.ReputationTier.UNKNOWN || familiar, mailbox,
-                written = (if (MailBody.looksHtml(body)) MailBody.text(body) else body).trim().take(40_000), trail = trail, gaps = gaps.gaps, familiar = previous, buttons = written.take(MAX_LINKS)),
+                written = visibleBody.trim().take(40_000), requestPassage = extended?.passage.orEmpty(), trail = trail, gaps = gaps.gaps, familiar = previous, buttons = written.take(MAX_LINKS)),
             request = request,
             riskySites = badLinks.map { it.host }, lookTwice = look && !promotion && sev < Severity.MEDIUM,
         )

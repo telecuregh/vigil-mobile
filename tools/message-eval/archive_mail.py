@@ -55,7 +55,7 @@ def body(raw):
     return ' '.join((str(message.get('subject', '')) + '. ' + text).split())
 
 
-def messages(archives):
+def messages(archives, minimum=30, maximum=4000):
     for group, digest in archives.items():
         path = Path(__file__).resolve().parents[2] / 'ml/data/external-check' / ('20030228_' + group + '.tar.bz2')
         if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
@@ -66,7 +66,7 @@ def messages(archives):
                 if not item.isfile() or item.size > 1024 * 1024 or not re.search(r'/[0-9]+[.]', item.name):
                     continue
                 text = body(archive.extractfile(item).read())
-                if 30 <= len(text) <= 4000:
+                if minimum <= len(text) <= maximum:
                     messages[hashlib.sha256(text.encode()).digest()] = text
         yield group, messages
 
@@ -77,10 +77,10 @@ def sample():
             yield ('archive', group, 'email', 0, texts[key])
 
 
-def comparison():
+def comparison(minimum=30, maximum=4000):
     # Exclude exact duplicates from both development archives, including unused rows.
-    seen = {key for _, texts in messages(ARCHIVES) for key in texts}
+    seen = {key for _, texts in messages(ARCHIVES, minimum, maximum) for key in texts}
     extra = {'easy_ham': '2b7b65904bcfcc31d2b5f51946f2d261370b257402cbbd62930b46ab83367438'}
-    for group, texts in messages(extra):
+    for group, texts in messages(extra, minimum, maximum):
         for key in sorted(texts.keys() - seen):
             yield ('comparison', group, 'email', 0, texts[key])

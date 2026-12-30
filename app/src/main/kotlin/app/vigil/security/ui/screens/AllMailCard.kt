@@ -47,7 +47,7 @@ internal fun AllMailCard(mailboxes: Any) {
     SectionCard("New mail · Last 24 hours") {
         Text("Vigil shows new mail from each connected account. Earlier emails stay encrypted on this phone so Vigil can highlight changes from the same sender. Only optional sender lookups and backup AI checks use the server.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth().toggleRow(on) { v -> on = v; Prefs.mailMemory = v; if (!v) scope.launch(Dispatchers.IO) { MailSync.forgetAll(ctx) } }.spoken("Remember my mail"), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().toggleRow(on) { v -> on = v; Prefs.mailMemory = v; if (!v) { mailView = null; answer = ""; scope.launch(Dispatchers.IO) { MailSync.forgetAll(ctx) } } }.spoken("Remember my mail"), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("Remember my mail", fontWeight = FontWeight.Medium)
                 Text("Turning this off erases what was remembered. Your mailboxes are not changed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -67,6 +67,20 @@ internal fun AllMailCard(mailboxes: Any) {
                 }, style = MaterialTheme.typography.bodySmall)
             }
             if (known.any { it.second.count > 0 }) {
+                OutlinedButton({
+                    busy = true
+                    mailView = null
+                    answer = ""
+                    scope.launch {
+                        try {
+                            val result = withContext(Dispatchers.IO) { runCatching { MailAsk.review(ctx) }.getOrNull() }
+                            if (on && Prefs.mailMemory) {
+                                mailView = result
+                                if (result == null) answer = tr("Could not read local mail. Check your connected accounts.")
+                            }
+                        } finally { busy = false }
+                    }
+                }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Review new email checks") }
                 TextButton({ ask = "Compare my emails" }, enabled = !busy) { Text("Compare recent emails by sender") }
                 Text("To check one sender, ask “Compare emails from billing@example.com”.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(ask, { ask = it }, Modifier.fillMaxWidth(), label = { Text("Ask about your mail") }, singleLine = true)

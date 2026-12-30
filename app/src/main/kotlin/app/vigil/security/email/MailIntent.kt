@@ -90,7 +90,7 @@ internal object MailIntent {
 
     fun explain(r: EmailReport): Reading {
         val source = r.source
-        val body = source?.written?.ifBlank { source.text } ?: r.bodyPreview
+        val body = source?.let { it.requestPassage.ifBlank { it.written.ifBlank { it.text } } } ?: r.bodyPreview
         return read(r.subject + "\n" + body, source?.buttons.orEmpty())
     }
 

@@ -26,6 +26,9 @@ object Advice {
     /** A PIN shown to the person who hands over an order, a ride or a delivery. Not with a card or cash in the same breath: that is the courier scam. */
     private val HANDOVER = Regex("""(?i)\b(?:shar|giv|tell|show|provid|read)(?:e|ing)?\b[^.!?\n;:]{0,30}\b(?:pin|code|passcode)\b[^.!?\n;:]{0,30}\b(?:driver|dasher|rider|delivery (?:person|partner|driver|agent|man|executive)|shopper|associate|cashier|front desk|pharmacist|host|store (?:clerk|associate|staff)|clerk|counter|locker)\b[^.!?\n;:]*""")
     private val CARD = Regex("""(?i)\b(?:bank|debit|credit|atm)\b|\bcash\b|\bcard\b""")
+    // A compound warning covers both buying cards and sending their codes.
+    // Keep a later, independent request visible to the other checks.
+    private val giftAdvice = Regex("""(?i)(?<!\bif you )\b(?:never|do not|don['’]?t|avoid)\s+(?:ever\s+)?(?:buy|purchase|pay with|buying|purchasing)\s+(?:\w+\s+){0,2}gift ?cards?\s+(?:and|or)\s+(?:send|share|text|give|read|sending|sharing)\b[^.!?;\n,]{0,40}?\b(?:codes?|numbers?|pins?)\b""")
     private val ANY = Regex("""(?i)\b(?:pins?|codes?|otps?|passcodes?|passwords?|cvv|card|account|personal|login|credentials|security|ssn|phrase|keys?|information|details)\b""")
 
     private val BANK_WARNING = Regex("""(?i)\bno (?:real |legitimate |genuine |reputable )?(?:bank|lender|credit union|company|support agent) (?:will |would |should |ever ){0,2}asks? (?:you )?to\b[^.!?;\n]{0,200}""")
@@ -40,6 +43,7 @@ object Advice {
             val end = BUT.find(m.value)?.let { m.range.first + it.range.first } ?: (m.range.last + 1)
             drop(m.range.first, end)
         } }
+        for (m in giftAdvice.findAll(text)) if (!CONTRAST.containsMatchIn(m.value)) drop(m.range.first, m.range.last + 1)
         listOf(KEEP, PRIVATE, NEEDLESS, HARM).forEach(::advice)
         for (m in BANK_WARNING.findAll(text)) {
             val end = CONTRAST.find(m.value)?.range?.first ?: m.value.length

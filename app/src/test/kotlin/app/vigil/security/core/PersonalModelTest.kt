@@ -43,4 +43,17 @@ class PersonalModelTest {
         assertEquals(Severity.MEDIUM,model.apply(suspicious,uncertain).severity)
         assertEquals(Severity.LOW,model.apply(suspicious,uncertain.copy(lookTwice=false)).severity)
     }
+    @Test fun learnsOrderWhenPairsAreIdentical() {
+        val first = "plan review plan confirm plan close plan"
+        val second = "plan close plan confirm plan review plan"
+        val data = listOf("alpha","bravo","charlie","delta","echo").flatMap { name ->
+            listOf(examples.first().copy(text="$first $name"), examples.last().copy(text="$second $name"))
+        }
+        val learned = PersonalModel.train(data)
+        assertTrue(learned.active)
+        assertEquals(3,learned.width)
+        assertEquals(0,learned.predict("$first tomorrow"))
+        assertEquals(1,learned.predict("$second tomorrow"))
+        assertNull(learned.predict("unrelated message"))
+    }
 }

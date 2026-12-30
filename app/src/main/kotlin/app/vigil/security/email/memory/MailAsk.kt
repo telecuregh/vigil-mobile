@@ -135,6 +135,25 @@ internal object MailAsk {
         }
     }
 
+    /** A read-only report of local checks. No mailbox refresh, network call or model training. */
+    fun review(ctx: Context): MailPresentation {
+        check(MailSync.ready(ctx))
+        val store = MailStore.get(ctx)
+        val now = System.currentTimeMillis()
+        val accounts = MailBoxes.accounts(ctx).map { it.lowercase() }.toSet()
+        val items = ArrayList<MailItem>()
+        store.each(now - DAY, now + 1) { items += it }
+        val incoming = InboxReview.select(items, accounts, now)
+        val selected = incoming.take(12)
+        val rows = compared(store, selected).zip(selected) { row, mail ->
+            row.copy(preview = mail.review.ifBlank { "Only the earlier scan result is available." })
+        }
+        val flags = incoming.count { it.risk > 0 }
+        val intro = if (incoming.isEmpty()) "No new incoming messages in local mail memory."
+            else "${incoming.size} incoming · $flags flagged · Showing ${rows.size}, highest risk first"
+        return MailPresentation(intro, rows, "Local scan results for the last 24 hours. Flag counts do not measure accuracy.")
+    }
+
     fun list(mails: List<MailItem>) = MailPresentation("", rows(mails)).text()
 
     /** How much was looked through, so "nothing found" is not read as "never". */

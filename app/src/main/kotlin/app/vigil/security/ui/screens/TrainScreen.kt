@@ -292,7 +292,7 @@ private fun ScamTraining(ctx: Context) {
             Text("On-device learning", fontWeight = FontWeight.SemiBold)
             Text(raw("${model.real} routine · ${model.scams} scam examples"), style = MaterialTheme.typography.bodySmall)
             when {
-                model.active -> Text(raw("${model.rules} learned phrases active · 4 of 4 checks passed"))
+                model.active -> Text(raw("${model.rules} learned phrases active · 4 of 4 checks passed · ${model.width} words per pattern"))
                 minOf(model.real, model.scams) < 5 -> Text("Add at least five distinct examples of each kind. Vigil tests new patterns before using them.")
                 else -> Text("Still learning. The patterns need more consistent examples before they can affect warnings.")
             }

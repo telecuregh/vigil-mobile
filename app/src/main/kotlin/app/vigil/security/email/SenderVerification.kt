@@ -45,7 +45,7 @@ internal object SenderVerification {
     fun next(report: EmailReport): String = when {
         report.request.startsWith("Payment") || report.request.startsWith("This message mentions") ->
             "Pause payment. Call the supplier on a number saved before this email and confirm the account details."
-        report.request.isNotEmpty() -> "Keep passwords and codes private. Open the official app yourself to check your account."
+        report.request.startsWith("The message requests a password") -> "Keep passwords and codes private. Open the official app yourself to check your account."
         else -> "Open the official app or use a saved contact to confirm unexpected requests. A real account can be compromised."
     }
 

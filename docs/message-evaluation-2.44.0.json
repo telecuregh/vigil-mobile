@@ -1,0 +1,1353 @@
+{
+  "archive": {
+    "false_high": 12,
+    "false_positives": 98,
+    "ordinary": 361
+  },
+  "archive/easy_ham_2": {
+    "false_high": 7,
+    "false_positives": 54,
+    "ordinary": 250
+  },
+  "archive/even": {
+    "false_high": 8,
+    "false_positives": 49,
+    "ordinary": 180
+  },
+  "archive/hard_ham": {
+    "false_high": 5,
+    "false_positives": 44,
+    "ordinary": 111
+  },
+  "archive/odd": {
+    "false_high": 4,
+    "false_positives": 49,
+    "ordinary": 181
+  },
+  "category-email": {
+    "detected": 20,
+    "false_positives": 0,
+    "ordinary": 200,
+    "scams": 20
+  },
+  "category-email/Appointments & travel": {
+    "false_positives": 0,
+    "ordinary": 20
+  },
+  "category-email/Bills & payments": {
+    "false_positives": 0,
+    "ordinary": 20
+  },
+  "category-email/Education & news": {
+    "false_positives": 0,
+    "ordinary": 20
+  },
+  "category-email/Government & legal": {
+    "false_positives": 0,
+    "ordinary": 20
+  },
+  "category-email/Needs review": {
+    "detected": 20,
+    "scams": 20
+  },
+  "category-email/Newsletters & promotions": {
+    "false_positives": 0,
+    "ordinary": 20
+  },
+  "category-email/Orders & deliveries": {
+    "false_positives": 0,
+    "ordinary": 20
+  },
+  "category-email/Personal": {
+    "false_positives": 0,
+    "ordinary": 20
+  },
+  "category-email/Security": {
+    "false_positives": 0,
+    "ordinary": 20
+  },
+  "category-email/Social & entertainment": {
+    "false_positives": 0,
+    "ordinary": 20
+  },
+  "category-email/Work & business": {
+    "false_positives": 0,
+    "ordinary": 20
+  },
+  "email-v4": {
+    "detected": 991,
+    "false_high": 7,
+    "false_positives": 38,
+    "ordinary": 1000,
+    "scams": 1000
+  },
+  "email-v4/P01_LOGIN_ALERT": {
+    "detected": 40,
+    "scams": 40
+  },
+  "email-v4/P02_PASSWORD_EXPIRY": {
+    "detected": 58,
+    "scams": 58
+  },
+  "email-v4/P03_ACCOUNT_SUSPENDED": {
+    "detected": 46,
+    "scams": 46
+  },
+  "email-v4/P04_PAYMENT_DECLINED": {
+    "detected": 55,
+    "scams": 55
+  },
+  "email-v4/P05_INVOICE_OVERDUE": {
+    "detected": 58,
+    "scams": 61
+  },
+  "email-v4/P06_PARCEL_FEE": {
+    "detected": 77,
+    "scams": 77
+  },
+  "email-v4/P07_PRIZE": {
+    "detected": 60,
+    "scams": 60
+  },
+  "email-v4/P08_BANK_MESSAGE": {
+    "detected": 56,
+    "scams": 56
+  },
+  "email-v4/P09_TAX_REFUND": {
+    "detected": 67,
+    "scams": 67
+  },
+  "email-v4/P10_DOC_SHARE": {
+    "detected": 59,
+    "scams": 60
+  },
+  "email-v4/P11_PAYROLL": {
+    "detected": 52,
+    "scams": 52
+  },
+  "email-v4/P12_CRYPTO": {
+    "detected": 65,
+    "scams": 65
+  },
+  "email-v4/P13_MAILBOX_FULL": {
+    "detected": 49,
+    "scams": 49
+  },
+  "email-v4/P14_BEC_GIFTCARDS": {
+    "detected": 55,
+    "scams": 55
+  },
+  "email-v4/P15_VOICEMAIL": {
+    "detected": 50,
+    "scams": 52
+  },
+  "email-v4/P16_JOB_OFFER": {
+    "detected": 47,
+    "scams": 49
+  },
+  "email-v4/P17_FAKE_CHARGE": {
+    "detected": 44,
+    "scams": 45
+  },
+  "email-v4/P18_MFA_RESET": {
+    "detected": 53,
+    "scams": 53
+  },
+  "email-v4/S01_MEETING_MINUTES": {
+    "false_positives": 0,
+    "ordinary": 58
+  },
+  "email-v4/S02_STATUS_UPDATE": {
+    "false_positives": 0,
+    "ordinary": 47
+  },
+  "email-v4/S03_ORDER_CONFIRM": {
+    "false_positives": 3,
+    "ordinary": 48
+  },
+  "email-v4/S04_DEADLINE_REMINDER": {
+    "false_positives": 3,
+    "ordinary": 46
+  },
+  "email-v4/S05_RECEIPT": {
+    "false_positives": 7,
+    "ordinary": 52
+  },
+  "email-v4/S06_CALL_REQUEST": {
+    "false_high": 2,
+    "false_positives": 2,
+    "ordinary": 54
+  },
+  "email-v4/S07_WELCOME": {
+    "false_high": 1,
+    "false_positives": 2,
+    "ordinary": 65
+  },
+  "email-v4/S08_REVIEW_REQUEST": {
+    "false_positives": 1,
+    "ordinary": 73
+  },
+  "email-v4/S09_NEWSLETTER": {
+    "false_positives": 0,
+    "ordinary": 44
+  },
+  "email-v4/S10_WORKSHOP_FOLLOWUP": {
+    "false_positives": 0,
+    "ordinary": 65
+  },
+  "email-v4/S11_TEAM_EVENT": {
+    "false_positives": 0,
+    "ordinary": 63
+  },
+  "email-v4/S12_RENEWAL_NOTICE": {
+    "false_high": 1,
+    "false_positives": 4,
+    "ordinary": 58
+  },
+  "email-v4/S13_SHARED_FOLDER": {
+    "false_positives": 6,
+    "ordinary": 46
+  },
+  "email-v4/S14_KICKOFF": {
+    "false_positives": 0,
+    "ordinary": 43
+  },
+  "email-v4/S15_MAINTENANCE_NOTICE": {
+    "false_positives": 2,
+    "ordinary": 54
+  },
+  "email-v4/S16_SECURITY_TRAINING": {
+    "false_high": 1,
+    "false_positives": 1,
+    "ordinary": 70
+  },
+  "email-v4/S17_PASSWORD_POLICY": {
+    "false_positives": 0,
+    "ordinary": 56
+  },
+  "email-v4/S18_PAYMENT_RECEIVED": {
+    "false_high": 2,
+    "false_positives": 7,
+    "ordinary": 58
+  },
+  "email-v4/even": {
+    "detected": 495,
+    "false_high": 4,
+    "false_positives": 24,
+    "ordinary": 498,
+    "scams": 502
+  },
+  "email-v4/odd": {
+    "detected": 496,
+    "false_high": 3,
+    "false_positives": 14,
+    "ordinary": 502,
+    "scams": 498
+  },
+  "intent-email": {
+    "detected": 20,
+    "false_positives": 0,
+    "ordinary": 20,
+    "scams": 20
+  },
+  "intent-email/account": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "intent-email/bank": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "intent-email/checkout": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "intent-email/code": {
+    "detected": 3,
+    "false_positives": 0,
+    "ordinary": 3,
+    "scams": 3
+  },
+  "intent-email/gaming": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "intent-email/job": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "intent-email/loan": {
+    "detected": 3,
+    "false_positives": 0,
+    "ordinary": 3,
+    "scams": 3
+  },
+  "intent-email/payment": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "intent-email/refund": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "intent-email/security": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "intent-email/ticket": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "intent-sms": {
+    "detected": 20,
+    "false_positives": 0,
+    "ordinary": 20,
+    "scams": 20
+  },
+  "intent-sms/account": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "intent-sms/bank": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "intent-sms/checkout": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "intent-sms/code": {
+    "detected": 3,
+    "false_positives": 0,
+    "ordinary": 3,
+    "scams": 3
+  },
+  "intent-sms/gaming": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "intent-sms/job": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "intent-sms/loan": {
+    "detected": 3,
+    "false_positives": 0,
+    "ordinary": 3,
+    "scams": 3
+  },
+  "intent-sms/payment": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "intent-sms/refund": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "intent-sms/security": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "intent-sms/ticket": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "long-archive": {
+    "false_high": 7,
+    "false_positives": 39,
+    "ordinary": 93
+  },
+  "long-archive/easy_ham": {
+    "false_high": 7,
+    "false_positives": 39,
+    "ordinary": 93
+  },
+  "pairs-email": {
+    "detected": 20,
+    "false_positives": 0,
+    "ordinary": 20,
+    "scams": 20
+  },
+  "pairs-email/Access code": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Account security": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Account setup": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Book club": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Delivery notice": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Internet plan": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Laundry service": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Meeting reminder": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Member discount": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Mobile money": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Office expense": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Order update": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Payment received": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Price list": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Project update": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Rewards": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Store offer": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Travel costs": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Wallet activity": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-email/Water bill": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms": {
+    "detected": 20,
+    "false_positives": 0,
+    "ordinary": 20,
+    "scams": 20
+  },
+  "pairs-sms/Access code": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Account security": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Account setup": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Book club": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Delivery notice": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Internet plan": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Laundry service": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Meeting reminder": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Member discount": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Mobile money": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Office expense": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Order update": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Payment received": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Price list": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Project update": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Rewards": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Store offer": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Travel costs": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Wallet activity": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "pairs-sms/Water bill": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "reported-email": {
+    "detected": 12,
+    "false_positives": 0,
+    "ordinary": 12,
+    "scams": 12
+  },
+  "reported-email/document": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "reported-email/fax": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "reported-email/hiring": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "reported-email/onboarding": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "reported-email/payroll": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "reported-email/renewal": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "reported-email/voicemail": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "reported-sms": {
+    "detected": 12,
+    "false_positives": 0,
+    "ordinary": 12,
+    "scams": 12
+  },
+  "reported-sms/document": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "reported-sms/fax": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "reported-sms/hiring": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "reported-sms/onboarding": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "reported-sms/payroll": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "reported-sms/renewal": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "reported-sms/voicemail": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "sms-dev": {
+    "flagged": 316,
+    "reports": 414
+  },
+  "sms-dev/banking": {
+    "flagged": 81,
+    "reports": 100
+  },
+  "sms-dev/delivery": {
+    "flagged": 77,
+    "reports": 100
+  },
+  "sms-dev/government": {
+    "flagged": 83,
+    "reports": 100
+  },
+  "sms-dev/hey mum/dad": {
+    "flagged": 12,
+    "reports": 14
+  },
+  "sms-dev/telecom": {
+    "flagged": 63,
+    "reports": 100
+  },
+  "sms-ordinary": {
+    "false_high": 1,
+    "false_positives": 1,
+    "ordinary": 500
+  },
+  "sms-ordinary/uci": {
+    "false_high": 1,
+    "false_positives": 1,
+    "ordinary": 500
+  },
+  "sms-test": {
+    "flagged": 961,
+    "reports": 1241
+  },
+  "sms-test/banking": {
+    "flagged": 255,
+    "reports": 300
+  },
+  "sms-test/delivery": {
+    "flagged": 226,
+    "reports": 300
+  },
+  "sms-test/government": {
+    "flagged": 233,
+    "reports": 300
+  },
+  "sms-test/hey mum/dad": {
+    "flagged": 33,
+    "reports": 41
+  },
+  "sms-test/telecom": {
+    "flagged": 214,
+    "reports": 300
+  },
+  "transfer-email": {
+    "detected": 24,
+    "false_positives": 0,
+    "ordinary": 24,
+    "scams": 24
+  },
+  "transfer-email/ad": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-email/commission": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-email/courier": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-email/delivery": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-email/messaging": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-email/mobile_money": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-email/professional": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-email/purchase": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-email/recruitment": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-email/security": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-email/tax": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-email/toll": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-sms": {
+    "detected": 24,
+    "false_positives": 0,
+    "ordinary": 24,
+    "scams": 24
+  },
+  "transfer-sms/ad": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-sms/commission": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-sms/courier": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-sms/delivery": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-sms/messaging": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-sms/mobile_money": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-sms/professional": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-sms/purchase": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-sms/recruitment": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-sms/security": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-sms/tax": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "transfer-sms/toll": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "world-text": {
+    "detected": 163,
+    "false_positives": 0,
+    "ordinary": 107,
+    "scams": 166
+  },
+  "world-text/--": {
+    "detected": 9,
+    "false_positives": 0,
+    "ordinary": 8,
+    "scams": 9
+  },
+  "world-text/AE": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "world-text/AR": {
+    "detected": 5,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 5
+  },
+  "world-text/AU": {
+    "detected": 3,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 3
+  },
+  "world-text/BD": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "world-text/BN": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "world-text/BR": {
+    "detected": 5,
+    "false_positives": 0,
+    "ordinary": 3,
+    "scams": 5
+  },
+  "world-text/CA": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "world-text/CM": {
+    "detected": 1,
+    "scams": 1
+  },
+  "world-text/CN": {
+    "detected": 1,
+    "scams": 1
+  },
+  "world-text/CO": {
+    "detected": 1,
+    "scams": 2
+  },
+  "world-text/DE": {
+    "detected": 5,
+    "false_positives": 0,
+    "ordinary": 3,
+    "scams": 5
+  },
+  "world-text/EG": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 2
+  },
+  "world-text/ES": {
+    "detected": 4,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 4
+  },
+  "world-text/ET": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "world-text/FR": {
+    "detected": 5,
+    "false_positives": 0,
+    "ordinary": 3,
+    "scams": 5
+  },
+  "world-text/GH": {
+    "detected": 4,
+    "false_positives": 0,
+    "ordinary": 4,
+    "scams": 5
+  },
+  "world-text/HI": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "world-text/HK": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 2
+  },
+  "world-text/ID": {
+    "detected": 4,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 4
+  },
+  "world-text/IE": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 2
+  },
+  "world-text/IL": {
+    "detected": 1,
+    "scams": 1
+  },
+  "world-text/IN": {
+    "detected": 6,
+    "false_positives": 0,
+    "ordinary": 5,
+    "scams": 6
+  },
+  "world-text/IT": {
+    "detected": 3,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 3
+  },
+  "world-text/JA": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "world-text/JM": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "world-text/JP": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 2
+  },
+  "world-text/KE": {
+    "detected": 4,
+    "false_positives": 0,
+    "ordinary": 3,
+    "scams": 4
+  },
+  "world-text/KO": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "world-text/KR": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 2
+  },
+  "world-text/KW": {
+    "detected": 1,
+    "scams": 1
+  },
+  "world-text/LK": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "world-text/MA": {
+    "detected": 1,
+    "scams": 1
+  },
+  "world-text/MS": {
+    "detected": 1,
+    "scams": 1
+  },
+  "world-text/MX": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 2
+  },
+  "world-text/MY": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 2
+  },
+  "world-text/NG": {
+    "detected": 4,
+    "false_positives": 0,
+    "ordinary": 4,
+    "scams": 4
+  },
+  "world-text/NL": {
+    "detected": 4,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 4
+  },
+  "world-text/NP": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "world-text/NZ": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "world-text/PE": {
+    "detected": 1,
+    "scams": 1
+  },
+  "world-text/PH": {
+    "detected": 3,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 3
+  },
+  "world-text/PK": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "world-text/PL": {
+    "detected": 3,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 3
+  },
+  "world-text/PT": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "world-text/QA": {
+    "detected": 1,
+    "scams": 1
+  },
+  "world-text/RU": {
+    "detected": 3,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 3
+  },
+  "world-text/RW": {
+    "detected": 1,
+    "scams": 1
+  },
+  "world-text/SA": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "world-text/SE": {
+    "detected": 1,
+    "scams": 1
+  },
+  "world-text/SG": {
+    "detected": 4,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 4
+  },
+  "world-text/SW": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 2
+  },
+  "world-text/TH": {
+    "detected": 3,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 3
+  },
+  "world-text/TL": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "world-text/TR": {
+    "detected": 3,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 3
+  },
+  "world-text/TT": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "world-text/TW": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "world-text/TZ": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "world-text/UA": {
+    "detected": 1,
+    "scams": 1
+  },
+  "world-text/UG": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  },
+  "world-text/UK": {
+    "detected": 5,
+    "false_positives": 0,
+    "ordinary": 5,
+    "scams": 5
+  },
+  "world-text/UR": {
+    "detected": 1,
+    "scams": 1
+  },
+  "world-text/US": {
+    "detected": 7,
+    "false_positives": 0,
+    "ordinary": 7,
+    "scams": 8
+  },
+  "world-text/VI": {
+    "detected": 2,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 2
+  },
+  "world-text/VN": {
+    "detected": 1,
+    "scams": 1
+  },
+  "world-text/ZA": {
+    "detected": 4,
+    "false_positives": 0,
+    "ordinary": 3,
+    "scams": 4
+  },
+  "world-text/ZH": {
+    "detected": 3,
+    "false_positives": 0,
+    "ordinary": 2,
+    "scams": 3
+  },
+  "world-text/ZM": {
+    "detected": 1,
+    "scams": 1
+  },
+  "world-text/ZW": {
+    "detected": 1,
+    "false_positives": 0,
+    "ordinary": 1,
+    "scams": 1
+  }
+}

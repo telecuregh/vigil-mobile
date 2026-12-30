@@ -190,7 +190,7 @@ object ImapMail {
 
     /** One email, checked with its own headers and the links as they are written in it. */
     private fun scan(ctx: Context?, a: Account, m: Message, signs: String, lookup: (() -> ((String) -> Int?)?)): Pair<EmailReport, String> {
-        val (seen, html) = textOf(m); val body = seen.take(60_000)
+        val (body, html) = textOf(m)
         return EmailScanner.scanMail(ctx, m.subject.orEmpty(), m.from?.firstOrNull()?.toString().orEmpty(), body,
             m.replyTo?.firstOrNull()?.toString().orEmpty(), attachmentNames(m), html, auth = AuthResults.trusted(top(m, "Authentication-Results"), a.host, signs),
             receivedSpf = top(m, "Received-SPF"), returnPath = top(m, "Return-Path"), lookup = lookup(), mailbox = a.email, sent = (m.receivedDate ?: m.sentDate)?.time ?: 0, more = more(m)) to body

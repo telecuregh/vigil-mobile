@@ -7,15 +7,15 @@ import app.vigil.security.ml.TextVerdict
 import app.vigil.security.ml.Proof
 import kotlin.math.exp
 
-/** Local logistic classifier. Rules are adjacent word pairs with learned weights,
+/** Local logistic classifier. Rules are short phrases with learned weights,
  * never executable code. Only explicit corrections are used as labels. */
 internal class PersonalModel private constructor(
-    private val weights: Map<String, Double>, val real: Int, val scams: Int, val tested: Int
+    private val weights: Map<String, Double>, val real: Int, val scams: Int, val tested: Int, val width: Int = 2
 ) {
     val active get() = weights.isNotEmpty()
     val rules get() = weights.size
 
-    fun predict(text: String): Int? = if (!active) null else predict(weights, features(text))
+    fun predict(text: String): Int? = if (!active) null else predict(weights, features(text, width))
 
     /** Never clear a warning with more than a weak wording finding, and never
      * make a personal prediction a high alert, trusted sender or payment approval. */
@@ -44,10 +44,11 @@ internal class PersonalModel private constructor(
     }
 
     companion object {
-        private val common = "the and this that have your with you our for are from has was will not into his her".split(' ').toSet()
-        private fun features(text: String) = TextFeaturizer.tokens(text.take(2000))
+        private val common = "the and this that have your with you our for are from has was will into his her".split(' ').toSet()
+        private fun terms(text: String) = TextFeaturizer.tokens(text.take(2000))
             .filter { it.length in 3..30 && it.all(Char::isLetter) && it !in common }
-            .take(100).zipWithNext { a, b -> "$a $b" }.toSet()
+            .take(100)
+        private fun features(text: String, width: Int) = terms(text).windowed(width) { it.joinToString(" ") }.toSet()
 
         private fun predict(weights: Map<String, Double>, keys: Set<String>): Int? {
             val hits = keys.mapNotNull(weights::get)
@@ -62,36 +63,47 @@ internal class PersonalModel private constructor(
 
         fun train(history: List<FeedbackEntry>): PersonalModel {
             // Collapse duplicate examples across senders and channels. A correction wins.
-            val labels = linkedMapOf<Set<String>, Int>()
+            val unique = linkedMapOf<List<String>, FeedbackEntry>()
             for (e in history.takeLast(400)) {
-                val x = features(e.text)
-                if (x.size < 2 || e.label !in 0..1) continue
-                labels.remove(x)
-                labels[x] = e.label
+                val x = terms(e.text)
+                if (x.size < 3 || e.label !in 0..1) continue
+                unique.remove(x)
+                unique[x] = e
             }
-            val real = labels.filterValues { it == 0 }.keys.toList()
-            val scams = labels.filterValues { it == 1 }.keys.toList()
+            val real = unique.values.filter { it.label == 0 }
+            val scams = unique.values.filter { it.label == 1 }
             fun inactive(tested: Int = 0) = PersonalModel(emptyMap(), real.size, scams.size, tested)
             if (minOf(real.size, scams.size) < 5) return inactive()
-            val a = real.dropLast(2)
-            val b = scams.dropLast(2)
+            val training = real.dropLast(2) + scams.dropLast(2)
+            // Select the shortest phrase size that explains the training corrections.
+            // Do not search against the four unseen examples or retry after a failure.
+            for (width in 2..4) {
+                val rows = training.map { features(it.text, width) to it.label }
+                val w = fit(rows)
+                if (w.isEmpty() || rows.any { (x, label) -> predict(w, x) != label }) continue
+                val holdout = real.takeLast(2) + scams.takeLast(2)
+                if (holdout.any { predict(w, features(it.text, width)) != it.label }) return inactive(4)
+                return PersonalModel(w, real.size, scams.size, 4, width)
+            }
+            return inactive()
+        }
+
+        private fun fit(examples: List<Pair<Set<String>, Int>>): Map<String, Double> {
             val counts = HashMap<String, IntArray>()
-            for ((label, group) in listOf(a,b).withIndex()) for (x in group) for (key in x)
+            for ((x, label) in examples) for (key in x)
                 counts.getOrPut(key) { IntArray(2) }[label]++
             // Generate new rules from recurring phrases. Conflicting phrases cannot vote.
             val w = counts.filterValues { minOf(it[0], it[1]) == 0 && maxOf(it[0], it[1]) >= 3 }
                 .keys.associateWith { 0.0 }.toMutableMap()
-            if (w.isEmpty()) return inactive()
-            val rows = (a + b).map { x -> x.filter { it in w } to labels.getValue(x) }
+            if (w.isEmpty()) return emptyMap()
+            val rows = examples.map { (x,label) -> x.filter { it in w } to label }
             repeat(10) {
                 for ((keys, label) in rows) {
                     val delta = label - 1.0 / (1.0 + exp(-keys.sumOf { w.getValue(it) }))
                     for (key in keys) w[key] = .998 * w.getValue(key) + .25 * delta
                 }
             }
-            val holdout = real.takeLast(2) + scams.takeLast(2)
-            if (holdout.any { predict(w,it) != labels[it] }) return inactive(4)
-            return PersonalModel(w, real.size, scams.size, 4)
+            return w
         }
     }
 }

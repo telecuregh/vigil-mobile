@@ -26,7 +26,7 @@ object MessageModel {
      * [ALONE] pieces is also read in overlapping stretches of [STRETCH], with extra room for longer emails.
      */
     internal const val MAX_WINDOWS = 14
-    private const val MAIL_WINDOWS = 48
+    private const val MAIL_WINDOWS = 192
     private const val ALONE = 110
     private const val STRETCH = 90
     private const val STEP = 45
@@ -105,14 +105,22 @@ object MessageModel {
         val parts = windows(text) { tokens(clean(it), words, Int.MAX_VALUE).size - 2 }
         val all = one(ctx, text)   // the beginning, as much as the model holds
         if (parts.size == 1) return all?.let { Reading(it) }
-        val keep = pick(parts, if (text.startsWith("Subject: ")) MAIL_WINDOWS else MAX_WINDOWS) { ScamJudge.weight(it) }
+        val mail = text.startsWith("Subject: ")
+        // Repeated banners and footers cost one inference, leaving room for distinct passages.
+        val candidates = if (mail) parts.distinct() else parts
+        val keep = pick(candidates, if (mail) MAIL_WINDOWS else MAX_WINDOWS) { ScamJudge.weight(it) }
         // An email is judged with its subject line in front, the way the model learned it.
         val top = text.lineSequence().first().takeIf { it.startsWith("Subject: ") && it.length <= 200 }
-        val worst = keep.mapNotNull { p -> one(ctx, if (top == null || p.startsWith(top)) p else "$top\n$p")?.let { p to it } }.maxByOrNull { it.second }
+        var complete = keep.size == candidates.size
+        val worst = keep.mapNotNull { p ->
+            val score = one(ctx, if (top == null || p.startsWith(top)) p else "$top\n$p")
+            if (mail && score == null && p.count(Char::isLetter) >= 40) complete = false
+            score?.let { p to it }
+        }.maxByOrNull { it.second }
         val r = when {
-            worst == null -> Reading(all ?: return null, null, keep.size == parts.size)
-            all != null && all >= worst.second -> Reading(all, null, keep.size == parts.size)
-            else -> Reading(worst.second, worst.first, keep.size == parts.size)
+            worst == null -> Reading(all ?: return null, null, complete)
+            all != null && all >= worst.second -> Reading(all, null, complete)
+            else -> Reading(worst.second, worst.first, complete)
         }
         synchronized(this) { long[text] = r }
         return r

@@ -21,6 +21,7 @@ data class MailItem(
     val attached: Boolean? = null,
     /** Only a Sent folder or provider label, never an inferred From address. */
     val providerSent: Boolean = false,
+    val review: String = "",
 )
 
 /** Turns an email into sealed bytes and back (AES-256-GCM, tied to its id so rows can't be swapped). Pure Java, unit-tested. */
@@ -31,10 +32,11 @@ class MailCodec(key: ByteArray) {
     fun seal(m: MailItem): ByteArray {
         val out = ByteArrayOutputStream()
         DataOutputStream(out).use { d ->
-            d.writeByte(2)
+            d.writeByte(3)
             for (s in listOf(m.account, m.from, m.address, m.to, m.subject, m.body)) s.toByteArray().let { d.writeInt(it.size); d.write(it) }
             d.writeBoolean(m.bulk); d.writeBoolean(m.sent); d.writeByte(m.risk)
             d.writeBoolean(m.providerSent)
+            d.writeUTF(m.review.take(300))
             m.attached?.let { d.writeBoolean(it) }
         }
         val iv = ByteArray(12).also(random::nextBytes)
@@ -47,11 +49,12 @@ class MailCodec(key: ByteArray) {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, blob, 0, 12)); updateAAD(id.toByteArray()) }
         DataInputStream(ByteArrayInputStream(c.doFinal(blob, 12, blob.size - 12))).use { d ->
             val version = d.readUnsignedByte()
-            check(version in 1..2)
+            check(version in 1..3)
             fun s() = ByteArray(d.readInt()).also(d::readFully).toString(Charsets.UTF_8)
             val item = MailItem(id, s(), s(), s(), s(), s(), s(), at, unread, d.readBoolean(), d.readBoolean(), d.readByte().toInt())
-            val providerSent = version == 2 && d.readBoolean()
-            return item.copy(attached = if (d.available() > 0) d.readBoolean() else null, providerSent = providerSent)
+            val providerSent = version >= 2 && d.readBoolean()
+            val review = if (version >= 3) d.readUTF() else ""
+            return item.copy(attached = if (d.available() > 0) d.readBoolean() else null, providerSent = providerSent, review = review)
         }
     }
 }

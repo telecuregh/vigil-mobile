@@ -92,8 +92,35 @@ def score(batch):
     return output
 
 
+def broad():
+    """Use only the checked archives and existing local examples. Never visit a message URL."""
+    from archive_mail import comparison, sample as archive_sample
+    yield from sample()
+    yield from archive_sample()
+    for _, group, mode, label, body in comparison(4001, 12000):
+        yield ('long-archive', group, mode, label, body)
+    data_dir = root / 'app/src/test/resources'
+    def table(name):
+        with (data_dir / name).open(encoding='utf8') as f:
+            for line in f:
+                yield line.rstrip('\n').split('\t')
+    for category, title, body in table('mail_examples.tsv'):
+        yield ('category-email', category, 'email', int(category == 'Needs review'), clean(title + '. ' + body))
+    for channel, category, label, body in table('expanded_pairs.tsv'):
+        assert label in ('routine', 'review')
+        yield ('pairs-' + channel.lower(), category, channel.lower(), int(label == 'review'), clean(body))
+    for label, region, body in table('world_messages.tsv'):
+        yield ('world-text', region, 'sms', int(label), clean(body))
+    for category, ordinary, request in table('intent_pairs.tsv'):
+        for label, body in enumerate((ordinary, request)):
+            for mode in ('email', 'sms'):
+                yield ('intent-' + mode, category, mode, label, clean(body))
+
+
 if __name__ == '__main__':
-    if '--comparison' in sys.argv[2:]:
+    if '--broad' in sys.argv[2:]:
+        rows = list(broad())
+    elif '--comparison' in sys.argv[2:]:
         from archive_mail import comparison
         rows = list(comparison())
     elif '--with-archive' in sys.argv[2:]:

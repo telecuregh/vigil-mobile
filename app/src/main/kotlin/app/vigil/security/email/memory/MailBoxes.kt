@@ -61,15 +61,18 @@ internal object MailBoxes {
         return ImapBox.all(ImapMail.accounts(ctx).first { it.email.equals(account, true) })
     }
 
-    /** What is kept of an email. The risk mark reads the beginning and the sender proof; only the beginning is remembered. */
+    /** What is kept of an email. New mail is assessed before shortening the encrypted excerpt. */
     fun item(id: String, account: String, from: String, to: String, subject: String, body: String, at: Long, unread: Boolean, bulk: Boolean, sent: Boolean,
              replyTo: String = "", auth: String = "", spf: String = "", returnPath: String = "", attached: Boolean? = null): MailItem {
         val a = runCatching { InternetAddress.parseHeader(from, false).firstOrNull() }.getOrNull() as? InternetAddress
         val address = a?.address.orEmpty()
         val mine = sent || address.equals(account, true)
-        val report = if (mine) null else runCatching { EmailScanner.scanMail(null, subject, from, body.take(OLD_CHECK), replyTo, auth = auth, receivedSpf = spf, returnPath = returnPath, mailbox = account) }.getOrNull()
+        val now = System.currentTimeMillis()
+        val recent = app.vigil.security.core.NewMessages.fresh(at, app.vigil.security.core.NewMessages.since(account, now), now)
+        val report = if (mine || body.isBlank()) null else runCatching { EmailScanner.scanMail(null, subject, from, if (recent) body else body.take(OLD_CHECK), replyTo, auth = auth, receivedSpf = spf, returnPath = returnPath, mailbox = account) }.getOrNull()
         return MailItem(id, account, (a?.personal ?: address).ifBlank { from }.take(120), address.take(160), to.take(200), subject.take(300), MailText.plain(body).take(BODY), at, unread,
-            bulk || MailText.automatic(address), mine, risk(report), attached, providerSent = sent)
+            bulk || MailText.automatic(address), mine, risk(report), attached, providerSent = sent,
+            review = if (recent && !mine) InboxReview.note(report) else "")
     }
 
     private fun risk(r: EmailReport?): Int = when {
@@ -80,7 +83,7 @@ internal object MailBoxes {
     }
 
     const val BODY = 3000
-    /** Old mail is read by the hundred, so its risk mark looks at less of each. New mail is checked in full by EmailFetcher. */
+    /** Indexing past mail is limited to a short sample. */
     private const val OLD_CHECK = 4_000
 }
 
