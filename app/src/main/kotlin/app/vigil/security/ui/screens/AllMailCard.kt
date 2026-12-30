@@ -25,8 +25,6 @@ import app.vigil.security.ui.toggleRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.DateFormat
-import java.util.Date
 
 /** What Vigil knows of every connected mailbox, and a place to ask. [mailboxes] changes when one is added or removed. */
 @Composable
@@ -36,7 +34,6 @@ internal fun AllMailCard(mailboxes: Any) {
     var on by remember { mutableStateOf(Prefs.mailMemory) }
     val changed by MailSync.changed.collectAsStateWithLifecycle()
     val failed by MailSync.failed.collectAsStateWithLifecycle()
-    val reading by MailSync.reading.collectAsStateWithLifecycle()
     var known by remember { mutableStateOf<List<Pair<String, MailStore.Known>>>(emptyList()) }
     var ask by remember { mutableStateOf("") }
     var mailView by remember { mutableStateOf<app.vigil.security.email.memory.MailPresentation?>(null) }
@@ -45,10 +42,10 @@ internal fun AllMailCard(mailboxes: Any) {
     var sure by remember { mutableStateOf(false) }
     // A mailbox that was just added is read at once.
     LaunchedEffect(mailboxes, on) { if (on) withContext(Dispatchers.IO) { if (MailSync.ready(ctx)) { MailSync.schedule(ctx); MailSync.refresh(ctx, 60_000) } } }
-    LaunchedEffect(mailboxes, changed, on) { known = withContext(Dispatchers.IO) { runCatching { MailBoxes.accounts(ctx).map { it to MailStore.get(ctx).known(it) } }.getOrDefault(emptyList()) } }
+    LaunchedEffect(mailboxes, changed, on) { known = withContext(Dispatchers.IO) { runCatching { MailBoxes.accounts(ctx).map { it to MailStore.get(ctx).known(it, app.vigil.security.core.NewMessages.since(it), System.currentTimeMillis()) } }.getOrDefault(emptyList()) } }
 
-    SectionCard("Everything in your mail") {
-        Text("Vigil reads every mailbox you connect and remembers it on this phone, sealed, so you can ask about any of it: “When is my flight?”, “Who is waiting for my reply?”, “Summarize my email today”. This copy is not sent to Vigil's server. Only two options, each with its own switch, use the server for email: looking up an unfamiliar sender's site name, and the backup AI check of a message that looks doubtful.",
+    SectionCard("New mail · Last 24 hours") {
+        Text("Vigil shows new mail from each connected account. Earlier emails stay encrypted on this phone so Vigil can highlight changes from the same sender. Only optional sender lookups and backup AI checks use the server.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth().toggleRow(on) { v -> on = v; Prefs.mailMemory = v; if (!v) scope.launch(Dispatchers.IO) { MailSync.forgetAll(ctx) } }.spoken("Remember my mail"), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
@@ -64,12 +61,11 @@ internal fun AllMailCard(mailboxes: Any) {
                 val why = failed[account]
                 androidx.compose.material3.Text(when {
                     k.count == 0 && why != null -> tr("Could not be read. Check the connection, or disconnect it and connect it again.")
-                    k.count == 0 -> tr("Reading the newest emails…")
-                    else -> "${k.count} " + tr("emails") + " · ${k.unread} " + tr("unread") + " · " + tr("back to") + " " + DateFormat.getDateInstance(DateFormat.MEDIUM, app.vigil.security.i18n.I18n.locale()).format(Date(k.oldest)) +
-                        (if (k.complete) " · " + tr("all read") else "") + (if (why != null) "\n" + tr("New mail could not be checked just now.") else "")
+                    k.count == 0 -> tr("No new mail in the last 24 hours.")
+                    else -> "${k.count} " + tr("emails") + " · ${k.unread} " + tr("unread") +
+                        (if (why != null) "\n" + tr("New mail could not be checked just now.") else "")
                 }, style = MaterialTheme.typography.bodySmall)
             }
-            if (known.any { !it.second.complete }) Text(if (reading) "Reading older mail now." else "Older mail is read bit by bit on Wi-Fi. A large mailbox can take some hours.", style = MaterialTheme.typography.bodySmall)
             if (known.any { it.second.count > 0 }) {
                 TextButton({ ask = "Compare my emails" }, enabled = !busy) { Text("Compare recent emails by sender") }
                 Text("To check one sender, ask “Compare emails from billing@example.com”.", style = MaterialTheme.typography.bodySmall)
@@ -85,11 +81,11 @@ internal fun AllMailCard(mailboxes: Any) {
                     }
                 }, Modifier.fillMaxWidth(), enabled = !busy && ask.trim().length >= 3) { Text(if (busy) "Looking through your mail…" else "Ask") }
                 if (mailView != null) MailCards(mailView!!) else if (answer.isNotEmpty()) SelectionContainer { androidx.compose.material3.Text(answer, Modifier.announced(), style = MaterialTheme.typography.bodyMedium) }
-                if (!sure) TextButton({ sure = true }) { Text("Forget all my mail") }
-                else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button({ sure = false; mailView = null; answer = ""; on = false; Prefs.mailMemory = false; scope.launch(Dispatchers.IO) { MailSync.forgetAll(ctx) } }) { Text("Yes, forget it") }
-                    OutlinedButton({ sure = false }) { Text("Cancel") }
-                }
+            }
+            if (!sure) TextButton({ sure = true }) { Text("Forget all my mail") }
+            else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ sure = false; mailView = null; answer = ""; on = false; Prefs.mailMemory = false; scope.launch(Dispatchers.IO) { MailSync.forgetAll(ctx) } }) { Text("Yes, forget it") }
+                OutlinedButton({ sure = false }) { Text("Cancel") }
             }
         }
     }
@@ -113,6 +109,14 @@ internal fun MailCards(view: app.vigil.security.email.memory.MailPresentation) {
                                 style = MaterialTheme.typography.bodyMedium)
                             androidx.compose.material3.Text((if (row.sent) tr("Sent from:") else tr("Received in:")) + " " + row.mailbox,
                                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            if (row.comparison.isNotBlank()) {
+                                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
+                                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                        Text("What changed", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        androidx.compose.material3.Text(row.comparison, style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            }
                             if (row.preview.isNotEmpty()) androidx.compose.material3.Text(row.preview, style = MaterialTheme.typography.bodySmall)
                         }
                     }

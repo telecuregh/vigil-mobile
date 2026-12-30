@@ -56,7 +56,7 @@ internal object UpdateReview {
         }.toMap()
     }
     fun current(events:List<SecurityEvent>, saved:Report?=report.value) =
-        if (saved==null) events else events.mapNotNull(saved::active)
+        events.filter { NewMessages.visible(it) }.let { if (saved==null) it else it.mapNotNull(saved::active) }
 
     val report = MutableStateFlow<Report?>(null)
     val status = MutableStateFlow("Preparing the update review…")
@@ -147,7 +147,7 @@ class UpdateReviewWorker(ctx:Context,params:WorkerParameters):CoroutineWorker(ct
         try {
             val cutoff=inputData.getLong("resetBefore",0L).takeIf { it>0 }
                 ?: ctx.packageManager.getPackageInfo(ctx.packageName,0).lastUpdateTime
-            val events=EventLog.reviewEvents() ?: error("Log unavailable")
+            val events=EventLog.reviewEvents()?.filter { NewMessages.visible(it) } ?: error("Log unavailable")
             val rows=linkedMapOf<Long,UpdateReview.Row>()
             val phones = mutableMapOf<String,Severity>()
             for ((i,e) in events.sortedByDescending { it.severity }.withIndex()) {

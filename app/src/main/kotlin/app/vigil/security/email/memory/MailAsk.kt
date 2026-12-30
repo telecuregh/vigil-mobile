@@ -1,6 +1,7 @@
 package app.vigil.security.email.memory
 
 import android.content.Context
+import app.vigil.security.core.NewMessages
 import app.vigil.security.ai.Answer
 import app.vigil.security.ai.Creator
 import app.vigil.security.ai.LocalLlm
@@ -30,7 +31,7 @@ internal object MailAsk {
         if (store.count() == 0) return if (!q.sure) null else say(tr("I am still reading your mail for the first time. Ask me again in a few minutes.") + unread(late))
         val now = System.currentTimeMillis()
         val scope = "\n\n" + scope(ctx) + unread(late)
-        fun fits(m: MailItem) = (q.account.isEmpty() || m.account.equals(q.account, true)) && (!q.unread || m.unread)
+        fun fits(m: MailItem) = NewMessages.fresh(m.at, NewMessages.since(m.account, now), now) && (q.account.isEmpty() || m.account.equals(q.account, true)) && (!q.unread || m.unread)
         val picked: List<MailItem>
         var left = 0
         var ads = 0
@@ -38,34 +39,28 @@ internal object MailAsk {
             MailQuestion.Kind.COMPARE -> {
                 val recent = ArrayList<MailItem>()
                 val needle = q.words.trim()
-                store.each(now - 366 * DAY, now + 1) { m ->
+                store.each(now - DAY, now + 1) { m ->
                     if (fits(m) && !m.sent && '@' in m.address && recent.size < 600 &&
                         (needle.isEmpty() || if ('@' in needle) m.address.equals(needle,true)
                         else m.from.contains(needle,true) || m.address.contains(needle,true) || m.subject.contains(needle,true))) recent += m
                 }
                 val latest = recent.distinctBy { it.account.lowercase() to it.address.lowercase() }.take(12)
-                if (latest.isEmpty()) return say("No matching sender in the last year of remembered mail." + scope)
-                val view = MailPresentation("Sender history · latest email per address", latest.map { m ->
-                    val prior = recent.filter { SenderHistory.same(m,it) && it.at < m.at && it.risk == 0 }.distinctBy { Triple(it.at,it.subject,it.body) }.take(60)
-                    val changes = SenderHistory.compare(m,prior)
-                    val result = if (prior.isEmpty()) "No earlier unflagged email available for comparison."
-                        else "Compared with ${prior.size} earlier emails. Latest on ${day(prior.first().at)}. " +
-                            changes.joinToString(" ").ifEmpty { "No supported change found in the saved text." }
-                    row(m,result)
-                }, "Uses saved excerpts from up to 600 matches over the last year. A matching address does not confirm identity. Changes alone do not establish fraud." + scope)
-                return say(view.text(), spoken = "I compared mail by sender and receiving account. " + view.rows.first().preview.take(320)).copy(mailView = view)
+                if (latest.isEmpty()) return say("No new email from that sender." + scope)
+                val view = MailPresentation("New mail compared by sender", compared(store, latest, true),
+                    "A matching address does not confirm identity. Changes alone do not establish fraud." + scope)
+                return say(view.text(), spoken = spoken(view, "I compared your new mail by sender.")).copy(mailView = view)
             }
             MailQuestion.Kind.COUNT -> {
                 val search = MailSearch(q.words)
                 val per = LinkedHashMap<String, Int>()
                 val copies = HashSet<String>()
-                store.each(q.since, q.until) { m -> if (fits(m) && copies.add(m.account + m.address + m.at / 60_000 + m.subject) && !m.sent && (search.empty || search.all(m))) per[m.account] = (per[m.account] ?: 0) + 1 }
+                store.each(maxOf(now - DAY, q.since), q.until) { m -> if (fits(m) && copies.add(m.account + m.address + m.at / 60_000 + m.subject) && !m.sent && (search.empty || search.all(m))) per[m.account] = (per[m.account] ?: 0) + 1 }
                 val text = tr("Emails found:") + " " + per.values.sum() + per.entries.joinToString("") { "\n• ${it.key}: ${it.value}" }
                 return say(text + scope, spoken = tr("Emails found:") + " " + per.values.sum() + ".")
             }
             MailQuestion.Kind.SUMMARY -> {
                 val all = ArrayList<MailItem>()
-                store.each(if (q.since > 0) q.since else now - (if (q.unread) 14 else 2) * DAY, q.until) { if (fits(it) && !it.sent && all.size < 400) all += it }
+                store.each(maxOf(now - DAY, q.since), q.until) { if (fits(it) && !it.sent && all.size < 400) all += it }
                 left = all.count { it.risk == 2 }
                 val good = MailAnswer.threads(MailAnswer.safe(all))
                 picked = good.filter(MailAnswer::matters).sortedBy { it.bulk }.take(24)
@@ -74,12 +69,12 @@ internal object MailAsk {
             }
             MailQuestion.Kind.REPLIES -> {
                 val all = ArrayList<MailItem>()
-                store.each(if (q.since > 0) q.since else now - 21 * DAY, q.until) { if (it.sent || fits(it)) all += it }
+                store.each(maxOf(now - DAY, q.since), q.until) { if (fits(it) || (it.sent && NewMessages.fresh(it.at, NewMessages.since(it.account, now), now))) all += it }
                 picked = MailAnswer.waiting(MailAnswer.threads(all) + all.filter { it.sent }).take(12)
             }
             MailQuestion.Kind.ASK -> {
                 val search = MailSearch(q.words)
-                store.each(q.since, q.until) { if (fits(it)) { if (it.risk == 2 && search.all(it)) left++ else if (it.risk < 2) search.offer(it) } }
+                store.each(maxOf(now - DAY, q.since), q.until) { if (fits(it)) { if (it.risk == 2 && search.all(it)) left++ else if (it.risk < 2) search.offer(it) } }
                 val top = search.top(12, now)
                 // "When is my flight" with nothing about a flight in the mail is a question for the assistant.
                 if (!q.sure && (top.firstOrNull()?.share ?: 0.0) < 0.5) return null
@@ -102,7 +97,7 @@ internal object MailAsk {
         if (reply == null) {
             val why = if (LocalLlm.strongPlanner(ctx)) tr("The AI could not answer just now. These fit best:") else tr("These emails fit best. With Smart or Max downloaded in AI settings, I can read them and answer in words.")
             val view = MailPresentation(why, compared(store,picked.take(6)), scams.trim()+scope)
-            return say(view.text(), spoken = tr("The senders and receiving accounts are on your screen.")).copy(mailView = view)
+            return say(view.text(), spoken = spoken(view, tr("The senders and receiving accounts are on your screen."))).copy(mailView = view)
         }
         val text = Creator.correct(reply)
         val used = MailAnswer.sources(text, picked, if (q.kind == MailQuestion.Kind.ASK) 3 else 8)
@@ -110,32 +105,44 @@ internal object MailAsk {
         val note = if (wrong.isEmpty()) "" else tr("Not found word for word in the emails, so check it:") + " " + wrong.joinToString()
         val matches = if (q.kind == MailQuestion.Kind.ASK) used.ifEmpty { picked.take(3) } else picked
         val view = MailPresentation(text + "\n\n" + tr("Matching emails"), compared(store,matches), (scams + scope).trim())
-        return say(view.text(), spoken = speakable(text + ". " + note, limit = 700)).copy(note = note, mailView = view)
+        return say(view.text(), spoken = spoken(view, speakable(text + ". " + note, limit = 700))).copy(note = note, mailView = view)
     }
 
     private fun say(text: String, spoken: String = text.substringBefore("\n\n")) = Answer(SOURCE, text, route = "email", quoted = true, verbatim = true, spoken = spoken)
     private fun day(at: Long) = SimpleDateFormat("MMM d, yyyy", I18n.locale()).format(Date(at))
 
     private fun row(m: MailItem, comparison: String) = MailRow.create(m.subject, if (m.sent) m.to else m.from,
-        m.address,m.account,day(m.at),m.unread,m.sent,m.risk,m.bulk,comparison,m.body)
+        m.address,m.account,day(m.at),m.unread,m.sent,m.risk,m.bulk,content=m.body,comparison=comparison)
     private fun rows(mails: List<MailItem>) = mails.map { row(it, "") }
-    private fun compared(store: MailStore, mails: List<MailItem>): List<MailRow> {
+    private fun compared(store: MailStore, mails: List<MailItem>, explicit: Boolean = false): List<MailRow> {
+        if (mails.isEmpty()) return emptyList()
         val keys = mails.map { it.account.lowercase() to it.address.lowercase() }.toSet()
         val history = ArrayList<MailItem>()
+        val outgoing = ArrayList<MailItem>()
+        val cutoff = System.currentTimeMillis() - 31 * DAY
         store.each(System.currentTimeMillis() - 366 * DAY) {
+            if (it.sent && it.at >= cutoff && outgoing.size < 600 && it.risk == 0 &&
+                MailFollowUp.recipients(it).any { to -> (it.account.lowercase() to to) in keys }) outgoing += it
             if (!it.sent && it.risk == 0 && history.size < 600 && (it.account.lowercase() to it.address.lowercase()) in keys) history += it
         }
-        return mails.map { row(it, SenderHistory.compare(it,history).take(3).joinToString(" ")) }
+        val context = history + outgoing
+        return mails.map { m ->
+            val followUp = MailFollowUp.describe(m, context)
+            val changes = (SenderHistory.compare(m, history).take(3) + followUp).joinToString(" ").trim()
+            val status = if (changes.isNotBlank() || !explicit) "" else if (history.any { it.at < m.at && SenderHistory.same(m,it) })
+                "No notable changes." else "No earlier unflagged email available for comparison."
+            row(m, changes).copy(preview = status)
+        }
     }
 
     fun list(mails: List<MailItem>) = MailPresentation("", rows(mails)).text()
 
     /** How much was looked through, so "nothing found" is not read as "never". */
-    fun scope(ctx: Context): String {
-        val known = MailBoxes.accounts(ctx).map { MailStore.get(ctx).known(it) }
-        val from = known.filter { it.count > 0 }.minOfOrNull { it.oldest } ?: return ""
-        return tr("Looked through:") + " " + known.sumOf { it.count } + " " + tr("emails") + ", " + known.count { it.count > 0 } + " " + tr("mailboxes, back to") + " " + day(from) + "." +
-            if (known.all { it.complete }) "" else " " + tr("Older mail is still being read, on Wi-Fi.")
+    fun scope(@Suppress("UNUSED_PARAMETER") ctx: Context): String = tr("Showing new mail from the last 24 hours. Older mail is used only for comparison.")
+
+    fun spoken(view: MailPresentation, fallback: String): String {
+        val row = view.rows.firstOrNull { it.comparison.isNotBlank() } ?: return fallback
+        return "$fallback " + "For ${row.mailbox}, ${row.sender}. ${row.comparison}".take(400)
     }
 
     private fun unread(late: List<String>) = if (late.isEmpty()) "" else "\n" + tr("Could not check for new mail:") + " " + late.joinToString()
@@ -146,14 +153,15 @@ internal object MailAsk {
         val late = MailSync.refresh(ctx, 8_000)
         val store = MailStore.get(ctx)
         if (store.count() == 0) return null
-        val out = ArrayList<Found>()
-        store.each { if (!it.sent) out += Found(it.from, it.subject, it.body, it.at, it.account, it.address, it.unread, it.risk, it.bulk) }
-        val recent = out.take(600).mapIndexed { index, m ->
-            MailItem(index.toString(),m.where,m.from,m.address,"",m.subject,m.body,m.at,risk=m.risk)
+        val now = System.currentTimeMillis()
+        val incoming = ArrayList<MailItem>()
+        store.each(now - DAY, now + 1) { m ->
+            if (!m.sent && m.at >= NewMessages.since(m.account, now)) incoming += m
         }
-        for ((i,m) in recent.take(8).withIndex()) {
-            val changes = SenderHistory.compare(m,recent).take(2).joinToString(" ")
-            if (changes.isNotEmpty()) out[i] = out[i].copy(history = changes)
+        val notes = compared(store, incoming.take(40))
+        val out = incoming.mapIndexed { index, m ->
+            Found(m.from, m.subject, m.body, m.at, m.account, m.address, m.unread, m.risk, m.bulk,
+                history = notes.getOrNull(index)?.comparison.orEmpty())
         }
         return out to late
     }

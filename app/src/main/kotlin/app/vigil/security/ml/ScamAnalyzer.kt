@@ -387,7 +387,8 @@ object ScamAnalyzer {
             PromotionContext.wordingOnly(candidates) && PromotionContext.expired(rawText)
         val mailText = asRead != null && !forDocument && !around && !hasStructuralIssues && !unread
         val discussion = mailText && (DiscussionMail.matches(rawText, urls, candidates) ||
-            PublicationMail.matches(rawText, urls, candidates))
+            PublicationMail.matches(rawText, urls, candidates) ||
+            MailContextModel.routine(ctx, rawText, urls, candidates))
         val informational = mailText &&
             candidates.any { it.id == WORDING } &&
             candidates.all { it.id == WORDING || (urls.isEmpty() && (it.id == "sign-who" || it.id == "sign-want")) } &&
@@ -450,7 +451,10 @@ object ScamAnalyzer {
             else buildSummary(severity, matched, urls, senderTier, confidence)) +
             if (model == null) " (text model unavailable: pattern checks only)" else ""
 
-        return TextVerdict(score, severity, matched, urls, summary, confidence, verdictStage, evidence, proofs.map { it.id }.filterNot { it.startsWith("sign-") }, absolute, proofs, lookTwice, unread)
+        val verdict = TextVerdict(score, severity, matched, urls, summary, confidence, verdictStage, evidence, proofs.map { it.id }.filterNot { it.startsWith("sign-") }, absolute, proofs, lookTwice, unread)
+        if (ctx == null || forDocument || around || hasStructuralIssues || unread || trustedClean ||
+            app.vigil.security.core.Feedback.count.value < 10) return verdict
+        return runCatching { app.vigil.security.core.Feedback.personalModel().apply(rawText, verdict) }.getOrDefault(verdict)
     }
 
     /** On an entry in the history: near-certain by its wording and not proven; too long to be read to the end. */
@@ -834,11 +838,14 @@ object ScamAnalyzer {
     private const val MAX_TEXT_CHARS = 20_000
     private const val MAX_URLS = 20
     fun extractUrls(text: String): List<String> =
-        URL_FIND.findAll(if (text.length > MAX_TEXT_CHARS) text.substring(0, MAX_TEXT_CHARS) else text)
+        mailUrls(text.take(MAX_TEXT_CHARS)).toList()
+
+    /** Scan the complete bounded email body lazily. The mail scanner limits distinct destinations. */
+    internal fun mailUrls(text: String): Sequence<String> =
+        URL_FIND.findAll(text)
             .map { LINK_END.split(it.value, 2)[0].trimEnd('.', ',', ')', ']', '!', '?') }.filter { it.isNotEmpty() }
             // File names such as "photos.zip" or "clip.mov" are not links unless they have a scheme, www. or a path.
             .filter { u -> val l = u.lowercase(Locale.ROOT); l.startsWith("http") || l.startsWith("www.") || '/' in l || !(l.endsWith(".zip") || l.endsWith(".mov")) }
-            .toList()
 
     private fun logit(p: Float): Float { val c = p.coerceIn(1e-5f, 1 - 1e-5f); return kotlin.math.ln(c / (1 - c)) }
 }

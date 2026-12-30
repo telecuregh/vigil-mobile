@@ -42,7 +42,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * message itself is not kept. Every email goes through Vigil's scam check first and a risky one gives nothing.
  */
 object MoneySources {
-    private const val DAYS = 400L
+    private const val DAYS = 1L
     private const val MAX_MAIL = 120
     private val WORDS = listOf("subscription", "membership", "receipt", "renew", "trial", "invoice", "your payment")
     private fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -77,6 +77,8 @@ object MoneySources {
 
         val lists = HashMap<String, MailList>()
         fun take(m: Mail) {
+            val now = System.currentTimeMillis()
+            if (!app.vigil.security.core.NewMessages.fresh(m.ms, app.vigil.security.core.NewMessages.since(m.box, now), now)) return
             // With no context the check has no side effects: no alert, no event, nothing sent anywhere.
             val report = EmailScanner.scanMail(null, m.subject, m.from, m.body.take(60_000), auth = m.auth, receivedSpf = m.spf, returnPath = m.returnPath)
             if (report.senderCheck == "FORGED" || (report.severity >= Severity.MEDIUM && report.evidence.isNotEmpty())) return
@@ -129,7 +131,7 @@ object MoneySources {
                 val n = inbox.messageCount
                 // The newest messages too, for the mailing lists.
                 val recent = if (n == 0) emptyList() else inbox.getMessages(maxOf(1, n - 99), n).toList()
-                (money + recent).distinctBy { it.messageNumber }.forEach { m -> runCatching { take(read(m, m.messageNumber in wanted)) } }
+                (money + recent).distinctBy { it.messageNumber }.filter { (it.receivedDate?.time ?: 0L) >= app.vigil.security.core.NewMessages.since(a.email) }.forEach { m -> runCatching { take(read(m, m.messageNumber in wanted)) } }
             } finally { runCatching { inbox.close(false) } }
         } finally { runCatching { store.close() } }
     }
@@ -137,7 +139,7 @@ object MoneySources {
     private fun read(m: Message, whole: Boolean): Mail {
         fun top(name: String) = m.getHeader(name)?.firstOrNull().orEmpty()
         val from = (m.from?.firstOrNull() as? javax.mail.internet.InternetAddress)?.toUnicodeString().orEmpty()
-        return Mail(from, m.subject.orEmpty(), if (whole) text(m).take(20000) else "", (m.receivedDate ?: m.sentDate)?.time ?: System.currentTimeMillis(),
+        return Mail(from, m.subject.orEmpty(), if (whole) text(m).take(20000) else "", m.receivedDate?.time ?: 0L,
             top("List-Unsubscribe"), oneClick(top("List-Unsubscribe-Post")), "", top("Authentication-Results"), top("Received-SPF"), top("Return-Path"))
     }
 
@@ -175,12 +177,12 @@ object MoneySources {
         fun ids(q: String, max: Int) = get("$base?maxResults=$max&q=" + URLEncoder.encode(q, "UTF-8"), token)["messages"]?.jsonArray
             ?.map { it.jsonObject.str("id") }.orEmpty()
         val money = ids("newer_than:${DAYS}d subject:(" + WORDS.joinToString(" OR ") { "\"$it\"" } + ")", MAX_MAIL)
-        for (id in (money + ids("newer_than:60d unsubscribe", 60)).distinct()) runCatching {
+        for (id in (money + ids("newer_than:1d unsubscribe", 60)).distinct()) runCatching {
             val m = get("$base/$id?format=full", token)
             val payload = m["payload"]!!.jsonObject
             val headers = payload["headers"]!!.jsonArray.map { it.jsonObject }
             fun header(n: String) = headers.firstOrNull { it.str("name").equals(n, true) }?.str("value").orEmpty()
-            take(Mail(header("From"), header("Subject"), body(payload, 0).take(20000), m.str("internalDate").toLongOrNull() ?: System.currentTimeMillis(),
+            take(Mail(header("From"), header("Subject"), body(payload, 0).take(20000), m.str("internalDate").toLongOrNull() ?: 0L,
                 header("List-Unsubscribe"), oneClick(header("List-Unsubscribe-Post")), "", header("Authentication-Results"), header("Received-SPF"), header("Return-Path")))
         }
     }
@@ -199,8 +201,8 @@ object MoneySources {
     }
 
     private fun outlook(token: String, take: (Mail) -> Unit) {
-        val search = URLEncoder.encode("\"subscription OR membership OR receipt OR renewal OR trial OR invoice OR unsubscribe\"", "UTF-8").replace("+", "%20")
-        val list = get("https://graph.microsoft.com/v1.0/me/messages?\$top=$MAX_MAIL&\$search=$search" +
+        val after = Instant.ofEpochMilli(System.currentTimeMillis() - DAYS * 86_400_000L)
+        val list = get("https://graph.microsoft.com/v1.0/me/messages?\$top=$MAX_MAIL&\$filter=receivedDateTime%20ge%20$after&\$orderby=receivedDateTime%20desc" +
             "&\$select=subject,from,body,receivedDateTime,internetMessageHeaders", token)["value"]?.jsonArray ?: return
         for (m in list.map { it.jsonObject }) runCatching {
             val from = m["from"]?.jsonObject?.get("emailAddress")?.jsonObject
@@ -210,7 +212,7 @@ object MoneySources {
             val content = body?.str("content").orEmpty()
             take(Mail("${from?.str("name").orEmpty()} <${from?.str("address").orEmpty()}>", m.str("subject"),
                 (if (body?.str("contentType").equals("html", true)) strip(content) else content).take(20000),
-                runCatching { Instant.parse(m.str("receivedDateTime")).toEpochMilli() }.getOrDefault(System.currentTimeMillis()),
+                runCatching { Instant.parse(m.str("receivedDateTime")).toEpochMilli() }.getOrDefault(0L),
                 header("List-Unsubscribe"), oneClick(header("List-Unsubscribe-Post")), "", header("Authentication-Results"), header("Received-SPF"), header("Return-Path")))
         }
     }

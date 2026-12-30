@@ -7,7 +7,7 @@ import androidx.core.content.edit
 /** Simple settings store. Nothing here is secret; secrets live in the Vault (encrypted) or Android Keystore. */
 object Prefs {
     private lateinit var sp: SharedPreferences
-    fun init(ctx: Context) { sp = ctx.getSharedPreferences("vigil_prefs", Context.MODE_PRIVATE); trustedAppsFlow.value = trustedApps }
+    fun init(ctx: Context) { NewMessages.init(ctx); sp = ctx.getSharedPreferences("vigil_prefs", Context.MODE_PRIVATE); trustedAppsFlow.value = trustedApps }
 
     /** "system" (follow the phone), "light" or "dark". */
     var themeMode: String get() = sp.getString("theme_mode", "system") ?: "system"; set(v) = sp.edit { putString("theme_mode", v) }
@@ -23,7 +23,7 @@ object Prefs {
     var vigilVpnOffered: Boolean get() = sp.getBoolean("vigil_vpn_offered", true); set(v) = sp.edit { putBoolean("vigil_vpn_offered", v) }
     var lastSpyFindings: String get() = sp.getString("last_spy_findings", "") ?: ""; set(v) = sp.edit { putString("last_spy_findings", v) }
     var callScreening: Boolean get() = sp.getBoolean("call_screening", true); set(v) = sp.edit { putBoolean("call_screening", v) }
-    var smsScreening: Boolean get() = sp.getBoolean("sms_screening", true); set(v) = sp.edit { putBoolean("sms_screening", v) }
+    var smsScreening: Boolean get() = sp.getBoolean("sms_screening", true); set(v) { if (v && !smsScreening) NewMessages.smsEnabled(); sp.edit { putBoolean("sms_screening", v) } }
     var notifScreening: Boolean get() = sp.getBoolean("notif_screening", true); set(v) = sp.edit { putBoolean("notif_screening", v) }
     var autoRejectHighRisk: Boolean get() = sp.getBoolean("auto_reject", false); set(v) = sp.edit { putBoolean("auto_reject", v) }
     var overlayGuard: Boolean get() = sp.getBoolean("overlay_guard", true); set(v) = sp.edit { putBoolean("overlay_guard", v) }

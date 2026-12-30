@@ -21,6 +21,8 @@ class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION || !Prefs.smsScreening) return
         val msgs = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
+        val now = System.currentTimeMillis()
+        if (msgs.any { it.timestampMillis > 0L && it.timestampMillis < app.vigil.security.core.NewMessages.since(null, now) }) return
         val body = msgs.joinToString("") { it.messageBody ?: "" }
         val sender = msgs.firstOrNull()?.displayOriginatingAddress ?: ""
         // The texting app shows this same text as a notification: mark it so it is screened (and counted) once, here.

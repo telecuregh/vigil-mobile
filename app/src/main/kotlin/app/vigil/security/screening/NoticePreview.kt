@@ -40,6 +40,15 @@ internal object NoticePreview {
     }
 
     @Suppress("DEPRECATION")
+    fun arrival(n: Notification, posted: Long): Long {
+        val parts = n.extras?.getParcelableArray(Notification.EXTRA_MESSAGES)
+        val latest = if (parts.isNullOrEmpty()) null else runCatching {
+            Notification.MessagingStyle.Message.getMessagesFromBundleArray(parts).lastOrNull()?.timestamp
+        }.getOrNull()
+        return minOf(posted, latest?.takeIf { it > 0L } ?: n.`when`.takeIf { it > 0L } ?: posted)
+    }
+
+    @Suppress("DEPRECATION")
     fun read(n:Notification):Item? {
         val ex=n.extras ?: return null
         val messages=ex.getParcelableArray(Notification.EXTRA_MESSAGES)

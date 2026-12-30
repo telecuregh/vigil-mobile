@@ -21,6 +21,7 @@ class ReleaseGateTest {
             fun m(name: String) = LinearModel.fromBytes(File("src/main/assets/models/$name").readBytes())
             Models.loadForTest(m("scam_text.vgm"), m("url_phish.vgm"), m("scam_text_es.vgm"))
             MessageModel.load(File("src/main/assets/models/message.onnx").readBytes(), File("src/main/assets/models/message_words.txt").readLines())
+            MailContextModel.load(File("src/main/assets/models/mail_context.onnx").readBytes(), File("src/main/assets/models/message_words.txt").readLines())
         }
     }
     private fun rows(file: String) = javaClass.getResource("/$file")!!.readText().lines().drop(1).filter { it.isNotBlank() }.map { l ->

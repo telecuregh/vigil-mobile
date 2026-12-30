@@ -79,6 +79,14 @@ class VigilNotificationListener : NotificationListenerService() {
     private fun handle(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
         if (pkg == packageName) return
+        val sms = pkg in SMS_APPS
+        val mail = pkg in MAIL_APPS || sbn.notification.category == Notification.CATEGORY_EMAIL
+        if (sms || mail) {
+            val now = System.currentTimeMillis()
+            val floor = app.vigil.security.core.NewMessages.since(if (sms) null else "", now)
+            val received = NoticePreview.arrival(sbn.notification, sbn.postTime)
+            if (!app.vigil.security.core.NewMessages.fresh(received, floor, now)) return
+        }
         callSigns(sbn, pkg)
         if (!Prefs.notifScreening) return
         app.vigil.security.ai.phone.ShownMessages.offer(applicationContext, sbn)
@@ -155,6 +163,7 @@ class VigilNotificationListener : NotificationListenerService() {
         val preview = NoticePreview.read(sbn.notification) ?: return
         val title = preview.sender.ifBlank { appLabel(pkg) }
         val text = preview.text
+        if (mail) app.vigil.security.core.NewMessages.rememberPreview(pkg, text, sbn.postTime)
 
         if (CodeFlood.isRequest(pkg, "$title\n$text")) runCatching { CodeFlood.seen(applicationContext, "$title\n$text ${sbn.postTime}", appLabel(pkg)) }
 
@@ -198,9 +207,8 @@ class VigilNotificationListener : NotificationListenerService() {
                 // An exception escaping an executor thread would kill the whole app process, so nothing may escape here.
                 try {
                     if (cat == "Email") {
-                        // When opened emails are read in full on screen, a 2-line preview is not enough to alert on (avoids false alarms).
-                        if (app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.EMAIL) &&
-                            !app.vigil.security.overlay.VigilAccessibilityService.readsOpenEmails()) {
+                        // A new preview may be the only copy, even when screen access is enabled.
+                        if (app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.EMAIL)) {
                             // Mail apps with several accounts name the mailbox in the small line above the text.
                             val account = sequenceOf(Notification.EXTRA_SUB_TEXT, Notification.EXTRA_SUMMARY_TEXT).mapNotNull { sbn.notification.extras?.getCharSequence(it)?.toString() }
                                 .firstNotNullOfOrNull { Regex("[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+").find(it)?.value }.orEmpty()

@@ -1,5 +1,6 @@
 package app.vigil.security.overlay
 
+import app.vigil.security.core.NewMessages
 import app.vigil.security.proof.ProofStore
 import app.vigil.security.proof.Proofs
 import android.accessibilityservice.AccessibilityService
@@ -135,6 +136,9 @@ object ScreenWatch {
             ScreenCheck(app, pkg, System.currentTimeMillis(), f.level, f.reasons, cant).also { last.value = it }
 
         val kind = ScreenRules.kind(pkg, VigilNotificationListener.MAIL_APPS, VigilNotificationListener.SMS_APPS, VigilNotificationListener.CHAT_APPS)
+        // An SMS conversation can contain years of texts. Incoming texts are
+        // handled by the receiver and listener. A manual screen check still works.
+        if (!asked && kind == Kind.SMS) return null
         val textInPlan = when (kind) {
             Kind.MAIL -> Licensing.has(Licensing.Feature.EMAIL)
             Kind.SMS -> true   // texting apps: scam checks are part of the free plan
@@ -158,6 +162,7 @@ object ScreenWatch {
         if (all.isBlank() || (extra && ScreenRules.chunks(read.screen).isEmpty() &&
                 (!linksOn || ScamAnalyzer.extractUrls(all).isEmpty()))) return record(cant = Cant.NO_TEXT)
 
+        if (!asked && kind == Kind.MAIL && !NewMessages.matchesPreview(pkg, read.web, System.currentTimeMillis())) return null
         var finding = Finding(Level.OK)
         if (textOn) {
             val body = read.web.trim()

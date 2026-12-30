@@ -50,6 +50,7 @@ data class EmailReport(
     val request: String = "",
     val signature: String = "",
     val qr: String = "",
+    val followUp: String = "",
 ) {
     // Keep the destination only. Paths, tokens and fragments stay out of incident keys.
     val eventTags: List<String> get() = findings +
@@ -245,6 +246,7 @@ object EmailScanner {
             if (intent.pressure.isNotEmpty()) add(intent.pressure)
             if (r.request.isNotBlank()) add(SenderVerification.next(r))
             if (r.severity >= Severity.HIGH) app.vigil.security.incident.NextRisk.path(r.eventTags)?.let { add(t(it.watch)) }
+            if (r.followUp.isNotBlank()) add(r.followUp)
             if (why.isNotEmpty()) add(t("Why:"))
             why.take(4).forEachIndexed { i, w -> add("${i + 1}. " + t(w)) }
             add(t("Tap to see the whole email with the words marked. Don't click links or call numbers in it."))
@@ -441,7 +443,12 @@ object EmailScanner {
         // A short link is judged by the address behind it. The age of the sites is asked further down.
         if (ctx != null) app.vigil.security.screening.LinkFollowUp.look(ctx, body.take(60_000), ages = false)
         // Connected mailboxes are read on a background thread, so the registration date of an unfamiliar domain can be looked up.
-        return scanRaw(ctx, subject, from, body, replyTo, attachments, sc.second, originalHtml, sc.first, if (ctx == null) lookup else { d -> DomainAge.days(ctx, d) }, mailbox, MailTrail.read(more, auth.substringBefore('\n'), receivedSpf)).withHeaders(auth, receivedSpf, returnPath, provider = true).let { it.copy(source = it.source?.copy(sent = sent)) }.also { report ->
+        return scanRaw(ctx, subject, from, body, replyTo, attachments, sc.second, originalHtml, sc.first, if (ctx == null) lookup else { d -> DomainAge.days(ctx, d) }, mailbox, MailTrail.read(more, auth.substringBefore('\n'), receivedSpf)).withHeaders(auth, receivedSpf, returnPath, provider = true).let {
+            val context = if (ctx == null || sc.first == SenderCheck.FORGED) "" else runCatching {
+                app.vigil.security.email.memory.MailFollowUp.forAlert(ctx, mailbox, addrOf(from), sent, subject, body)
+            }.getOrDefault("")
+            it.copy(source = it.source?.copy(sent = sent), followUp = context)
+        }.also { report ->
             if (ctx != null && sc.first != SenderCheck.FORGED && report.severity < Severity.HIGH)
                 app.vigil.security.ai.Subscriptions.observe(ctx, "$subject ${body.take(20000)}", "Connected email",
                     sender = from, mailbox = mailbox, risky = report.severity >= Severity.MEDIUM && report.evidence.isNotEmpty())
@@ -474,7 +481,10 @@ object EmailScanner {
         val fromReg = if (fromDom.isNotEmpty()) UrlFeaturizer.registeredDomain(fromDom) else ""
         // A free mailbox (gmail.com, outlook.com...) or a bulk-mail service anyone can sign up for never vouches for a sender.
         val openSender = fromReg in FREEMAIL || fromReg in SHARED_SENDERS
+        // Email identity only. Never extend this recognition to links or other subdomains.
+        val metaMail = senderCheck == SenderCheck.VERIFIED && fromDom == "global.metamail.com"
         val claimedTier = when {
+            metaMail -> UrlFeaturizer.ReputationTier.KNOWN
             fromReg.isEmpty() || openSender -> UrlFeaturizer.ReputationTier.UNKNOWN
             fromReg in UrlFeaturizer.TRUSTED_DOMAINS || fromDom in TRUSTED_EMAIL_DOMAINS -> UrlFeaturizer.ReputationTier.TRUSTED
             fromReg in UrlFeaturizer.KNOWN_DOMAINS -> UrlFeaturizer.ReputationTier.KNOWN
@@ -502,7 +512,7 @@ object EmailScanner {
             val tokens = nameLow.split(Regex("[^a-z0-9]+")).filter { it.isNotBlank() }
             val brand = UrlFeaturizer.BRANDS.firstOrNull { b -> b.length >= 3 && (b in tokens || tokens.joinToString("") == b) }
             val brandLike = brand != null && tokens.all { t -> t == brand || t in BRAND_NAME_WORDS || brand.startsWith(t) || t.length <= 2 }
-            if (brandLike && brand!! !in fromDom.replace("-", "")) {
+            if (brandLike && !(metaMail && brand in setOf("facebook", "instagram", "whatsapp")) && brand!! !in fromDom.replace("-", "")) {
                 findings += "Display name says \"$fromName\" but address is @$fromDom" + if (openSender) " (a free email address anyone can open)" else ""
             }
             if ("@" in fromName && fromName.substringAfter('@').lowercase(Locale.ROOT) != fromDom) {
@@ -592,7 +602,7 @@ object EmailScanner {
                 LinkText.Verdict.MISMATCH -> findings += "Link text shows $shown but actually goes to ${v.host.takeIf { it != shown } ?: opens}"
             }
         }
-        for (u in ScamAnalyzer.extractUrls(TAG.replace(body, " "))) {
+        for (u in ScamAnalyzer.mailUrls(TAG.replace(body, " "))) {
             if (links.size >= MAX_LINKS) break
             if (u !in links) links[u] = UrlAnalyzer.analyze(ctx, u)
         }
@@ -832,7 +842,7 @@ object EmailScanner {
             score = 0.55f
             verdictStage = "email-review-only"
         }
-        val request = SenderVerification.sensitive(subject,plain)
+        val request = SenderVerification.sensitive(subject, if (MailBody.looksHtml(body)) MailBody.text(body) else body)
         if (request.isNotEmpty()) {
             findings += request
             if (score < 0.5f) {
@@ -840,12 +850,22 @@ object EmailScanner {
                 verdictStage = "email-review-only"
             }
         }
-        val promotion = request.isEmpty() && tv.verdictStage == app.vigil.security.ml.PromotionContext.STAGE &&
+        val registration = senderClean && fromReg.isNotBlank() && request.isEmpty() &&
+            structuralFindings.isEmpty() && badLinks.isEmpty() && attachments.isEmpty() &&
+            !combinedRisk && !weakProof && !settles && youngSender == null &&
+            (gaps.gaps.isEmpty() || score < 0.25f && links.isEmpty() && gaps.gaps.all { it.startsWith("Nothing in it says who") }) &&
+            identity.isEmpty() && links.values.all { it.safe && it.hosts.isNotEmpty() && own(it) } &&
+            tv.proofs.all { !it.strong && (it.id == ScamAnalyzer.WORDING || it.id.startsWith("sign-")) } &&
+            RegistrationAdvice.matches("$subject. $plain") && !InjectionScreen.hit("$from\n$subject\n$body")
+        val promotion = !registration && request.isEmpty() && tv.verdictStage == app.vigil.security.ml.PromotionContext.STAGE &&
             evidence.isEmpty() && badLinks.isEmpty() && attachments.isEmpty() && extraFindings.isEmpty() &&
             identity.isEmpty() && gaps.gaps.isEmpty() && !combinedRisk && !settles && !weakProof &&
             senderCheck != SenderCheck.FORGED && youngSender == null && links.values.all { it.safe } &&
             !InjectionScreen.hit("$from\n$subject\n$body")
-        if (promotion) {
+        if (registration) {
+            score = minOf(score, 0.24f)
+            verdictStage = RegistrationAdvice.STAGE
+        } else if (promotion) {
             verdictStage = app.vigil.security.ml.PromotionContext.STAGE
             score = minOf(score, 0.24f)
         } else if (verdictStage == app.vigil.security.ml.PromotionContext.STAGE) verdictStage = "email-review"
@@ -857,8 +877,8 @@ object EmailScanner {
             else -> Severity.INFO
         }
 
-        val look = words.lookTwice && !vouched && !settled
-        val summary = if (promotion) app.vigil.security.ml.PromotionContext.SUMMARY else when (sev) {
+        val look = !registration && words.lookTwice && !vouched && !settled
+        val summary = if (registration) RegistrationAdvice.ACTION else if (promotion) app.vigil.security.ml.PromotionContext.SUMMARY else when (sev) {
             Severity.CRITICAL -> "Phishing -- do not click or reply"
             Severity.HIGH -> "Likely phishing"
             Severity.MEDIUM -> if (confidence < 0.5f) "Suspicious (low confidence) -- verify out-of-band" else "Suspicious -- verify out-of-band"

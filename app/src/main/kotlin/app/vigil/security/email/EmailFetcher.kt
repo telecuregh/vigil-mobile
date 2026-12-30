@@ -62,7 +62,7 @@ object EmailFetcher {
     internal fun round(ctx: Context, key: String, box: String, oldMark: Long, inTime: () -> Boolean, list: (Long) -> MailCursor.Listing?, check: (String) -> MailCursor.Got): Int {
         val sp = getEncryptedPrefs(ctx)
         val start = System.currentTimeMillis()   // before the server is asked: what arrives from now on is for the next run
-        val cursor = MailCursor.read(sp.getString(key, null), oldMark, start)
+        val cursor = MailCursor.read(sp.getString(key, null), maxOf(oldMark, app.vigil.security.core.NewMessages.since(box, start)), start)
         val end = cursor.run(start, list(cursor.mark), inTime) { id ->
             check(id).also { if (it == MailCursor.Got.CHECKED) EmailOAuthManager.incrementStats(ctx, 1, 0) }
         }
@@ -114,8 +114,17 @@ object EmailFetcher {
                 o["messages"]?.jsonArray?.mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.content }.orEmpty() to o["nextPageToken"]?.jsonPrimitive?.content } },
             { id ->
                 val r = ask("$GMAIL_BASE/messages/$id?format=full", token)
-                val report = r.body?.let { parseGmailMessage(ctx, it, mailbox = email) }
-                if (report != null) { tell(ctx, report, "Gmail", null); MailCursor.Got.CHECKED } else if (r.body != null) MailCursor.Got.FAILED else got(r.code)
+                // Gmail's list query rounds to seconds. Check the exact delivery
+                // timestamp before running the scanner on the boundary message.
+                r.body?.let { body ->
+                    val received = runCatching {
+                        json.decodeFromString<JsonObject>(body)["internalDate"]?.jsonPrimitive?.content?.toLongOrNull()
+                    }.getOrNull() ?: return@let MailCursor.Got.FAILED
+                    if (received < app.vigil.security.core.NewMessages.since(email)) return@let MailCursor.Got.GONE
+                    val report = parseGmailMessage(ctx, body, mailbox = email) ?: return@let MailCursor.Got.FAILED
+                    tell(ctx, report, "Gmail", null)
+                    MailCursor.Got.CHECKED
+                } ?: got(r.code)
             })
     }
 

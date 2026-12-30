@@ -224,6 +224,7 @@ object EmailOAuthManager {
             return@withContext false
         }
         val tokens = OAuthTokens(Provider.GOOGLE, accessToken, "", System.currentTimeMillis() + 50 * 60_000L, email)
+        app.vigil.security.core.NewMessages.connected(email)
         change(ctx) { all -> others(TokenStore(all), Provider.GOOGLE, email) + tokens }
         MailSignIn.worked(ctx, email)
         lastError = ""
@@ -449,6 +450,7 @@ object EmailOAuthManager {
             email = old?.email?.ifBlank { null } ?: email,
         )
 
+        if (old == null) app.vigil.security.core.NewMessages.connected(tokens.email)
         change(ctx) { all -> others(TokenStore(all), provider, tokens.email) + tokens }
         MailSignIn.worked(ctx, tokens.email)
         return provider

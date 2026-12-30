@@ -134,11 +134,11 @@ internal object PhoneAssist {
             val secret = Privately.holdsSecret(m.subject + "\n" + m.body)
             MailRow.create(Privately.snippet(m.subject,100,hidden), Privately.snippet(m.from,60,hidden),
                 m.address, m.where, dates.format(java.util.Date(m.at)), m.unread,
-                risk = m.risk, bulk = m.bulk, preview = if (secret) hidden else listOf(Privately.snippet(m.body,140,hidden),m.history).filter(String::isNotBlank).joinToString(" "), content = m.body)
+                risk = m.risk, bulk = m.bulk, preview = if (secret) hidden else Privately.snippet(m.body,140,hidden), content = m.body, comparison = if (secret) "" else m.history)
         }
         val view = MailPresentation(count, rows, scope + failed)
         return say(MAIL, view.text(), quoted = true,
-            spoken = count + " " + tr("The senders and receiving accounts are on your screen.")).copy(mailView = view)
+            spoken = app.vigil.security.email.memory.MailAsk.spoken(view, count + " " + tr("The senders and receiving accounts are on your screen."))).copy(mailView = view)
     }
 
     private fun unseen(ctx: Context) = buildString {
@@ -152,7 +152,7 @@ internal object PhoneAssist {
         val chat = Licensing.has(Licensing.Feature.NOTIFICATION_GUARD)
         val texting = app.vigil.security.screening.VigilNotificationListener.SMS_APPS
         val stored = Edition.FULL && PhoneSources.has(ctx, Manifest.permission.READ_SMS)
-        val shown = ShownMessages.all(ctx).filter { (pkg, _) -> if (pkg in texting) !stored else chat }.map { it.second }
+        val shown = ShownMessages.all(ctx).filter { (pkg, item) -> if (pkg in texting) !stored && item.at >= app.vigil.security.core.NewMessages.since() else chat }.map { it.second }
         val inbox = if (stored) PhoneSources.texts(ctx) else emptyList()
         val all = inbox + shown
         val note = StringBuilder()

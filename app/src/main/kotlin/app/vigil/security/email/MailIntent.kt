@@ -99,7 +99,7 @@ internal object MailIntent {
             return Reading("Account setup", "Enter the code only if you started registration.",
                 "In the signup screen you opened yourself", "To confirm your email address.", "", emptyList())
         }
-        val text = raw.take(20_000)
+        val text = raw.take(if (sms) 20_000 else 40_400)
         val fresh = text.lineSequence().takeWhile { !quotedHistory.matches(it.trim()) }
             .filterNot { it.trimStart().startsWith(">") }.joinToString("\n")
         val active = ignore.replace(Advice.without(fresh), " ")
@@ -186,6 +186,12 @@ internal object MailIntent {
             timed != null && sales && secret == null && payment == null && !login.containsMatchIn(words) -> "Sales deadline · " + display(timed)
             timed != null -> "Time limit or urgency · " + display(timed)
             else -> ""
+        }
+        if (!sms && secret == null && payment == null && harm == null && timed == null &&
+            !install.containsMatchIn(words) && !qr.containsMatchIn(words) && !attachment.containsMatchIn(words) &&
+            RegistrationAdvice.matches(fresh + " " + anchors.joinToString(" ") { it.second })) {
+            return Reading("Registration notice", RegistrationAdvice.ACTION, method,
+                "Check the account through the website you used to register.", "", targets)
         }
         return Reading(purpose,action,method,reason,pressure,targets)
     }

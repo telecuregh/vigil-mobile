@@ -1,6 +1,8 @@
 """Fine-tune Vigil's last English encoder block, pooler and classifier from the v236 weight-only ONNX export.
 Run from the project root with the original ONNX and a new working directory as arguments.
 Uses the local ml/message/v236 training kit. Never reads an inbox or downloads a dataset.
+With --context, supply the revision 2 base. The email specialist is mail_context.onnx.
+The blended message.onnx is a comparison candidate only. Do not install it over revision 2.
 """
 import sys, json, hashlib, random
 from pathlib import Path
@@ -17,7 +19,14 @@ import common as C
 
 base, out = map(Path, sys.argv[1:3])
 out.mkdir(exist_ok=True,parents=True)
-assert hashlib.sha256(base.read_bytes()).hexdigest() == '74c0118a09345e6f626deb1398641084bcc8f942b48ff930cb915cb1d04c99f0'
+revision3 = '--context' in sys.argv[3:]
+preserve = '--preserve' in sys.argv[3:]
+if preserve and not revision3:
+    raise ValueError('--preserve requires --context')
+expected = ('cc2c2d7ddaf8c637684967ec36effaa622ad50a310aa0cfeb4f2767829b9202e' if revision3 else
+            '74c0118a09345e6f626deb1398641084bcc8f942b48ff930cb915cb1d04c99f0')
+if hashlib.sha256(base.read_bytes()).hexdigest() != expected:
+    raise ValueError('Unexpected starting model')
 torch.manual_seed(241)
 torch.set_num_threads(3)
 random.seed(241)
@@ -71,6 +80,13 @@ for file in ['original_threads.tsv','original_sms_threads.tsv']:
         body=content[-1]
         y=int(case.startswith('19') and ('codes' in body or 'verification code' in body))
         add(body,y,4 if y else 1)
+if revision3:
+    from message_context_training import examples
+    before = set(train)
+    for t, y in examples():
+        add(t, y, 2)
+    added = train.keys() - before
+    print('Additional context', len(added), 'positive', sum(train[t][0] for t in added))
 print('Training',len(train),'positive',sum(y for y,w in train.values()),'validation',len(dev),'reserved',len(exam))
 graph=onnx.load(base)
 cut='/m/bert/encoder/layer.4/output/LayerNorm/LayerNormalization_output_0'
@@ -172,6 +188,16 @@ for epoch in range(3):
         old=torch.stack([cached[t][1] for t in texts])
         replay=F.kl_div(F.log_softmax(logits/2,dim=1),F.softmax(old/2,dim=1),reduction='batchmean')*4
         loss=F.cross_entropy(logits,targets,weight=torch.tensor([1.,1.22]),label_smoothing=.015)+.25*replay
+        if preserve:
+            # Teach the new pairs directly. For historical examples preserve
+            # the old logit margin, especially around the decision boundary.
+            fresh = torch.tensor([t in added for t in texts])
+            margin = logits[:,1] - logits[:,0]
+            previous = old[:,1] - old[:,0]
+            fit = F.binary_cross_entropy_with_logits(margin, targets.float(), reduction='none',
+                                                    pos_weight=torch.tensor(1.5))
+            stability = (margin - previous).square() * torch.where(previous.abs() < 2.5, 1., .12)
+            loss = torch.where(fresh, fit, stability).mean()
         opt.zero_grad()
         loss.backward()
         torch.nn.utils.clip_grad_norm_(params.values(),1.)
@@ -180,6 +206,11 @@ for epoch in range(3):
     export(path)
     candidate=ort.InferenceSession(str(path),options)
     print(path.name,measure(candidate,dev))
+
+if revision3 and not preserve:
+    # The second pass is evaluated as a specialist, separately from the
+    # blended general model and the experimental --preserve comparison.
+    (out/'mail_context.onnx').write_bytes((out/'pass-2.onnx').read_bytes())
 
 # Weight averaging limits drift on long messages. Average integer codes and
 # their per-column scales separately to stay on the original quantization grid.
@@ -196,8 +227,9 @@ for i in chosen.graph.initializer:
     else:
         raise ValueError(i.name)
 # Smallest tested shift restoring the baseline count at 0.8 on validation.
-bias=next(i for i in chosen.graph.initializer if i.name=='m.classifier.bias')
-bias.CopyFrom(nh.from_array(nh.to_array(bias)+np.array([-.05,.05],dtype='float32'),bias.name))
+if not revision3:
+    bias=next(i for i in chosen.graph.initializer if i.name=='m.classifier.bias')
+    bias.CopyFrom(nh.from_array(nh.to_array(bias)+np.array([-.05,.05],dtype='float32'),bias.name))
 onnx.checker.check_model(chosen)
 onnx.save(chosen,out/'message.onnx')
 report={}

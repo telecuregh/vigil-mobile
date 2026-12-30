@@ -19,6 +19,8 @@ data class MailItem(
     /** Vigil's own scam check of it: 0 nothing, 1 worth checking, 2 looks like a scam. */
     val risk: Int = 0,
     val attached: Boolean? = null,
+    /** Only a Sent folder or provider label, never an inferred From address. */
+    val providerSent: Boolean = false,
 )
 
 /** Turns an email into sealed bytes and back (AES-256-GCM, tied to its id so rows can't be swapped). Pure Java, unit-tested. */
@@ -29,9 +31,10 @@ class MailCodec(key: ByteArray) {
     fun seal(m: MailItem): ByteArray {
         val out = ByteArrayOutputStream()
         DataOutputStream(out).use { d ->
-            d.writeByte(1)
+            d.writeByte(2)
             for (s in listOf(m.account, m.from, m.address, m.to, m.subject, m.body)) s.toByteArray().let { d.writeInt(it.size); d.write(it) }
             d.writeBoolean(m.bulk); d.writeBoolean(m.sent); d.writeByte(m.risk)
+            d.writeBoolean(m.providerSent)
             m.attached?.let { d.writeBoolean(it) }
         }
         val iv = ByteArray(12).also(random::nextBytes)
@@ -43,9 +46,12 @@ class MailCodec(key: ByteArray) {
     fun open(id: String, at: Long, unread: Boolean, blob: ByteArray): MailItem {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, blob, 0, 12)); updateAAD(id.toByteArray()) }
         DataInputStream(ByteArrayInputStream(c.doFinal(blob, 12, blob.size - 12))).use { d ->
-            check(d.readByte().toInt() == 1)
+            val version = d.readUnsignedByte()
+            check(version in 1..2)
             fun s() = ByteArray(d.readInt()).also(d::readFully).toString(Charsets.UTF_8)
-            return MailItem(id, s(), s(), s(), s(), s(), s(), at, unread, d.readBoolean(), d.readBoolean(), d.readByte().toInt(), if (d.available() > 0) d.readBoolean() else null)
+            val item = MailItem(id, s(), s(), s(), s(), s(), s(), at, unread, d.readBoolean(), d.readBoolean(), d.readByte().toInt())
+            val providerSent = version == 2 && d.readBoolean()
+            return item.copy(attached = if (d.available() > 0) d.readBoolean() else null, providerSent = providerSent)
         }
     }
 }

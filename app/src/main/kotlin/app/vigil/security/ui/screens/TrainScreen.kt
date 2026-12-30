@@ -270,16 +270,33 @@ private fun ScamTraining(ctx: Context) {
     var all by remember { mutableStateOf(emptyList<app.vigil.security.core.FeedbackEntry>()) }
     var more by remember { mutableStateOf(false) }
     val count by Feedback.count.collectAsStateWithLifecycle()
-    LaunchedEffect(count) { all = withContext(Dispatchers.IO) { runCatching { Feedback.examples().reversed() }.getOrDefault(emptyList()) } }
+    var personal by remember { mutableStateOf<app.vigil.security.core.PersonalModel?>(null) }
+    LaunchedEffect(count) {
+        all = withContext(Dispatchers.IO) { runCatching { Feedback.examples().reversed() }.getOrDefault(emptyList()) }
+        personal = withContext(Dispatchers.Default) { runCatching { Feedback.personalModel() }.getOrNull() }
+    }
     var marked by remember { mutableStateOf<Pair<Int, String>?>(null) }
     fun mark(label: Int) = scope.launch {
         val words = text.trim()
-        withContext(Dispatchers.IO) { runCatching { Feedback.report(label, "TRAIN", "", words, 0f) } }
-        verdict = tr(if (label == 1) "Learned: messages like this are a scam." else "Learned: messages like this are real, as long as they lead to the same sites and numbers.")
+        val saved = withContext(Dispatchers.IO) { runCatching { Feedback.report(label, "TRAIN", "", words, 0f) }.isSuccess }
+        if (!saved) {
+            verdict = tr("Could not save this example. Please try again.")
+            return@launch
+        }
+        verdict = tr(if (label == 1) "Saved as a scam example." else "Saved as a routine example.")
         text = ""; marked = label to words
     }
     SectionCard("Scam or real?") {
-        Text("Paste a message or an email and tell Vigil what it is. From then on, messages that say the same thing in other words get the same answer.", style = MaterialTheme.typography.bodySmall)
+        Text("Mark examples to teach Vigil on this phone. Forget an example to remove its influence.", style = MaterialTheme.typography.bodySmall)
+        personal?.let { model ->
+            Text("On-device learning", fontWeight = FontWeight.SemiBold)
+            Text(raw("${model.real} routine · ${model.scams} scam examples"), style = MaterialTheme.typography.bodySmall)
+            when {
+                model.active -> Text(raw("${model.rules} learned phrases active · 4 of 4 checks passed"))
+                minOf(model.real, model.scams) < 5 -> Text("Add at least five distinct examples of each kind. Vigil tests new patterns before using them.")
+                else -> Text("Still learning. The patterns need more consistent examples before they can affect warnings.")
+            }
+        }
         OutlinedTextField(text, { text = it.take(8_000); verdict = ""; marked = null }, Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { Text("Message or email") })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val ready = text.trim().length >= 15

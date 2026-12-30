@@ -40,7 +40,7 @@ internal object PhoneSources {
         var accounts = 0
         fun read(name: String, block: () -> List<Found>) {
             accounts++
-            runCatching { items += block() }.onFailure { failed += name }
+            runCatching { val now = System.currentTimeMillis(); val floor = app.vigil.security.core.NewMessages.since(name, now); items += block().filter { app.vigil.security.core.NewMessages.fresh(it.at, floor, now) } }.onFailure { failed += name }
         }
         ImapMail.accounts(ctx).forEach { a -> read(a.email) { imap(a) } }
         for (a in EmailOAuthManager.accounts(ctx)) {
@@ -77,7 +77,7 @@ internal object PhoneSources {
                     runCatching {
                         val from = m.from?.firstOrNull() as? InternetAddress
                         Found(from?.personal ?: from?.address.orEmpty(), m.subject.orEmpty(), text(m).take(4000),
-                            (m.receivedDate ?: m.sentDate)?.time ?: 0L, a.email, from?.address.orEmpty(), !m.isSet(Flags.Flag.SEEN))
+                            m.receivedDate?.time ?: 0L, a.email, from?.address.orEmpty(), !m.isSet(Flags.Flag.SEEN))
                     }.getOrNull()
                 }
             } finally { runCatching { inbox.close(false) } }
@@ -144,7 +144,7 @@ internal object PhoneSources {
     /** The newest stored texts. Needs READ_SMS, which the Google Play edition does not have. */
     fun texts(ctx: Context): List<Found> {
         val out = ArrayList<Found>()
-        ctx.contentResolver.query(Uri.parse("content://sms/inbox"), arrayOf("address", "body", "date", "read"), null, null, "date DESC")?.use { c ->
+        ctx.contentResolver.query(Uri.parse("content://sms/inbox"), arrayOf("address", "body", "date", "read"), "date BETWEEN ? AND ?", arrayOf(app.vigil.security.core.NewMessages.since().toString(), System.currentTimeMillis().toString()), "date DESC")?.use { c ->
             val names = HashMap<String, String>()
             val contacts = has(ctx, Manifest.permission.READ_CONTACTS)
             while (c.moveToNext() && out.size < 300) {

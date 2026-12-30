@@ -41,7 +41,8 @@ fun Portal(label:String, icon: ImageVector, modifier:Modifier=Modifier, tile:Boo
 
 @Composable
 fun CasesHub(nav:NavHostController) {
-    val events by EventLog.events.collectAsState()
+    val savedEvents by EventLog.events.collectAsState()
+    val events = savedEvents.filter { app.vigil.security.core.NewMessages.visible(it) }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(),contentPadding=PaddingValues(18.dp),
         verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item { Text("Cases", modifier = Modifier.asHeading(),style=MaterialTheme.typography.displaySmall) }

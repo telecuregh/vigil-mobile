@@ -68,6 +68,19 @@ internal class MailStore private constructor(private val ctx: Context) :
         }
     }
 
+    // Bound work per incoming request. Only decrypt records from this account.
+    fun recentForComparison(account: String, since: Long, until: Long): List<MailItem> {
+        codec
+        val sql = "SELECT id, at, unread, data FROM mail WHERE acct = ? AND at >= ? AND at < ? ORDER BY at DESC LIMIT 250"
+        return readableDatabase.rawQuery(sql, arrayOf(tag(account), since.toString(), until.toString())).use { c ->
+            buildList {
+                while (c.moveToNext()) runCatching {
+                    codec.open(c.getString(0), c.getLong(1), c.getInt(2) == 1, c.getBlob(3))
+                }.getOrNull()?.let { add(it) }
+            }
+        }
+    }
+
     override fun times(box: String, ids: List<String>): Map<String, Long> {
         val out = HashMap<String, Long>()
         for (part in ids.chunked(400)) readableDatabase.rawQuery("SELECT id, at FROM mail WHERE box = ? AND id IN (${part.joinToString { "?" }})", (listOf(box) + part).toTypedArray()).use { c ->
@@ -89,10 +102,10 @@ internal class MailStore private constructor(private val ctx: Context) :
     }
 
     data class Known(val count: Int, val oldest: Long, val unread: Int, val complete: Boolean)
-    fun known(account: String): Known {
+    fun known(account: String, since: Long = 0L, until: Long = Long.MAX_VALUE): Known {
         val t = arrayOf(tag(account))
         val complete = readableDatabase.rawQuery("SELECT COUNT(*), SUM(done) FROM place WHERE acct = ?", t).use { it.moveToFirst(); it.getInt(0) > 0 && it.getInt(0) == it.getInt(1) }
-        return readableDatabase.rawQuery("SELECT COUNT(*), MIN(at), SUM(unread) FROM mail WHERE acct = ?", t).use { it.moveToFirst(); Known(it.getInt(0), it.getLong(1), it.getInt(2), complete) }
+        return readableDatabase.rawQuery("SELECT COUNT(*), MIN(at), SUM(unread) FROM mail WHERE acct = ? AND at BETWEEN ? AND ?", arrayOf(tag(account), since.toString(), until.toString())).use { it.moveToFirst(); Known(it.getInt(0), it.getLong(1), it.getInt(2), complete) }
     }
     fun count(): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM mail", null).use { it.moveToFirst(); it.getInt(0) }
 

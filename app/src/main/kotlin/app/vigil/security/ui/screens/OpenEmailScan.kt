@@ -24,7 +24,7 @@ fun OpenEmailScanCard() {
     var on by remember { mutableStateOf(Prefs.emailScreenScan) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Check emails as you open them", fontWeight = FontWeight.Medium)
-        Text("No sign-in needed. When you open an email in Gmail, Outlook or another mail app, Vigil reads that one email on your phone " +
+        Text("When you open an email matching a new notification, Vigil checks it on your phone " +
             "and warns you if it's a scam or fake invoice. If you connected a mailbox below, Vigil finds the same email there first and confirms who really sent it. Nothing in the email is uploaded.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.EMAIL))

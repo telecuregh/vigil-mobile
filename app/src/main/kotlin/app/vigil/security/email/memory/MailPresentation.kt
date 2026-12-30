@@ -3,13 +3,13 @@ package app.vigil.security.email.memory
 /** Display only. Never infer the connected mailbox from a To header or email body. */
 internal data class MailRow(
     val subject: String, val sender: String, val mailbox: String, val date: String,
-    val category: String, val unread: Boolean, val sent: Boolean, val preview: String
+    val category: String, val unread: Boolean, val sent: Boolean, val preview: String, val comparison: String = ""
 ) {
     companion object {
         private val controls = Regex("""[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+""")
         fun clean(value: String) = controls.replace(value, " ").trim()
         fun create(subject: String, name: String, address: String, mailbox: String, date: String,
-                   unread: Boolean, sent: Boolean = false, risk: Int = 0, bulk: Boolean = false, preview: String = "", content: String = preview): MailRow {
+                   unread: Boolean, sent: Boolean = false, risk: Int = 0, bulk: Boolean = false, preview: String = "", content: String = preview, comparison: String = ""): MailRow {
             val title = clean(subject).take(160)
             val email = clean(address)
             val display = clean(name).take(80)
@@ -25,7 +25,7 @@ internal data class MailRow(
                 else -> SenderHistory.category(title,content,bulk)
             }
             return MailRow(title.ifBlank { "(No subject)" },sender,clean(mailbox).ifBlank { "Mailbox unavailable" },
-                date,category,unread,sent,clean(preview))
+                date,category,unread,sent,clean(preview),clean(comparison))
         }
     }
 }
@@ -37,7 +37,7 @@ internal data class MailPresentation(val intro: String, val rows: List<MailRow>,
             with(row) {
                 listOf("• $subject", if (sent) "To: $sender" else "From: $sender",
                     if (sent) "Sent from: $mailbox" else "Received in: $mailbox",
-                    date + if (unread) " · Unread" else "", preview).filter(String::isNotBlank).joinToString("\n")
+                    date + if (unread) " · Unread" else "", preview, if (comparison.isBlank()) "" else "What changed · $comparison").filter(String::isNotBlank).joinToString("\n")
             }
         }
     },footer).filter(String::isNotBlank).joinToString("\n\n")

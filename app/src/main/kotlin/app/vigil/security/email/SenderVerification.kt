@@ -11,21 +11,35 @@ internal object SenderVerification {
     private val change = Regex("""(?i)\b(?:(?:new|revised|updated|changed|different) (?:bank(?:ing)?|wire|payment|remittance|beneficiary) (?:account|details|information|instructions|coordinates)|(?:bank(?:ing)?|payment|remittance) (?:account|details|instructions) (?:have |has |were |are )?(?:been )?(?:changed|updated)|(?:send|wire|transfer|pay) (?:the |your )?(?:money|funds|payment|balance|invoice) to (?:a |this |the )?(?:new|different) account)\b""")
     private val secret = Regex("""(?i)\b(?:reply with|send (?:us|me)|share|provide|confirm|enter|tell (?:us|me)) (?:your |the |a )?(?:one[ -]time (?:password|code)|verification code|login code|password|pin|security code|otp|recovery phrase)\b""")
     private val reply = Regex("""(?i)^\s*(?:re|fw|fwd|aw|rv)\s*:""")
-    private val quote = Regex("""(?im)^(?:\s*>|on [^\n]{1,180} wrote:|[- ]*original message[- ]*$)""")
-    private val disclaimer = Regex("""(?i)\b(?:never|do not|don't|will not|will never|haven't|have not|beware of|avoid)\b""")
+    private val history = Regex("""(?i)^(?:on .{1,180} wrote:|[- ]*original message[- ]*)$""")
+    private val boundary = Regex("""(?i)[.!?;]+|\b(?:but|however|instead|yet|except)\b""")
+    private val space = Regex("""\s+""")
+    private val disclaimer = Regex("""(?i)\b(?:never|do not|don['’]t|will not|will never|haven't|have not|beware of|avoid)\b""")
+
+    /** Read current paragraphs, including inline answers after a quoted line. */
+    fun currentText(body: String): String = body.lineSequence().map { it.trim() }
+        .takeWhile { !history.matches(it) }.filterNot { it.startsWith(">") }.joinToString("\n")
 
     fun sensitive(subject:String, body:String): String {
-        if (app.vigil.security.ml.RoutineNotice.signupOnly("$subject. $body")) return ""
-        val text = body.take(6000)
-        val fresh = text.take(quote.find(text)?.range?.first ?: text.length)
-        val lines = (subject.take(300) + "\n" + fresh).split(Regex("""[.!?\n]+""")).filterNot { disclaimer.containsMatchIn(it) }
-        return when {
-            lines.any(change::containsMatchIn) -> if (reply.containsMatchIn(subject))
+        if (subject.length + body.length <= 240 && app.vigil.security.ml.RoutineNotice.signupOnly("$subject. $body")) return ""
+        val fresh = currentText(body)
+        var asksSecret = false
+        // Scope a warning to its own clause. A later instruction can contradict it.
+        for (part in boundary.splitToSequence("$subject. $fresh")) {
+            val line = space.replace(part, " ").trim()
+            if (line.isEmpty()) continue
+            if (!change.containsMatchIn(line) && !secret.containsMatchIn(line)) continue
+            val active = app.vigil.security.ml.Advice.without(line)
+            fun requested(pattern: Regex) = pattern.findAll(active).any { hit ->
+                val prefix = active.substring(maxOf(0, hit.range.first - 65), hit.range.first).substringAfterLast(',')
+                !disclaimer.containsMatchIn(prefix)
+            }
+            if (requested(change)) return if (reply.containsMatchIn(subject))
                 "Payment details changed in a reply. Check for a possible conversation takeover."
                 else "This message mentions new payment details. Verify them independently."
-            lines.any(secret::containsMatchIn) -> "The message requests a password or code. Do not share it."
-            else -> ""
+            if (requested(secret)) asksSecret = true
         }
+        return if (asksSecret) "The message requests a password or code. Do not share it." else ""
     }
 
     fun next(report: EmailReport): String = when {

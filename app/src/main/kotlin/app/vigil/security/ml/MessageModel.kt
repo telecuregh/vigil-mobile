@@ -23,9 +23,10 @@ object MessageModel {
     private const val CAP = 6000
     /**
      * The model holds about 160 words, and a friendly page around a request drowns the request well before that. So a text longer than
-     * [ALONE] pieces is also read in overlapping stretches of [STRETCH], never more than [MAX_WINDOWS] of them.
+     * [ALONE] pieces is also read in overlapping stretches of [STRETCH], with extra room for longer emails.
      */
     internal const val MAX_WINDOWS = 14
+    private const val MAIL_WINDOWS = 48
     private const val ALONE = 110
     private const val STRETCH = 90
     private const val STEP = 45
@@ -104,7 +105,7 @@ object MessageModel {
         val parts = windows(text) { tokens(clean(it), words, Int.MAX_VALUE).size - 2 }
         val all = one(ctx, text)   // the beginning, as much as the model holds
         if (parts.size == 1) return all?.let { Reading(it) }
-        val keep = pick(parts, MAX_WINDOWS) { ScamJudge.weight(it) }
+        val keep = pick(parts, if (text.startsWith("Subject: ")) MAIL_WINDOWS else MAX_WINDOWS) { ScamJudge.weight(it) }
         // An email is judged with its subject line in front, the way the model learned it.
         val top = text.lineSequence().first().takeIf { it.startsWith("Subject: ") && it.length <= 200 }
         val worst = keep.mapNotNull { p -> one(ctx, if (top == null || p.startsWith(top)) p else "$top\n$p")?.let { p to it } }.maxByOrNull { it.second }

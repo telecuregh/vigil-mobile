@@ -69,7 +69,7 @@ internal object MailBoxes {
         val mine = sent || address.equals(account, true)
         val report = if (mine) null else runCatching { EmailScanner.scanMail(null, subject, from, body.take(OLD_CHECK), replyTo, auth = auth, receivedSpf = spf, returnPath = returnPath, mailbox = account) }.getOrNull()
         return MailItem(id, account, (a?.personal ?: address).ifBlank { from }.take(120), address.take(160), to.take(200), subject.take(300), MailText.plain(body).take(BODY), at, unread,
-            bulk || MailText.automatic(address), mine, risk(report), attached)
+            bulk || MailText.automatic(address), mine, risk(report), attached, providerSent = sent)
     }
 
     private fun risk(r: EmailReport?): Int = when {

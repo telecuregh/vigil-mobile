@@ -19,6 +19,20 @@ class PublicationMailTest {
         assertFalse(PublicationMail.direct(bare.copy(severity=Severity.MEDIUM)))
     }
 
+    @Test fun secondReaderOnlyReconsidersWeakWording() {
+        FreshMessagesTest.load()
+        val notice = "Monthly newsletter. The local history group met in the library on Tuesday to plan the winter exhibition. Members voted to show the collection of old maps in the main hall. The minutes are in the list archives."
+        assertTrue(MailContextModel.routine(null, notice, emptyList(), tone))
+        assertFalse(MailContextModel.routine(null, notice, listOf(link.copy(severity=Severity.HIGH)), tone))
+        assertFalse(MailContextModel.routine(null, notice, emptyList(), tone + Proof("sender","unknown",false)))
+        assertFalse(MailContextModel.routine(null, notice, emptyList(), listOf(tone.single().copy(strong=true))))
+        for (demand in listOf("Send me your login code.", "Transfer the balance.", "Download this file.")) {
+            assertFalse(MailContextModel.routine(null, "$notice $demand", emptyList(), tone))
+        }
+        val combined = "$notice Reply with your verification code now."
+        assertTrue(ScamAnalyzer.analyze(null, combined, asRead=combined).isScam)
+    }
+
     @Test fun subscriptionMetadataIsNotAnInstruction() {
         FreshMessagesTest.load()
         assertTrue(PublicationMail.matches(digest,emptyList(),tone))

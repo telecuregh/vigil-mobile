@@ -56,7 +56,7 @@ class MailCursorTest {
         assertEquals(c, MailCursor.read(c.text(), 0, start))
         assertEquals("from before the update", 7_000L, MailCursor.read(null, 7_000, start).mark)
         assertEquals("connected again", MailCursor(9_000), MailCursor.read(c.text(), 9_000, start))
-        assertEquals("first time: the last hour", start - 3_600_000, MailCursor.read(null, 0, start).mark)
+        assertEquals("first time: start now", start, MailCursor.read(null, 0, start).mark)
         assertEquals("unreadable", 7_000L, MailCursor.read("{x", 7_000, start).mark)
     }
 

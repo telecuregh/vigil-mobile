@@ -28,7 +28,7 @@ fun ScreenWatchCard() {
     var on by remember { mutableStateOf(Prefs.screenMessageScan) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Check messages as you open them", fontWeight = FontWeight.Medium)
-        Text("When a text or chat is on your screen, Vigil checks its wording for scams on your phone. Banking and password apps are never read.",
+        Text("New texts are checked on arrival. Open chats can be checked on screen. For an older text, ask Vigil to check the screen.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth().toggleRow(on) { gate.change(app.vigil.security.guardian.GateItem.CHATS, it) { v -> on = v; Prefs.screenMessageScan = v } }.spoken("Check messages as you open them"), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(if (on) "On" else "Off", color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)

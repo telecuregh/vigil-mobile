@@ -23,6 +23,15 @@ data class FeedbackEntry(val ts: Long, val label: Int, val channel: String, val 
  *     label\ttext TSV that ml/prepare_real_data.py / corpus.py consume on the next retrain.
  */
 object Feedback {
+    private var personal: Pair<List<FeedbackEntry>, PersonalModel>? = null
+
+    /** Rebuild entirely from the encrypted corrections. Forgetting an example
+     * also removes its contribution to the learned weights. */
+    @Synchronized internal fun personalModel(): PersonalModel {
+        val data = examples()
+        personal?.let { if (it.first === data) return it.second }
+        return PersonalModel.train(data).also { personal = data to it }
+    }
     private val json = Json { ignoreUnknownKeys = true }
     private lateinit var file: File
     private lateinit var overridesFile: File
@@ -105,6 +114,7 @@ object Feedback {
         file.writeText(rest.joinToString("") { Base64.encodeToString(KeystoreCrypto.seal(KeystoreCrypto.KEY_LOG, json.encodeToString(it).toByteArray()), Base64.NO_WRAP) + "\n" })
         mine = null; known = null; replay = null
         examples = rest
+        personal = null
         clearOverride(e.sender, e.text)
         count.value = rest.size
     }
@@ -115,6 +125,7 @@ object Feedback {
         val e = FeedbackEntry(System.currentTimeMillis(), label, channel, sender, text.take(2000), modelScore)
         file.appendText(Base64.encodeToString(KeystoreCrypto.seal(KeystoreCrypto.KEY_LOG, json.encodeToString(e).toByteArray()), Base64.NO_WRAP) + "\n")
         examples = (examples() + e).distinct().takeLast(MAX_EXAMPLES)
+        personal = null
         val s = sender.trim().lowercase(Locale.ROOT)
         if (s.isNotEmpty() && s.length > 3) senderOverride[s] = label
         if (text.isNotBlank()) shapeOverride[shape(text)] = label
@@ -169,5 +180,5 @@ object Feedback {
     /** Plain TSV for retraining: label \t text, without names, numbers, addresses or senders ([app.vigil.security.train.Scrub]). */
     fun exportTsv(people: Collection<String> = emptyList()): String = app.vigil.security.train.Scrub.export(examples(), people)
 
-    fun clearAll() { file.delete(); overridesFile.delete(); senderOverride.clear(); shapeOverride.clear(); examples = null; mine = null; replay = null; known = null; count.value = 0 }
+    fun clearAll() { file.delete(); overridesFile.delete(); senderOverride.clear(); shapeOverride.clear(); examples = null; personal = null; mine = null; replay = null; known = null; count.value = 0 }
 }

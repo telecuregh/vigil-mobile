@@ -20,6 +20,7 @@ class FreshMessagesTest {
             fun m(name: String) = LinearModel.fromBytes(File("src/main/assets/models/$name").readBytes())
             Models.loadForTest(m("scam_text.vgm"), m("url_phish.vgm"), m("scam_text_es.vgm"))
             MessageModel.load(File("src/main/assets/models/message.onnx").readBytes(), File("src/main/assets/models/message_words.txt").readLines())
+            MailContextModel.load(File("src/main/assets/models/mail_context.onnx").readBytes(), File("src/main/assets/models/message_words.txt").readLines())
         }
         /** About 130 friendly words, longer than what the reading model could look past before. */
         const val FRIENDLY = "It was so good to see everyone at the garden club on Saturday. We planted the new beds by the fence and Marta brought soup and bread for lunch. " +

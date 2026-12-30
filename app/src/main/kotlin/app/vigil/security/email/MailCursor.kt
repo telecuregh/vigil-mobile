@@ -24,14 +24,13 @@ import kotlinx.serialization.json.Json
         const val BROKEN_TRIES = 8
         /** Servers and phones do not have the same time. */
         const val SLACK_MS = 5 * 60_000L
-        private const val FIRST_MS = 3_600_000L
 
         /** [old]: the time that versions before this one kept. */
         fun read(text: String?, old: Long, start: Long): MailCursor {
             val c = text?.let { runCatching { json.decodeFromString<MailCursor>(it) }.getOrNull() } ?: MailCursor()
             val mark = maxOf(c.mark, old)
             // A mailbox that was connected again starts from there.
-            return if (mark > c.mark) MailCursor(mark) else if (mark == 0L) MailCursor(start - FIRST_MS) else c
+            return if (mark > c.mark) MailCursor(mark) else if (mark == 0L) MailCursor(start) else c
         }
     }
 

@@ -105,6 +105,7 @@ object ImapMail {
         return try {
             val (st, f) = open(acct); runCatching { f.close(false) }; runCatching { st.close() }
             val s = load(ctx)
+            app.vigil.security.core.NewMessages.connected(e)
             save(ctx, s.copy(accounts = s.accounts.filter { !it.email.equals(e, true) } + acct))
             MailSignIn.worked(ctx, e)
             null
@@ -161,7 +162,7 @@ object ImapMail {
             val from = maxOf(1, top - 99)
             val page = f.getMessages(from, top)
             f.fetch(page, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID); add(FetchProfile.Item.ENVELOPE) })
-            val fresh = page.reversed().filter { m -> ((m.receivedDate ?: m.sentDate)?.time ?: Long.MAX_VALUE) > since }
+            val fresh = page.reversed().filter { m -> (m.receivedDate?.time ?: 0L) > since }
             fresh.mapTo(out) { "$valid:" + uids.getUID(it) }
             if (fresh.isEmpty()) break
             if (out.size > MailCursor.LIST) return MailCursor.Listing(out.take(MailCursor.LIST), more = true)

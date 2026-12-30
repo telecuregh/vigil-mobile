@@ -190,7 +190,8 @@ fun OnboardingScreen(done: () -> Unit) {
 
 @Composable
 internal fun currentActivity():List<app.vigil.security.core.SecurityEvent> {
-    val events by EventLog.events.collectAsState()
+    val savedEvents by EventLog.events.collectAsState()
+    val events = savedEvents.filter { app.vigil.security.core.NewMessages.visible(it) }
     val saved by UpdateReview.report.collectAsState()
     return remember(events,saved) { UpdateReview.current(events,saved) }
 }
@@ -202,7 +203,8 @@ private enum class LogView(val label:String) {
 
 @Composable
 fun LogScreen() {
-    val events by EventLog.events.collectAsState()
+    val savedEvents by EventLog.events.collectAsState()
+    val events = savedEvents.filter { app.vigil.security.core.NewMessages.visible(it) }
     val scope = rememberCoroutineScope()
     var filter by remember { mutableStateOf<Severity?>(null) }
     val ctx = LocalContext.current

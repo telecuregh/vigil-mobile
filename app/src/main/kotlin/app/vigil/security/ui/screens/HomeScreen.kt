@@ -76,7 +76,7 @@ fun HomeScreen(nav: NavHostController) {
     val history by EventLog.events.collectAsState()
     val savedReview by app.vigil.security.core.UpdateReview.report.collectAsState()
     val events = remember(history,savedReview) { app.vigil.security.core.UpdateReview.current(history,savedReview) }
-    val uncertain = remember(history,savedReview) { history.count { savedReview?.unverified(it)==true } }
+    val uncertain = remember(history,savedReview) { history.count { app.vigil.security.core.NewMessages.visible(it) && savedReview?.unverified(it)==true } }
     val attacks by app.vigil.security.incident.IncidentCorrelationEngine.active.collectAsState()
     val license by Licensing.current.collectAsState()
     var tick by remember { mutableIntStateOf(0) }
