@@ -86,7 +86,7 @@ object PhoneCommands {
     /** Names that are Vigil's own features, so "call screening" or "email scanner" are never taken as a person. */
     private val NOT_A_PERSON = Regex("^(?:screening|recording|protection|protections|guard|scanner|scan|security|check|log|history|settings|block|blocking|filter|strength|me\\b|it\\b|that\\b|this\\b)", RegexOption.IGNORE_CASE)
 
-    private fun clean(said: String): String {
+    internal fun clean(said: String): String {
         val s = said.trim().replace('’', '\'').replace(Regex("\\s+"), " ")
         return TAIL.replace(LEAD.replace(s, ""), "").trim()
     }

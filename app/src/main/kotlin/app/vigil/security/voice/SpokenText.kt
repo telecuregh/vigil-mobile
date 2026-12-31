@@ -95,7 +95,7 @@ fun voicing(source: String, quoted: Boolean, smallTalk: Boolean): Voicing = when
  * vault, and not a task's or a page's answer, which already brings its own words to say.
  */
 fun readable(source: String, quoted: Boolean, hasSpoken: Boolean): Boolean = source != "Vault" &&
-    (source in setOf("Your alerts", "Your briefing", "Your email", "Your messages") || (!hasSpoken && voicing(source, quoted, false) == Voicing.SCREEN))
+    (source in readSources || (!hasSpoken && voicing(source, quoted, false) == Voicing.SCREEN))
 
 /** "Once per app open": a new open is a first start, a closed window, or a long time away. Not a change of tab. */
 class GreetGate(private val awayMs: Long = 5 * 60_000L) {
@@ -114,3 +114,29 @@ class GreetGate(private val awayMs: Long = 5 * 60_000L) {
 /** Speaking unasked is only for a phone that is not asking for quiet and is not busy. */
 fun mayGreetAloud(inCall: Boolean, ringerNormal: Boolean, doNotDisturb: Boolean, volume: Int, otherAudio: Boolean, screenReader: Boolean): Boolean =
     !inCall && ringerNormal && !doNotDisturb && volume > 0 && !otherAudio && !screenReader
+
+/** A spoken read request is for this turn only. Never infer consent from the reply text. */
+internal fun requestedReading(question: String, source: String): Boolean {
+    if (source !in readSources &&
+        !source.startsWith("Event log")) return false
+    val q = app.vigil.security.ai.phone.PhoneCommands.clean(question).lowercase()
+    return q.startsWith("read ") || q.startsWith("tell me ") || q.endsWith(" aloud") || q.endsWith(" out loud") ||
+        (source in inboxSources && q.startsWith("what ") && q.endsWith(" say"))
+}
+
+internal enum class ReadingGroup(val label: String) {
+    EMAIL("Emails"), SMS("SMS and chat messages"), ALERTS("Alerts"), RESULTS("Other check results")
+}
+internal val inboxSources = setOf("Your inbox", "Your email inbox", "Your SMS inbox")
+private val readSources = inboxSources + setOf("Your notifications", "Your alerts", "Your briefing", "Your email", "Your messages")
+
+/** Mixed results need every included category enabled. Never infer scope from message text. */
+internal fun automaticReading(source: String, enabled: (ReadingGroup) -> Boolean) = when (source) {
+    "Your email inbox", "Your email" -> enabled(ReadingGroup.EMAIL)
+    "Your SMS inbox", "Your messages" -> enabled(ReadingGroup.SMS)
+    "Your inbox" -> enabled(ReadingGroup.EMAIL) && enabled(ReadingGroup.SMS)
+    "Your notifications", "Your briefing", "24-hour briefing" -> ReadingGroup.entries.all(enabled)
+    "Your alerts" -> enabled(ReadingGroup.ALERTS)
+    "Vault" -> false
+    else -> enabled(if (source.startsWith("Event log")) ReadingGroup.ALERTS else ReadingGroup.RESULTS)
+}

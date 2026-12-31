@@ -183,7 +183,9 @@ internal class Ears(private val ctx: Context, private val to: Hearing) {
                 modelConfig = OnlineModelConfig(transducer = OnlineTransducerModelConfig(encoder = "ears/encoder.onnx", decoder = "ears/decoder.onnx", joiner = "ears/joiner.onnx"),
                     tokens = "ears/tokens.txt", numThreads = 2, modelType = "zipformer2")
                 enableEndpoint = false
-                decodingMethod = "greedy_search"
+                // Beam search: about a quarter fewer wrong words than greedy in a test with synthetic speech and a television.
+                decodingMethod = "modified_beam_search"
+                maxActivePaths = 8
             }).also { held = it; settled(ctx).done() }
         }
 

@@ -7,11 +7,13 @@ object TalkOver {
     private val STOP = setOf("stop", "wait", "vigil", "no", "hold", "cancel", "enough", "quiet", "actually", "para", "espera", "basta")
     /** The filter that takes Vigil's voice out needs a moment in every reply. */
     const val SETTLE_MS = 900L
+    private const val OPEN_WORDS = 4
 
     private val short = setOf("why","how","when","where","what","who","which","really","repeat","again","explain","continue","slower","que","como","cuando","donde","repite","sigue")
     private val addressed = short + setOf("please","can","could","would","should","did","does","is","are","do","tell","show","check","call","open","read","close","set","play","pause","resume","go","say","change","turn","scan","help","remind","and","instead","por","dime","abre","lee","llama","muestra")
     private val backchannel = setOf("uh huh","mm hmm","mhm","i see","oh okay","all right","got it","okay okay","ah vale")
-    fun stops(heard: String, reply: String, sinceMs: Long, final: Boolean = true): Boolean {
+    /** [open]: the person is on Vigil's screen, so a whole new sentence of theirs may stop it, however it begins. */
+    fun stops(heard: String, reply: String, sinceMs: Long, final: Boolean = true, open: Boolean = false): Boolean {
         val words = spokenWords(heard)
         if (words.isEmpty()) return false
         val own = spokenWords(reply).toHashSet()
@@ -37,6 +39,8 @@ object TalkOver {
             first in setOf("did","can","what","where","why","how","was","is") &&
             words.filter { it !in own && it.length > 1 }.distinct().size >= 2
         if (words.size == 1) return final && first in short && first !in own
+        // In conversation people do not start with a command word: "I think that's wrong, it was Friday".
+        if (open && final && words.filter { it !in own && it.length > 1 }.distinct().size >= OPEN_WORDS) return true
         // Don't cut off a reply for a changing partial transcript or a couple of stray words.
         if (first !in addressed && first !in STOP && phrase !in setOf("i meant","go on","one second") &&
             !phrase.startsWith("i meant ") && !phrase.startsWith("i said ") &&
@@ -147,7 +151,8 @@ internal object FollowUp {
         // About the same thing: "the number in that message was from Ohio".
         val said = spokenWords(previous).filter { it.length >= 4 && it !in PLAIN }.toSet()
         if (all.size <= 40 && all.distinct().count { it in said } >= 2) return true
-        return onScreen && sinceMs <= NEAR_MS && left == 0
+        // On screen, soon after an answer, a plain remark is part of the conversation. Only one in a row, or a television would go on for ever.
+        return onScreen && sinceMs <= NEAR_MS && left == 0 && all.size in 2..30
     }
 }
 

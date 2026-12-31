@@ -41,14 +41,20 @@ internal fun ConversationSettings() {
     val scope = rememberCoroutineScope()
 
     SectionCard("Conversation") {
-        var readAloud by remember { mutableStateOf(VoicePrefs.readAloud(ctx)) }
-        Row(Modifier.fillMaxWidth().toggleRow(readAloud) { readAloud = it; VoicePrefs.setReadAloud(ctx, it) }, verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Read my alerts and messages aloud")
-                Text("When you ask by voice. People near you can hear it. Codes, long numbers and links are left out, and never while the phone is locked.", style = MaterialTheme.typography.bodySmall)
+        Text("Read aloud when I ask by voice", style = MaterialTheme.typography.titleMedium)
+        Text("Choose which results Vigil reads automatically. For others, say “Read it aloud” after a message or alert. People nearby may hear the reply.", style = MaterialTheme.typography.bodySmall)
+        for (group in app.vigil.security.voice.ReadingGroup.entries) {
+            var enabled by remember(group) { mutableStateOf(VoicePrefs.readAloud(ctx, group)) }
+            Row(Modifier.fillMaxWidth().toggleRow(enabled) {
+                enabled = it
+                VoicePrefs.setReadAloud(ctx, group, it)
+            }, verticalAlignment = Alignment.CenterVertically) {
+                Text(group.label, Modifier.weight(1f))
+                Switch(checked = enabled, onCheckedChange = null)
             }
-            Switch(checked = readAloud, onCheckedChange = null)
         }
+        Text("Unlock your phone to hear private results. Vigil masks codes, long numbers and links.", style = MaterialTheme.typography.bodySmall)
+        HorizontalDivider()
         Text("Wait this long after you stop talking")
         Text(raw("%.1f s".format(pause)), style = MaterialTheme.typography.labelMedium)
         Slider(pause, { pause = it }, valueRange = TurnAssembler.MIN_PAUSE_MS / 1000f..TurnAssembler.MAX_PAUSE_MS / 1000f,

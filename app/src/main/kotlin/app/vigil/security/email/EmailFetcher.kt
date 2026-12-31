@@ -1,7 +1,7 @@
 package app.vigil.security.email
 
 import android.content.Context
-import android.util.Base64
+import java.util.Base64
 import android.util.Log
 import app.vigil.security.core.EventKind
 import app.vigil.security.core.EventLog
@@ -185,14 +185,14 @@ object EmailFetcher {
     }
 
     /** The words as they are seen, and the designed version with its links as they are written, when there is one. */
-    private fun extractGmailBody(payload: JsonObject): Pair<String, String?> {
+    internal fun extractGmailBody(payload: JsonObject): Pair<String, String?> {
         val plain = StringBuilder(); val html = StringBuilder()
         fun walk(p: JsonObject, depth: Int) {
             if (depth > 6) return
             val type = p["mimeType"]?.jsonPrimitive?.content ?: ""
             val data = p["body"]?.jsonObject?.get("data")?.jsonPrimitive?.content
             if (!data.isNullOrBlank() && (type.isBlank() || type.startsWith("text/")) && p["filename"]?.jsonPrimitive?.content.isNullOrBlank())
-                (if (type.startsWith("text/html")) html else plain).append(String(Base64.decode(data, Base64.URL_SAFE or Base64.NO_PADDING))).append('\n')
+                (if (type.startsWith("text/html")) html else plain).append(String(Base64.getUrlDecoder().decode(data), Charsets.UTF_8)).append('\n')
             p["parts"]?.jsonArray?.forEach { walk(it.jsonObject, depth + 1) }
         }
         walk(payload, 0)

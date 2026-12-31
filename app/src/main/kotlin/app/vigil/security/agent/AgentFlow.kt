@@ -53,10 +53,8 @@ internal object AgentFlow {
     /** [said] is the person's own words, nothing else. Null: the assistant answers as it did before. */
     fun requests(ctx: Context, said: String): List<Request>? {
         AgentRunner.init()
-        // No mailbox is connected to Vigil, but the mail app on the phone is signed in: look there instead.
-        if (Edition.FULL && app.vigil.security.ai.phone.PhoneCommands.parse(said) is PhoneCommand.ReadMail && !mailbox(ctx) &&
-            AgentRunner.unavailable(ctx) == null && (Brain.enabled(ctx) || OnPhone.strong(ctx)) && mailApp(ctx) != null)
-            return listOf(Request.Goal("open the email app and " + Understand.clean(said)))
+        // Mail reads must use the linked accounts, never a screen-reading agent.
+        if (app.vigil.security.ai.phone.PhoneCommands.parse(said) is PhoneCommand.ReadMail) return null
         Understand.parse(said, apps(ctx), routines(ctx), FactStore.all(ctx).map { it.key }.toSet())?.let { return it }
         // Planned on the phone by Smart or Max; without either downloaded, goal() says so and offers it.
         if (!Brain.enabled(ctx) && Edition.FULL && Understand.mailChain(said) && AgentRunner.unavailable(ctx) == null &&
@@ -67,10 +65,6 @@ internal object AgentFlow {
             return listOf(Request.Goal(Understand.clean(said)))
         return null
     }
-
-    private fun mailbox(ctx: Context) = runCatching {
-        app.vigil.security.email.ImapMail.isConnected(ctx) || app.vigil.security.email.EmailOAuthManager.Provider.entries.any { app.vigil.security.email.EmailOAuthManager.isConnected(ctx, it) }
-    }.getOrDefault(false)
 
     /** The name of the mail app on this phone, as its icon shows it. */
     private fun mailApp(ctx: Context): String? = VigilNotificationListener.MAIL_APPS.firstNotNullOfOrNull { pkg ->
@@ -277,7 +271,7 @@ internal object AgentFlow {
             AlertsReport.Note(s.packageName, label, title, text, time(s.postTime))
         }
         val report = AlertsReport.build(warnings, notes)
-        return say(report.text, "Your alerts", report.quoted, report.spoken, route = "log")
+        return say(report.text, if (notes.isNullOrEmpty()) "Your alerts" else "Your notifications", report.quoted, report.spoken, route = "log")
     }
 
     private fun briefing(ctx: Context, tainted: Boolean): Answer {

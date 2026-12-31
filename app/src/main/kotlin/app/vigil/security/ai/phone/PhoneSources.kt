@@ -34,7 +34,7 @@ internal object PhoneSources {
 
     data class Mail(val accounts: Int, val failed: List<String>, val items: List<Found>)
 
-    fun mail(ctx: Context): Mail {
+    fun mail(ctx: Context, bodies: Boolean = false): Mail {
         val items = ArrayList<Found>()
         val failed = ArrayList<String>()
         var accounts = 0
@@ -42,19 +42,19 @@ internal object PhoneSources {
             accounts++
             runCatching { val now = System.currentTimeMillis(); val floor = app.vigil.security.core.NewMessages.since(name, now); items += block().filter { app.vigil.security.core.NewMessages.fresh(it.at, floor, now) } }.onFailure { failed += name }
         }
-        ImapMail.accounts(ctx).forEach { a -> read(a.email) { imap(a) } }
+        ImapMail.accounts(ctx).forEach { a -> read(a.email) { imap(a, bodies) } }
         for (a in EmailOAuthManager.accounts(ctx)) {
             val google = a.provider == EmailOAuthManager.Provider.GOOGLE
             val name = a.email.ifBlank { if (google) "Gmail" else "Outlook" }
             read(name) {
                 val token = checkNotNull(kotlinx.coroutines.runBlocking { EmailOAuthManager.getValidToken(ctx, a.provider, a.email) })
-                if (google) gmail(token, name) else outlook(token, name)
+                if (google) gmail(token, name, bodies) else outlook(token, name, bodies)
             }
         }
         return Mail(accounts, failed, items)
     }
 
-    private fun imap(a: ImapMail.Account): List<Found> {
+    private fun imap(a: ImapMail.Account, bodies: Boolean): List<Found> {
         val session = Session.getInstance(Properties().apply {
             put("mail.imaps.ssl.enable", "true")
             put("mail.imaps.ssl.checkserveridentity", "true")
@@ -75,8 +75,9 @@ internal object PhoneSources {
                 inbox.fetch(msgs, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE); add(FetchProfile.Item.FLAGS) })
                 return msgs.mapNotNull { m ->
                     runCatching {
+                        if (bodies && (m.receivedDate?.time ?: 0L) < app.vigil.security.core.NewMessages.since(a.email)) return@runCatching null
                         val from = m.from?.firstOrNull() as? InternetAddress
-                        Found(from?.personal ?: from?.address.orEmpty(), m.subject.orEmpty(), text(m).take(4000),
+                        Found(from?.personal ?: from?.address.orEmpty(), m.subject.orEmpty(), text(m).take(if (bodies) 100_000 else 4000),
                             m.receivedDate?.time ?: 0L, a.email, from?.address.orEmpty(), !m.isSet(Flags.Flag.SEEN))
                     }.getOrNull()
                 }
@@ -113,29 +114,44 @@ internal object PhoneSources {
         return (a?.personal ?: a?.address ?: header) to a?.address.orEmpty()
     }
 
-    private fun gmail(token: String, account: String): List<Found> {
+    private fun gmail(token: String, account: String, bodies: Boolean): List<Found> {
         val base = "https://gmail.googleapis.com/gmail/v1/users/me/messages"
-        val ids = get("$base?maxResults=$MAIL_DEPTH&labelIds=INBOX", token)["messages"]?.jsonArray ?: return emptyList()
+        val after = if (bodies) "&q=after%3A" + app.vigil.security.core.NewMessages.since(account) / 1000 else ""
+        val ids = get("$base?maxResults=$MAIL_DEPTH&labelIds=INBOX$after", token)["messages"]?.jsonArray ?: return emptyList()
         return ids.map { ref ->
             val id = ref.jsonObject["id"]!!.jsonPrimitive.content
-            val m = get("$base/$id?format=metadata&metadataHeaders=From&metadataHeaders=Subject", token)
+            val format = if (bodies) "full&fields=internalDate,labelIds,payload" else "metadata&metadataHeaders=From&metadataHeaders=Subject"
+            val m = get("$base/$id?format=$format", token)
             val headers = m["payload"]!!.jsonObject["headers"]!!.jsonArray.map { it.jsonObject }
             fun header(n: String) = headers.firstOrNull { it["name"]?.jsonPrimitive?.content.equals(n, true) }?.get("value")?.jsonPrimitive?.content.orEmpty()
             val (name, address) = sender(header("From"))
             val snippet = m["snippet"]?.jsonPrimitive?.content.orEmpty().replace("&#39;", "'").replace("&quot;", "\"").replace("&amp;", "&")
-            Found(name, header("Subject"), snippet, m["internalDate"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L, account, address,
+            val content = if (bodies) app.vigil.security.email.EmailFetcher.extractGmailBody(m.getValue("payload").jsonObject).first.take(100_000) else snippet
+            Found(name, header("Subject"), content, m["internalDate"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L, account, address,
                 m["labelIds"]?.jsonArray?.any { it.jsonPrimitive.content == "UNREAD" } == true)
         }
     }
 
-    private fun outlook(token: String, account: String): List<Found> {
+    internal fun outlookBody(message: JsonObject): String {
+        val body = message["body"] as? JsonObject ?: return ""
+        val value = body["content"]?.jsonPrimitive?.content.orEmpty()
+        return if (body["contentType"]?.jsonPrimitive?.content.equals("html", true))
+            app.vigil.security.email.MailBody.text(value) else value
+    }
+
+    private fun outlook(token: String, account: String, bodies: Boolean): List<Found> {
+        val field = if (bodies) "body" else "bodyPreview"
+        val since = if (bodies) "&\$filter=receivedDateTime%20ge%20" + java.time.Instant.ofEpochMilli(app.vigil.security.core.NewMessages.since(account)) else ""
         val list = get("https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?\$top=$MAIL_DEPTH&\$orderby=receivedDateTime%20desc" +
-            "&\$select=subject,from,bodyPreview,receivedDateTime,isRead", token)["value"]?.jsonArray ?: return emptyList()
+            "&\$select=subject,from,$field,receivedDateTime,isRead$since", token)["value"]?.jsonArray ?: return emptyList()
         return list.map { it.jsonObject }.map { m ->
             fun s(k: String) = m[k]?.jsonPrimitive?.content.orEmpty()
             val from = m["from"]?.jsonObject?.get("emailAddress")?.jsonObject
             val address = from?.get("address")?.jsonPrimitive?.content.orEmpty()
-            Found(from?.get("name")?.jsonPrimitive?.content ?: address, s("subject"), s("bodyPreview"),
+            val content = if (!bodies) s("bodyPreview") else {
+                outlookBody(m)
+            }
+            Found(from?.get("name")?.jsonPrimitive?.content ?: address, s("subject"), content.take(100_000),
                 runCatching { java.time.Instant.parse(s("receivedDateTime")).toEpochMilli() }.getOrDefault(0L), account, address,
                 m["isRead"]?.jsonPrimitive?.booleanOrNull == false)
         }

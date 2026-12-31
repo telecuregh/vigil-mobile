@@ -142,7 +142,7 @@ class TurnAssembler(private val pauseMs: Long = DEFAULT_PAUSE_MS, private val id
     }
 
     companion object {
-        const val DEFAULT_PAUSE_MS = 1_300L
+        const val DEFAULT_PAUSE_MS = 1_000L
         const val MIN_PAUSE_MS = 800L
         const val MAX_PAUSE_MS = 8_000L
         const val IDLE_MS = 60_000L

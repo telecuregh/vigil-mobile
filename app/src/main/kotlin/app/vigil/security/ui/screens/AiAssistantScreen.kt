@@ -173,6 +173,36 @@ internal class AssistantSession(app: Application) : AndroidViewModel(app) {
                 return
             }
         }
+        // Direct inbox requests stay local. Pasted material and pending quotes are data.
+        if (own && !waitingForWords && material.isBlank()) {
+            val direct = app.vigil.security.ai.phone.PhoneCommands.clean(text).lowercase()
+            if (talking && direct in setOf("read it", "read it aloud", "read that aloud", "read it out loud", "read it to me")) {
+                val priorAnswer = previous?.answer
+                if (priorAnswer != null && !priorAnswer.stopped && now - priorAnswer.at in 0..120_000L &&
+                    app.vigil.security.voice.requestedReading(text, priorAnswer.source)) {
+                    if (away || ctx.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) hold(text)
+                    else run(text) { priorAnswer.copy(action = null, runNow = false, quoted = true) }
+                    return
+                }
+            }
+            if (direct.matches(Regex("""(?:read (?:me )?|tell me about )(?:my |the )?(?:latest |last |new )?alerts?(?: aloud| out loud| to me)?"""))) {
+                if (away || ctx.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) hold(text)
+                else run(text) {
+                    val limit = if ("alerts" in direct && "latest" !in direct && "last" !in direct) 5 else 1
+                    val warnings = PersonalAi.recent(app.vigil.security.core.EventLog.current(), now)
+                        .filter { it.isThreat }.sortedByDescending { it.ts }.take(limit)
+                    val report = warnings.joinToString("\n\n") { PersonalAi.explain(it, ctx).text }
+                    Answer("Your alerts", report.ifBlank { "No recent warnings in the last 24 hours." },
+                        route = "log", quoted = true, verbatim = true)
+                }
+                return
+            }
+            app.vigil.security.ai.phone.InboxReader.parse(text)?.let { query ->
+                if (away || ctx.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) hold(text)
+                else run(text) { app.vigil.security.ai.phone.InboxReader.answer(ctx, query) }
+                return
+            }
+        }
         // Only manually submitted lab chat. Never route this path through actions, mail or the online planner.
         if (AiLab.enabled && chat && own && !talking) {
             execute(text,true) { n ->
@@ -553,6 +583,10 @@ fun AiAssistantScreen() {
                     @Composable fun shortcut(label: String, action: () -> Unit) {
                         DropdownMenuItem(text = { Text(label) }, enabled = !busy, onClick = { shortcuts = false; action() })
                     }
+                    shortcut("Read new emails") { session.send("Read my new emails", own = true) }
+                    if (app.vigil.security.edition.Edition.FULL)
+                        shortcut("Read new SMS") { session.send("Read my new SMS", own = true) }
+                    HorizontalDivider()
                     shortcut("Ask about text") { document.launch(arrayOf("text/plain","text/markdown","text/csv")) }
                     shortcut("Learn from a file") { EventNav.request.value = "train" }
                     HorizontalDivider()

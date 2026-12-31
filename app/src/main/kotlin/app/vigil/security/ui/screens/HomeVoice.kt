@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -30,6 +31,7 @@ import app.vigil.security.license.Licensing
 import app.vigil.security.ui.Filament
 import app.vigil.security.ui.Pulse
 import app.vigil.security.ui.SectionCard
+import app.vigil.security.ui.VoiceAura
 import app.vigil.security.ui.spoken
 import app.vigil.security.ui.toggleRow
 import app.vigil.security.voice.AppOpens
@@ -95,25 +97,23 @@ internal fun HomeVoiceOrb(talk: VoiceTalk, height: Dp) {
                 Phase.LISTENING -> "I am done talking"
                 else -> "Interrupt and talk"
             })) {
-            Filament(Modifier.fillMaxSize(), when (talk.phase) {
+            val pulse = when (talk.phase) {
                 Phase.IDLE -> Pulse.Idle
                 Phase.SPEAKING -> Pulse.Speaking
                 Phase.LISTENING -> Pulse.Listening
                 Phase.THINKING -> Pulse.Thinking
-            })
+            }
+            VoiceAura(Modifier.fillMaxSize(), pulse)
+            Filament(Modifier.fillMaxSize(), pulse)
         }
         Text(status, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         // Read out by a screen reader only while the microphone and Vigil's own voice are off, or they would talk over each other.
         val captions = if (active) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         Column(captions.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (talk.heard.isNotEmpty()) {
-                Text("You said", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(raw(talk.heard), style = MaterialTheme.typography.bodyMedium)
-            }
-            if (talk.said.isNotEmpty()) {
-                Text("Vigil", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(raw(talk.said), style = MaterialTheme.typography.bodyLarge)
-            }
+            // What the person said stays small; Vigil's words are the large ones, as in a talk rather than a log.
+            if (talk.heard.isNotEmpty()) Text(raw(talk.heard), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            if (talk.said.isNotEmpty()) Text(raw(talk.said), Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             if (talk.written.isNotEmpty()) Text(raw(talk.written), style = MaterialTheme.typography.bodyMedium)
             talk.pending?.let { action ->
                 // The answer above shows the app, the recipient and the text; this button is the person's own go-ahead.

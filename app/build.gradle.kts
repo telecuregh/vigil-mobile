@@ -116,8 +116,8 @@ android {
         minSdk = 29
         testInstrumentationRunner = "app.vigil.security.DeviceChecks"
         targetSdk = 36   // Google Play has required Android 16 (API 36) for new apps and updates since Aug 31, 2026
-        versionCode = 180
-        versionName = "2.46.0"
+        versionCode = 182
+        versionName = "2.46.2"
         // Update channel: host your own update.json (see docs/UPDATES.md). Leave empty to disable network entirely.
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"https://vigil.getonthejob.com/api/phone-updates/manifest\"")
         // Ed25519 public key (hex) used to verify update manifests. Generate with tools/gen_update_keys.py

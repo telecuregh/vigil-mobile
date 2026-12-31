@@ -97,7 +97,8 @@ class ConversationReviewTest {
     }
     @Test fun adaptivePauseAndManualOverride() {
         fun at(p:Long) = TurnAssembler(p).run { start(0);segment("did I click it",100);tick(1000) }
-        assertTrue(at(1300) is TurnAssembler.Verdict.Turn)
+        assertTrue(at(TurnAssembler.DEFAULT_PAUSE_MS) is TurnAssembler.Verdict.Turn)
+        assertEquals(TurnAssembler.Verdict.Keep,at(1300))
         assertEquals(TurnAssembler.Verdict.Keep,at(3000))
         val t = TurnAssembler()
         t.start(0);t.segment("check a text",1);t.segment("let me think",100)

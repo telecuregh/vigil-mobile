@@ -22,12 +22,14 @@ class DeviceChecks : Instrumentation() {
     private var requests = false
     private var mailCards = false
     private var sender = false
+    private var inbox = false
     private var voice = false
     private var screens = false
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         channels = arguments?.getString("suite") == "channels"
         chatOnly = arguments?.getString("suite") == "chat"
+        inbox = arguments?.getString("suite") == "inbox"
         voice = arguments?.getString("suite") == "voice"
         screens = arguments?.getString("suite") == "screens"
         sender = arguments?.getString("suite") == "sender"
@@ -41,6 +43,19 @@ class DeviceChecks : Instrumentation() {
             waitForIdleSync()
             val ctx = targetContext
             check(ctx.packageName.endsWith(".debug"))
+            if (inbox) {
+                check(android.os.Build.HARDWARE.startsWith("ranchu"))
+                val reader = app.vigil.security.ai.phone.InboxReader
+                val q = checkNotNull(reader.parse("Get my SMS about VigilFixture"))
+                val a = reader.answer(ctx, q)
+                check(a.quoted && !a.runNow && a.action == null)
+                check("VigilFixture meeting moved to Friday" in a.text)
+                check("VigilFixture" !in a.spoken.orEmpty())
+                log.putString("inbox", "Read synthetic SMS from Android storage without speaking its contents")
+                log.putString("suite", "completed")
+                finish(Activity.RESULT_OK, log)
+                return
+            }
             if (channels) {
                 checkChannels(log)
                 log.putString("suite", "completed")

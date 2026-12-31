@@ -146,6 +146,13 @@ object NeuralVoice {
         val go = { cancels == mine && keepGoing() }
         if (!installed(ctx)) {
             val download = ModelDownload(dir(ctx), redirects = 5)
+            // A partial file from the previous upstream archive cannot be resumed.
+            val part = download.part(VoicePack.ARCHIVE)
+            val key = "voice_archive_hash"
+            if (prefs(ctx).getString(key, null) != VoicePack.ARCHIVE.sha256) {
+                part.delete()
+                prefs(ctx).edit().putString(key, VoicePack.ARCHIVE.sha256).apply()
+            }
             var shown = -1
             val result = download.run(VoicePack.ARCHIVE, VoicePack.URL, mapOf("User-Agent" to "Vigil/${BuildConfig.VERSION_NAME}"), go) { done, _ ->
                 val pct = (done * 100 / VoicePack.ARCHIVE.bytes).toInt()

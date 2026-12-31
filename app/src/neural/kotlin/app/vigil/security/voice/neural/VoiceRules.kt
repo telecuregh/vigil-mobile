@@ -74,7 +74,7 @@ object VoicePack {
         Part("LICENSE", 11_358L, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"),
     )
     val ARCHIVE = AiModel(
-        id = "kokoro-v1_0", name = "Kokoro 82M", file = "$FOLDER.tar.bz2", bytes = 349_886_476L, sha256 = "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4",
+        id = "kokoro-v1_0", name = "Kokoro 82M", file = "$FOLDER.tar.bz2", bytes = 349_894_751L, sha256 = "554078e536e7f426be00f3bda601307dbc26b3baa3607af962abe61fe167c25c",
         license = "Apache 2.0", source = "https://huggingface.co/hexgrad/Kokoro-82M", needsRamMb = VoiceRules.MIN_TOTAL_MB.toInt(),
         needsFreeMb = VoiceRules.NEEDS_FREE_MB.toInt(), context = 0, tools = false, gpu = false, drafts = false,
         workBytes = PARTS.sumOf { it.bytes },

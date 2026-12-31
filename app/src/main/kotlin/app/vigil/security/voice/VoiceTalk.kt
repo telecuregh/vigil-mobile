@@ -66,8 +66,11 @@ object VoicePrefs {
     fun setPauseMs(ctx: Context, ms: Long) = p(ctx).edit().putLong("pause", ms).apply()
     fun talkOver(ctx: Context) = p(ctx).getBoolean("talk_over", true)
     /** Reads alerts, messages, mail and check results aloud when asked. Off until the person turns it on: others may be in earshot. */
-    fun readAloud(ctx: Context) = p(ctx).getBoolean("read_aloud", app.vigil.security.ai.Creator.ownerBuild())
-    fun setReadAloud(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("read_aloud", on).apply()
+    internal fun readAloud(ctx: Context, group: ReadingGroup) = p(ctx).run {
+        getBoolean("read_aloud_${group.name}", getBoolean("read_aloud", app.vigil.security.ai.Creator.ownerBuild()))
+    }
+    internal fun setReadAloud(ctx: Context, group: ReadingGroup, on: Boolean) =
+        p(ctx).edit().putBoolean("read_aloud_${group.name}", on).apply()
     /** The orb's talk goes on when the person opens another app. */
     fun keepTalking(ctx: Context) = p(ctx).getBoolean("keep_talking", true)
     fun setKeepTalking(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("keep_talking", on).apply()
@@ -180,7 +183,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
         private const val READY_MS = 6_000L
         private val HERE = listOf("Yes?", "I'm here.", "Hey.", "What's up?")
         /** A silence longer than this feels like not having been heard. */
-        private const val FILLER_MS = 1_800L
+        private const val FILLER_MS = 1_100L
         /** An alarm or a voice message is this long at least. */
         private const val FOCUS_MS = 4_000L
         /** The orb's conversation has the microphone. */
@@ -341,12 +344,8 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
                 // Not after a call nobody confirmed or a greeting nobody asked for: then the voice may well be a television.
                 if (following || greeted || unsure || toldDoubt || SpokenContext.noise(text)) return
                 if (++doubted == 1) turnParts.again(now())   // time to say it again
-                if (doubted >= 2 && turnParts.empty) {
-                    toldDoubt = true; resumed = true
-                    settled()
-                    log("Told you the voice check had doubts")
-                    handle(TalkEvent.Resume(tr("I heard you, but it did not sound like your voice. Say it again a little closer.")))
-                }
+                // Never said aloud: a television triggered it, and Vigil talked to nobody. The notice on screen is enough.
+                if (doubted >= 2 && turnParts.empty) { toldDoubt = true; log("Told you on screen that the voice check had doubts") }
             }
             override fun lost() { ears = null; log("The microphone stopped by itself"); if (phase == Phase.LISTENING) failed("The microphone stopped. Tap the orb to go on.") }
         })
@@ -415,7 +414,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
         when (phase) {
             Phase.SPEAKING -> {
                 if (!state.listenAfter && fixed == null) return
-                if (!TalkOver.stops(text, said, SystemClock.elapsedRealtime() - spokeAt, done)) return
+                if (!TalkOver.stops(text, said, SystemClock.elapsedRealtime() - spokeAt, done, open = handsFree == null)) return
                 log("You talked over Vigil")
                 overheard = text
                 // Real words, not a noise: the reply is over.
@@ -1055,8 +1054,8 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
 
     // ── Words ────────────────────────────────────────────────────────
 
-    private fun masks() = Masks(tr("a number shown on screen"), tr("a link shown on screen"), tr("an email address shown on screen"),
-        tr("shown on screen"), tr("The rest is on your screen."))
+    private fun masks() = Masks(tr("a private number"), tr("a link"), tr("an email address"),
+        tr("private"), tr("I stopped there because the message is long."))
 
     /** The same assistant path as typed chat, with its earlier turns and read-only tools. */
     private fun ask(question: String) {
@@ -1107,20 +1106,30 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
             pending = answer.action?.takeUnless { answer.runNow }
             // The person asked aloud and switched this on: their alerts, messages and mail are read to them. Codes, numbers and
             // links are left out, what holds a secret is never in the text, and a locked phone does not get this far.
-            val outLoud = VoicePrefs.readAloud(ctx) && card == null && answer.action == null && readable(answer.source, answer.quoted, answer.spoken != null)
-            val text = if (outLoud) speakable(written, masks(), 1_200) else answer.spoken ?: when (voicing(answer.source, answer.quoted, smallTalk)) {
-                Voicing.SCREEN -> tr("The answer is on your screen. I do not read alerts, messages or check results aloud.")
+            val outLoud = !locked() && card == null && (answer.action == null || answer.source in inboxSources) &&
+                (requestedReading(question, answer.source) ||
+                    readable(answer.source, answer.quoted, answer.spoken != null) && automaticReading(answer.source) { VoicePrefs.readAloud(ctx, it) })
+            val text = if (outLoud) speakable(if (answer.verbatim) answer.text else written, masks(), 1_200) else answer.spoken ?: when (voicing(answer.source, answer.quoted, smallTalk)) {
+                Voicing.SCREEN -> when {
+                    locked() -> tr("Unlock your phone first.")
+                    answer.source == "Vault" -> tr("I keep vault details private. Unlock your vault to check them.")
+                    card != null -> speakable(tr(card.summary), masks())
+                    answer.source.startsWith("Event log") || answer.source == "Your alerts" ->
+                        tr("I found a warning. Say read it aloud when you're ready.")
+                    !answer.quoted && answer.source == "Vigil local checks" -> speakable(answer.text, masks())
+                    else -> tr("This result may include private details. You can use the speaker button to hear it.")
+                }
                 Voicing.STATUS -> statusText()
                 Voicing.ANSWER -> {
                     val full = when {
-                        card != null -> (listOf(tr(note ?: card.summary)) + listOfNotNull(tr("The rest is on your screen.").takeIf { card.steps.isNotEmpty() })).joinToString(" ")
+                        card != null -> tr(note ?: card.summary)
                         answer.source == app.vigil.security.ai.AiAssistant.MODEL -> answer.text
                         else -> tr(answer.text)
                     }
                     speakable(full, masks(), if (card != null) 900 else if (answer.source == app.vigil.security.ai.AiAssistant.MODEL) 1_200 else 600)
                 }
             }
-            answered(mine, if (handsFree == null) text else background(question, answer, text, smallTalk, outLoud))
+            answered(mine, if (handsFree == null) text else background(question, answer, text))
         }
     }
 
@@ -1170,18 +1179,17 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
     }
 
     /** Nothing of a background conversation is on a screen: what has to be seen or tapped is asked again in Vigil. */
-    private fun background(question: String, answer: app.vigil.security.ai.Answer, text: String, smallTalk: Boolean, outLoud: Boolean): String {
+    private fun background(question: String, answer: app.vigil.security.ai.Answer, text: String): String {
         val hf = handsFree ?: return text
         // The orb keeps the button for when the person comes back to Vigil.
         if (fixed != null) pending = null
         // Locked while the answer was being worked out.
         if (hf.locked()) { personal = false; return tr("Unlock your phone to hear the answer.") }
         val tap = session.heldForTap || (answer.action != null && !answer.runNow)
-        val unread = !outLoud && answer.spoken == null && voicing(answer.source, answer.quoted, smallTalk) == Voicing.SCREEN
-        if (!tap && !unread) return text
+        if (!tap || answer.source in inboxSources) return text
         session.forgetWaiting()
         hf.needsScreen(question)
-        return tr(if (tap) "That needs your tap. Open Vigil from the notification." else "I do not read that aloud here. Open Vigil from the notification to see it.")
+        return tr("I need your confirmation. Tap the Vigil notification to continue.")
     }
 
     private suspend fun statusText(): String = compose("", withHello = false)
