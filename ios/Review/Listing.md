@@ -1,8 +1,8 @@
-# Vigil for iPhone
+# ShieldLark for iPhone
 
 ## App Store copy
 
-**Name** — Vigil
+**Name** — ShieldLark
 
 **Subtitle** — Check messages for scam signs
 
@@ -10,13 +10,13 @@
 
 **Description**
 
-Unsure about a payment request or a message asking for a code? Paste the text or choose a screenshot. Vigil checks for common warning signs in English and explains what to do next.
+Unsure about a payment request or a message asking for a code? Paste the text or choose a screenshot. ShieldLark checks for common warning signs in English and explains what to do next.
 
 - Review the text from a screenshot and correct any mistakes to update the result automatically.
 - See the website names hidden in long links without visiting them.
 - Listen to safety advice or read steps to take if you already replied.
 
-Vigil runs these checks on your iPhone. You choose what to check, and the app keeps no history. It cannot verify who sent a message. A warning can be mistaken, and a scam can go undetected.
+ShieldLark runs these checks on your iPhone. You choose what to check, and the app keeps no history. It cannot verify who sent a message. A warning can be mistaken, and a scam can go undetected.
 
 ## Review team
 

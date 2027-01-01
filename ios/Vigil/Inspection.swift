@@ -89,9 +89,9 @@ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 Only ordinary messages were used from UCI.
 
 NCSU SMS Phishing Dataset https://github.com/wspr-ncsu/sms-phishing
-Only message text was used. Vigil grouped similar templates, excluded
+Only message text was used. ShieldLark grouped similar templates, excluded
 short records, and fitted logistic regression to 16 binary indicators.
-Neither source endorses Vigil.
+Neither source endorses ShieldLark.
 MIT License
 
 Copyright (c) 2023 wspr-ncsu

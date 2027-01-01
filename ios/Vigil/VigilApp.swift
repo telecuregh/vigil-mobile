@@ -19,7 +19,7 @@ struct VigilApp: App {
                 if phase != .active {
                     ZStack {
                         Color(.systemBackground).ignoresSafeArea()
-                        Label("Vigil", systemImage: "shield.fill").font(.title.bold())
+                        Label("ShieldLark", systemImage: "shield.fill").font(.title.bold())
                     }
                 }
             }
@@ -104,7 +104,7 @@ private struct CheckView: View {
                     }.frame(maxWidth: 680).padding(20).frame(maxWidth: .infinity)
                 }
                 .background(Color(.systemGroupedBackground))
-                .navigationTitle("Vigil").navigationBarTitleDisplayMode(.inline)
+                .navigationTitle("ShieldLark").navigationBarTitleDisplayMode(.inline)
                 .scrollDismissesKeyboard(.interactively)
                 .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { typing = false } } }
             }
@@ -228,14 +228,14 @@ private struct PrivacyView: View {
         NavigationStack {
             List {
                 VigilHeader(icon: "hand.raised.fill", label: "PRIVACY",
-                            title: "You choose what to share", detail: "Checks run on your iPhone. Vigil keeps no check history.")
+                            title: "You choose what to share", detail: "Checks run on your iPhone. ShieldLark keeps no check history.")
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                DisclosureGroup("What Vigil can see") {
-                    Text("Vigil only sees the text or screenshot you provide. This version has no account, ads or analytics.")
-                    Text("Clear removes the text and result from this screen. Picking a photo gives Vigil access to that selection. Photos may retrieve it from iCloud.")
+                DisclosureGroup("What ShieldLark can see") {
+                    Text("ShieldLark only sees the text or screenshot you provide. This version has no account, ads or analytics.")
+                    Text("Clear removes the text and result from this screen. Picking a photo gives ShieldLark access to that selection. Photos may retrieve it from iCloud.")
                     Text("Read advice speaks the guidance, never the message itself. Anyone nearby may hear it.")
                 }
-                DisclosureGroup("What checks can miss") { Text("Vigil uses English-language rules and an on-device SMS model. A legitimate message can trigger warnings, and scams can slip through. It cannot authenticate the sender, inspect other apps or scan iOS for malware.") }
+                DisclosureGroup("What checks can miss") { Text("ShieldLark uses English-language rules and an on-device SMS model. A legitimate message can trigger warnings, and scams can slip through. It cannot authenticate the sender, inspect other apps or scan iOS for malware.") }
                 Section("Model sources") {
                     DisclosureGroup("SMS model credits") {
                         Text(verbatim: VigilSMS.credits).font(.footnote)
@@ -245,7 +245,7 @@ private struct PrivacyView: View {
                     Text("AMDAN HOLDINGS LLC")
                     Link("iPhone privacy policy", destination: URL(string: "https://vigil.holysteps.org/iphone/privacy.html")!)
                     Link("iPhone support", destination: URL(string: "https://vigil.holysteps.org/iphone/support.html")!)
-                    Link("Contact Vigil", destination: URL(string: "mailto:vigil@getonthejob.com")!)
+                    Link("Contact ShieldLark", destination: URL(string: "mailto:vigil@getonthejob.com")!)
                     Text("Please leave personal messages and sensitive information out of feedback.")
                 }
             }.listSectionSpacing(18).navigationTitle("Privacy").navigationBarTitleDisplayMode(.inline)
