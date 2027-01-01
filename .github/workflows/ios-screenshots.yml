@@ -1,0 +1,52 @@
+name: Vigil iPhone review screens
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vigil-iphone-review-screens
+  cancel-in-progress: false
+jobs:
+  screenshots:
+    if: github.repository == 'telecuregh/vigil-mobile' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: macos-26
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            ios
+            tools/ios-review
+      - name: Run Vigil UI tests on an empty iPhone simulator
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          python3 tools/ios-review/project.py "$RUNNER_TEMP/review"
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          groups = json.load(sys.stdin)["devices"]
+          phones = [d for os, ds in groups.items() if "SimRuntime.iOS-" in os for d in ds]
+          for model in ("iPhone 17 Pro Max", "iPhone 16 Pro Max"):
+              match = next((d for d in phones if d["name"] == model), None)
+              if match:
+                  print(match["udid"])
+                  break
+          else:
+              sys.exit("No compatible 6.9-inch simulator is installed")
+          ')
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100
+          result="$RUNNER_TEMP/Test.xcresult"
+          xcodebuild -project "$RUNNER_TEMP/review/Vigil.xcodeproj" -scheme Vigil \
+            -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
+            -derivedDataPath "$RUNNER_TEMP/Derived" -resultBundlePath "$result" test
+          xcrun xcresulttool export attachments --path "$result" --output-path "$RUNNER_TEMP/attachments"
+          python3 tools/ios-review/screens.py "$RUNNER_TEMP"
+      - name: Save only the four verified screenshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Vigil-iPhone-screens
+          path: ${{ runner.temp }}/screens/*.png
+          if-no-files-found: error
+          retention-days: 7
