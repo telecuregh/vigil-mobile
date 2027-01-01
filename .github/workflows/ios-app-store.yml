@@ -1,0 +1,84 @@
+name: Vigil App Store candidate
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Unused build number for Vigil 1.0
+        required: true
+        type: string
+      team:
+        description: Apple Developer team ID for Vigil
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: vigil-testflight
+  cancel-in-progress: false
+jobs:
+  upload:
+    if: github.repository == 'telecuregh/vigil-mobile' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      BUILD: ${{ inputs.build }}
+      TEAM: ${{ inputs.team }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: ios
+      - name: Check the Apple team, SDK and message rules
+        env:
+          CONFIGURED: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' }}
+        run: |
+          set -euo pipefail
+          [[ "$BUILD" =~ ^[1-9][0-9]{0,8}$ && "$TEAM" =~ ^[A-Z0-9]{10}$ ]]
+          if [[ "$CONFIGURED" != true ]]; then
+            echo "::error::Set the three App Store Connect signing secrets before uploading."
+            exit 1
+          fi
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          [[ "${sdk%%.*}" -ge 26 ]]
+          xcrun --sdk macosx swiftc ios/Vigil/Inspection.swift ios/Tests/main.swift -o "$RUNNER_TEMP/rules"
+          "$RUNNER_TEMP/rules"
+          plutil -lint ios/Vigil/PrivacyInfo.xcprivacy
+      - name: Sign and upload a build eligible for App Review
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp -d "$RUNNER_TEMP/asc.XXXXXX")/AuthKey.p8
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$ASC_KEY_P8" > "$key"
+          unset ASC_KEY_P8
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key"
+                -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          archive="$RUNNER_TEMP/Vigil.xcarchive"
+          xcodebuild -quiet -project ios/Vigil.xcodeproj -scheme Vigil -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Vigil" \
+            -archivePath "$archive" "${auth[@]}" DEVELOPMENT_TEAM="$TEAM" \
+            CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILD" archive
+          app="$archive/Products/Applications/Vigil.app"
+          codesign --verify --strict "$app"
+          test -x "$app/Vigil"
+          test -s "$app/Assets.car"
+          plutil -lint "$app/PrivacyInfo.xcprivacy"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = app.vigil.security
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = 1.0
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$BUILD"
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert teamID -string "$TEAM" "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert uploadSymbols -bool YES "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$options"
+          plutil -insert testFlightInternalTestingOnly -bool NO "$options"
+          xcodebuild -exportArchive -archivePath "$archive" -exportPath "$RUNNER_TEMP/Export" \
+            -exportOptionsPlist "$options" "${auth[@]}"
+          echo "Vigil 1.0 ($BUILD) uploaded. Check processing and select the build in App Store Connect before review." >> "$GITHUB_STEP_SUMMARY"
