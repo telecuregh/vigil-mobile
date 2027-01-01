@@ -1,0 +1,96 @@
+name: Vigil internal TestFlight
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/ios-testflight.yml"]
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Unused build number for Vigil 1.0
+        type: string
+        default: "1"
+        required: true
+      team:
+        description: Apple Developer Team ID used by HolySteps
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: vigil-testflight
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.repository == 'telecuregh/vigil-mobile' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: ios
+      - name: Test and verify the Vigil 1.0 archive
+        env:
+          BUILD: ${{ inputs.build || '1' }}
+          TEAM: ${{ inputs.team }}
+        run: |
+          set -euo pipefail
+          [[ "$BUILD" =~ ^[1-9][0-9]{0,8}$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$TEAM" =~ ^[A-Z0-9]{10}$ ]]
+          fi
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          [[ "${sdk%%.*}" -ge 26 ]]
+          xcrun --sdk macosx swiftc ios/Vigil/Inspection.swift ios/Tests/main.swift -o "$RUNNER_TEMP/checks"
+          "$RUNNER_TEMP/checks"
+          archive="$RUNNER_TEMP/Vigil.xcarchive"
+          xcodebuild -quiet -project ios/Vigil.xcodeproj -scheme Vigil -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Vigil" \
+            -archivePath "$archive" CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$BUILD" archive
+          app="$archive/Products/Applications/Vigil.app"
+          test -x "$app/Vigil"
+          test -s "$app/Assets.car"
+          plutil -lint "$app/PrivacyInfo.xcprivacy"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = app.vigil.security
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = 1.0
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$BUILD"
+      - name: Check signing configuration
+        id: signing
+        env:
+          CONFIGURED: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' }}
+        run: |
+          echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
+          if [[ "$CONFIGURED" != true ]]; then
+            echo "::notice::Configure App Store Connect access in Vigil repository secrets before uploading."
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 1; fi
+          fi
+      - name: Signing setup required
+        if: steps.signing.outputs.configured == 'false'
+        run: echo "Upload disabled."
+      - name: Sign and upload only to internal TestFlight
+        if: github.event_name == 'workflow_dispatch' && steps.signing.outputs.configured == 'true'
+        env:
+          TEAM: ${{ inputs.team }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp -d "$RUNNER_TEMP/asc.XXXXXX")/AuthKey.p8
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$ASC_KEY_P8" > "$key"
+          unset ASC_KEY_P8
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert teamID -string "$TEAM" "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert uploadSymbols -bool YES "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$options"
+          plutil -insert testFlightInternalTestingOnly -bool YES "$options"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Vigil.xcarchive" \
+            -exportPath "$RUNNER_TEMP/VigilExport" -exportOptionsPlist "$options" \
+            -allowProvisioningUpdates -authenticationKeyPath "$key" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
