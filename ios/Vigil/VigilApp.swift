@@ -243,8 +243,8 @@ private struct PrivacyView: View {
                 }
                 DisclosureGroup("Support and privacy") {
                     Text("AMDAN HOLDINGS LLC")
-                    Link("iPhone privacy policy", destination: URL(string: "https://vigil.holysteps.org/iphone/privacy.html")!)
-                    Link("iPhone support", destination: URL(string: "https://vigil.holysteps.org/iphone/support.html")!)
+                    Link("iPhone privacy policy", destination: URL(string: "https://shieldlark.holysteps.org/iphone/privacy.html")!)
+                    Link("iPhone support", destination: URL(string: "https://shieldlark.holysteps.org/iphone/support.html")!)
                     Link("Contact ShieldLark", destination: URL(string: "mailto:vigil@getonthejob.com")!)
                     Text("Please leave personal messages and sensitive information out of feedback.")
                 }

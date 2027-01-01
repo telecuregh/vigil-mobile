@@ -25,7 +25,7 @@ No login or subscription is needed. Open Check, paste a public notice without pe
 ## Publishing checks
 
 - Confirm the seller, contact email, name availability and registered bundle identifier in App Store Connect.
-- Publish and test the [support page](https://vigil.holysteps.org/iphone/support.html) and [privacy policy](https://vigil.holysteps.org/iphone/privacy.html). Verify both on a phone without signing in.
+- Publish and test the [support page](https://shieldlark.holysteps.org/iphone/support.html) and [privacy policy](https://shieldlark.holysteps.org/iphone/privacy.html). Verify both on a phone without signing in.
 - Capture the Check, results and Next steps screens from the actual iPhone build using public material without private information. Keep Android features out of the listing.
 - Run the app on a physical device. Check the screen cover in the app switcher, the photo picker, VoiceOver, text size changes and offline checks.
 - Confirm the privacy questionnaire, age rating, content rights and export compliance against the signed build. Validate the archive in Xcode Organizer before TestFlight.

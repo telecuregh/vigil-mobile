@@ -1,13 +1,13 @@
-name: Vigil App Store candidate
+name: ShieldLark App Store candidate
 on:
   workflow_dispatch:
     inputs:
       build:
-        description: Unused build number for Vigil 1.0
+        description: Unused build number for ShieldLark 1.0
         required: true
         type: string
       team:
-        description: Apple Developer team ID for Vigil
+        description: Apple Developer team ID for ShieldLark
         required: true
         type: string
 permissions:
@@ -81,4 +81,4 @@ jobs:
           plutil -insert testFlightInternalTestingOnly -bool NO "$options"
           xcodebuild -exportArchive -archivePath "$archive" -exportPath "$RUNNER_TEMP/Export" \
             -exportOptionsPlist "$options" "${auth[@]}"
-          echo "Vigil 1.0 ($BUILD) uploaded. Check processing and select the build in App Store Connect before review." >> "$GITHUB_STEP_SUMMARY"
+          echo "ShieldLark 1.0 ($BUILD) uploaded. Check processing and select the build in App Store Connect before review." >> "$GITHUB_STEP_SUMMARY"

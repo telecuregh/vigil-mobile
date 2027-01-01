@@ -1,4 +1,4 @@
-name: Vigil iPhone review screens
+name: ShieldLark iPhone review screens
 on:
   workflow_dispatch:
 permissions:
@@ -18,7 +18,7 @@ jobs:
           sparse-checkout: |
             ios
             tools/ios-review
-      - name: Run Vigil UI tests on an empty iPhone simulator
+      - name: Run ShieldLark UI tests on an empty iPhone simulator
         run: |
           set -euo pipefail
           cd "$GITHUB_WORKSPACE"
@@ -46,7 +46,7 @@ jobs:
       - name: Save only the four verified screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: Vigil-iPhone-screens
+          name: ShieldLark-iPhone-screens
           path: ${{ runner.temp }}/screens/*.png
           if-no-files-found: error
           retention-days: 7

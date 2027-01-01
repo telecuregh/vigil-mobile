@@ -1,4 +1,4 @@
-name: Vigil iPhone checks
+name: ShieldLark iPhone checks
 on:
   push:
     branches: [main]

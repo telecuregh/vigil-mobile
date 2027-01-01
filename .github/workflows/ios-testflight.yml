@@ -1,4 +1,4 @@
-name: Vigil internal TestFlight
+name: ShieldLark internal TestFlight
 on:
   push:
     branches: [main]
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       build:
-        description: Unused build number for Vigil 1.0
+        description: Unused build number for ShieldLark 1.0
         type: string
         default: "1"
         required: true
@@ -29,7 +29,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: ios
-      - name: Test and verify the Vigil 1.0 archive
+      - name: Test and verify the ShieldLark 1.0 archive
         env:
           BUILD: ${{ inputs.build || '1' }}
           TEAM: ${{ inputs.team }}
@@ -61,7 +61,7 @@ jobs:
         run: |
           echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
           if [[ "$CONFIGURED" != true ]]; then
-            echo "::notice::Configure App Store Connect access in Vigil repository secrets before uploading."
+            echo "::notice::Configure App Store Connect access in ShieldLark repository secrets before uploading."
             if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 1; fi
           fi
       - name: Signing setup required

@@ -34,3 +34,9 @@ item = json.loads((icons / "Contents.json").read_text())["images"][0]
 png = (icons / item["filename"]).read_bytes()
 assert struct.unpack(">IIBB", png[16:26]) == (1024, 1024, 8, 2)
 print("Project references, shared scheme, privacy plist and opaque app icon OK. Native Xcode build still required.")
+
+app = (root / "Vigil/VigilApp.swift").read_text()
+for page in ("privacy", "support"):
+    assert f"https://shieldlark.holysteps.org/iphone/{page}.html" in app
+    assert "mailto:vigil@getonthejob.com" in (root / f"Review/{page}.html").read_text()
+print("iPhone review pages and local link targets OK. Check live URLs before distribution.")
