@@ -17,5 +17,10 @@ xcodebuild -project Vigil.xcodeproj -scheme Vigil -configuration Release \
     -destination 'generic/platform=iOS' -archivePath "$out" \
     DEVELOPMENT_TEAM="$APPLE_TEAM_ID" PRODUCT_BUNDLE_IDENTIFIER="$IOS_BUNDLE_ID" \
     CURRENT_PROJECT_VERSION="$IOS_BUILD_NUMBER" archive
-codesign --verify --strict "$out/Products/Applications/Vigil.app"
+app="$out/Products/Applications/Vigil.app"
+codesign --verify --strict "$app"
+test -s "$app/PrivacyInfo.xcprivacy"
+plutil -lint "$app/PrivacyInfo.xcprivacy"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = "$IOS_BUNDLE_ID"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")" = "$IOS_BUILD_NUMBER"
 echo "Open the archive in Xcode Organizer to validate and distribute through App Store Connect."

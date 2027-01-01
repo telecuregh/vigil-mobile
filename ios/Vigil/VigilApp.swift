@@ -5,6 +5,8 @@ import AVFoundation
 
 @main
 struct VigilApp: App {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var phase
     var body: some Scene {
         WindowGroup {
             TabView {
@@ -12,7 +14,16 @@ struct VigilApp: App {
                 GuideView().tabItem { Label("Next steps", systemImage: "list.bullet.clipboard") }
                 PrivacyView().tabItem { Label("Privacy", systemImage: "hand.raised") }
             }
-            .tint(Color(red: 0.03, green: 0.52, blue: 0.39))
+            .opacity(phase == .active ? 1 : 0)
+            .overlay {
+                if phase != .active {
+                    ZStack {
+                        Color(.systemBackground).ignoresSafeArea()
+                        Label("Vigil", systemImage: "shield.fill").font(.title.bold())
+                    }
+                }
+            }
+            .tint(scheme == .dark ? Color.cyan : Color(red: 0.07, green: 0.31, blue: 0.82))
         }
     }
 }
@@ -30,6 +41,7 @@ private func recognize(_ data: Data) throws -> String {
 }
 
 private struct CheckView: View {
+    @Environment(\.colorScheme) private var scheme
     @State private var text = ""
     @State private var result: Inspection?
     @State private var image: PhotosPickerItem?
@@ -38,7 +50,6 @@ private struct CheckView: View {
     @State private var speaker = AVSpeechSynthesizer()
     @FocusState private var typing: Bool
     @Environment(\.scenePhase) private var scene
-    private let example = "Urgent! Your account will be closed. Share your verification code at https://bit.ly/example"
     private var invalid: Bool { importing || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text.count > 12000 }
 
     var body: some View {
@@ -46,50 +57,51 @@ private struct CheckView: View {
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        VStack(alignment: .leading, spacing: 9) {
-                            Label("ON THIS IPHONE", systemImage: "checkmark.shield.fill")
-                                .font(.caption.bold()).foregroundStyle(.mint)
-                            Text("Something feel off?").font(.title.bold())
-                            Text("Check a message, email or link before you respond. Vigil won’t open the link.")
-                                .font(.subheadline)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(20)
-                        .foregroundStyle(.white).background(Color(red: 0.04, green: 0.19, blue: 0.18), in: RoundedRectangle(cornerRadius: 22))
+                        VigilHeader(icon: "shield.lefthalf.filled", label: "ON THIS IPHONE",
+                                    title: "Check a message",
+                                    detail: "Paste text or select a screenshot. Links stay closed.")
                         HStack {
-                            Text("What did you receive?").font(.headline)
+                            Text("Message or link").font(.headline)
                             Spacer()
                             if !text.isEmpty { Button("Clear") { text = ""; notice = ""; typing = false } }
                         }
                         TextEditor(text: $text)
-                            .focused($typing).frame(minHeight: 142)
+                            .focused($typing).frame(minHeight: 142, maxHeight: 280)
                             .autocorrectionDisabled().textInputAutocapitalization(.never)
                             .scrollContentBackground(.hidden).padding(10)
                             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(typing ? Color.accentColor : Color.secondary.opacity(0.35), lineWidth: typing ? 2 : 1))
+                            .overlay(alignment: .topLeading) {
+                                if text.isEmpty {
+                                    Text("Paste or type here").foregroundStyle(.secondary).padding(16)
+                                        .allowsHitTesting(false).accessibilityHidden(true)
+                                }
+                            }
                             .accessibilityLabel("Message or link")
                             .disabled(importing)
                         if text.isEmpty {
                             ViewThatFits {
-                                HStack { importButton; Spacer(); exampleButton }
-                                VStack(alignment: .leading, spacing: 12) { importButton; exampleButton }
+                                HStack { importButton; Spacer(); pasteButton }
+                                VStack(alignment: .leading, spacing: 12) { importButton; pasteButton }
                             }.disabled(importing)
                         }
                         if importing { ProgressView("Reading screenshot…") }
                         if !notice.isEmpty { Text(notice).font(.footnote) }
                         if text.count > 12000 { Text("Shorten this to 12,000 characters or fewer.").foregroundStyle(.red) }
-                        Button {
-                            typing = false
-                            speaker.stopSpeaking(at: .immediate)
-                            result = Inspection(text)
-                            Task { @MainActor in
-                                await Task.yield()
+                        if let report = result {
+                            Button {
+                                typing = false
                                 withAnimation { reader.scrollTo("result", anchor: .top) }
-                            }
-                        } label: {
-                            Label("Check for warning signs", systemImage: "magnifyingglass").frame(maxWidth: .infinity)
-                        }.buttonStyle(.borderedProminent).controlSize(.large).disabled(invalid)
-                        if let report = result { findings(report).id("result") }
-                        Text("Checks run locally. Never paste passwords, one-time codes or full payment details.").font(.footnote).foregroundStyle(.secondary)
-                    }.padding()
+                            } label: {
+                                Label("View findings", systemImage: report.signals.isEmpty ? "info.circle" : "exclamationmark.triangle")
+                                    .frame(maxWidth: .infinity)
+                            }.buttonStyle(.borderedProminent).controlSize(.large)
+                            findings(report).id("result")
+                        } else if !invalid {
+                            ProgressView("Checking on this iPhone…")
+                        }
+                        Text("Leave out passwords, one-time codes and full payment details.").font(.footnote).foregroundStyle(.secondary)
+                    }.frame(maxWidth: 680).padding(20).frame(maxWidth: .infinity)
                 }
                 .background(Color(.systemGroupedBackground))
                 .navigationTitle("Vigil").navigationBarTitleDisplayMode(.inline)
@@ -100,6 +112,14 @@ private struct CheckView: View {
         .onChange(of: text) { _, _ in result = nil; speaker.stopSpeaking(at: .immediate) }
         .onChange(of: scene) { _, value in if value != .active { speaker.stopSpeaking(at: .immediate) } }
         .onDisappear { speaker.stopSpeaking(at: .immediate) }
+        .task(id: text) {
+            let input = text
+            guard !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, input.count <= 12000 else { return }
+            do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+            let check = await Task.detached(priority: .userInitiated) { Inspection(input) }.value
+            guard !Task.isCancelled, input == text else { return }
+            result = check
+        }
         .task(id: image) {
             guard let selected = image else { return }
             importing = true
@@ -109,26 +129,32 @@ private struct CheckView: View {
                 let words = try await Task.detached(priority: .userInitiated) { try recognize(data) }.value
                 guard !Task.isCancelled else { return }
                 text = words
-                notice = "Check the extracted text for mistakes before continuing."
+                notice = "Correct any recognition errors. Results update automatically."
             } catch { notice = "Couldn’t read this image. Try a clearer screenshot or type the text." }
         }
     }
     private var importButton: some View {
         PhotosPicker(selection: $image, matching: .images) { Label("Screenshot", systemImage: "photo") }
     }
-    private var exampleButton: some View { Button("Try an example") { text = example; notice = "Example message" } }
+    private var pasteButton: some View {
+        PasteButton(payloadType: String.self) { values in
+            if let first = values.first { text = first; notice = "" }
+        }
+    }
     private func findings(_ check: Inspection) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Label(check.heading, systemImage: check.signals.isEmpty ? "info.circle" : "exclamationmark.triangle.fill")
                 .font(.title3.bold())
+                .foregroundStyle(check.signals.isEmpty ? Color.primary : (scheme == .dark ? Color.orange : Color(red: 0.6, green: 0.23, blue: 0.03)))
+                .accessibilityAddTraits(.isHeader)
             if check.signals.isEmpty { Text(check.summary) }
             ForEach(check.signals, id: \.title) { signal in
                 Divider()
                 Text(signal.title).font(.headline)
-                Text(signal.advice)
+                Text(signal.advice).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             }
             if !check.hosts.isEmpty {
-                Text("Link hosts").font(.headline)
+                Text("Domains in this message").font(.headline)
                 ForEach(check.hosts, id: \.self) { host in Text(verbatim: host).font(.body.monospaced()).textSelection(.enabled) }
             }
             Text("These clues don’t verify who sent the message or prove fraud.").font(.footnote).foregroundStyle(.secondary)
@@ -148,23 +174,51 @@ private struct CheckView: View {
     }
 }
 
+private struct VigilHeader: View {
+    let icon: String
+    let label: String
+    let title: String
+    let detail: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image("VigilShield").resizable().scaledToFit()
+                    .frame(width: 34, height: 39).accessibilityHidden(true)
+                Label(label, systemImage: icon).font(.caption.bold()).tracking(1.1)
+                    .foregroundStyle(Color(red: 0.38, green: 0.91, blue: 1))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(detail).font(.subheadline).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(20).foregroundStyle(.white)
+        .background(LinearGradient(colors: [Color(red: 0.024, green: 0.086, blue: 0.216),
+                                           Color(red: 0.05, green: 0.20, blue: 0.51)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
 private struct GuideView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("If you shared a password") {
-                    Text("Open the official app directly. Change the password and any reused copies. Review active sessions, sign out unknown devices and turn on two-step verification.")
-                }
+                VigilHeader(icon: "lifepreserver.fill", label: "RESPONSE GUIDE",
+                            title: "What happened?", detail: "Sent money? Contact your provider immediately.")
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 Section("If you sent money") {
                     Text("Contact your bank or payment provider immediately using the number on your card or its official app. Ask if the transfer can be stopped. Keep receipts and messages.")
                 }
-                Section("If someone took control") {
+                DisclosureGroup("If you shared a password") {
+                    Text("Open the official app directly. Change the password and any reused copies. Review active sessions, sign out unknown devices and turn on two-step verification.")
+                }
+                DisclosureGroup("If someone took control") {
                     Text("Disconnect the session. Use another trusted device to reach your bank and change passwords. Ask official support to review your device settings.")
                 }
-                Section("If you haven’t responded") {
+                DisclosureGroup("If you haven’t responded") {
                     Text("Avoid the links and phone numbers in the message. Contact the sender using details you already had. Report spam in the original app.")
                 }
-            }.navigationTitle("Next steps")
+            }.listSectionSpacing(18).navigationTitle("Next steps").navigationBarTitleDisplayMode(.inline)
         }
     }
 }
@@ -173,18 +227,28 @@ private struct PrivacyView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Your data") {
-                    Text("This iPhone version checks text and selected screenshots locally. It has no account, ads, analytics or saved check history. It does not read your inbox or monitor other apps.")
+                VigilHeader(icon: "hand.raised.fill", label: "PRIVACY",
+                            title: "You choose what to share", detail: "Checks run on your iPhone. Vigil keeps no check history.")
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                DisclosureGroup("What Vigil can see") {
+                    Text("Vigil only sees the text or screenshot you provide. This version has no account, ads or analytics.")
                     Text("Clear removes the text and result from this screen. Picking a photo gives Vigil access to that selection. Photos may retrieve it from iCloud.")
                     Text("Read advice speaks the guidance, never the message itself. Anyone nearby may hear it.")
                 }
-                Section("Limits") { Text("Vigil uses English-language rules. A legitimate message can trigger warnings, and scams can slip through. It cannot authenticate the sender, inspect other apps or scan iOS for malware.") }
-                Section("Support") {
+                DisclosureGroup("What checks can miss") { Text("Vigil uses English-language rules and an on-device SMS model. A legitimate message can trigger warnings, and scams can slip through. It cannot authenticate the sender, inspect other apps or scan iOS for malware.") }
+                Section("Model sources") {
+                    DisclosureGroup("SMS model credits") {
+                        Text(verbatim: VigilSMS.credits).font(.footnote)
+                    }
+                }
+                DisclosureGroup("Support and privacy") {
                     Text("AMDAN HOLDINGS LLC")
+                    Link("iPhone privacy policy", destination: URL(string: "https://vigil.holysteps.org/iphone/privacy.html")!)
+                    Link("iPhone support", destination: URL(string: "https://vigil.holysteps.org/iphone/support.html")!)
                     Link("Contact Vigil", destination: URL(string: "mailto:vigil@getonthejob.com")!)
                     Text("Please leave personal messages and sensitive information out of feedback.")
                 }
-            }.navigationTitle("Privacy")
+            }.listSectionSpacing(18).navigationTitle("Privacy").navigationBarTitleDisplayMode(.inline)
         }
     }
 }
