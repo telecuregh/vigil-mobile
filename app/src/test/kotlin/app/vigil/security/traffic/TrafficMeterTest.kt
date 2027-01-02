@@ -5,6 +5,38 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TrafficMeterTest {
+    private val before = UsageReport(true, true, true, listOf(
+        UsageRow(1, "One", "app.one", Bytes(1000, 5000)),
+        UsageRow(2, "Two", "app.two", Bytes(8000, 1000))
+    ), dayStart = 100L, observedAt = 200L)
+
+    @Test fun dailyTotalsAndRecentIncreasesSortBySelectedDirection() {
+        val after = before.copy(observedAt = 300L, apps = listOf(
+            before.apps.first().copy(bytes = Bytes(1500, 5001)),
+            before.apps.last().copy(bytes = Bytes(8010, 1300))
+        ))
+        val changes = after.increasesSince(before)
+        assertEquals(Bytes(500, 1), changes[1])
+        assertEquals(Bytes(10, 300), changes[2])
+        assertEquals(1, after.sortedFor(true, emptyMap()).first().uid)
+        assertEquals(2, after.sortedFor(false, emptyMap()).first().uid)
+        assertEquals(2, after.sortedFor(true, changes).first().uid)
+        assertEquals(1, after.sortedFor(false, changes).first().uid)
+    }
+
+    @Test fun usageComparisonRequiresContinuousAccessCoverageAndAppIdentity() {
+        val after = before.copy(observedAt = 300L)
+        for (snapshot in listOf(null, before.copy(wifi = false), before.copy(mobile = false),
+            before.copy(dayStart = 0L), before.copy(allowed = false), before.copy(observedAt = 301L))) {
+            assertTrue(after.increasesSince(snapshot).isEmpty())
+        }
+        val row = before.apps.first()
+        for (value in listOf(row.copy(pkg = null), row.copy(pkg = "other.app"),
+            row.copy(uid = 3), row.copy(bytes = Bytes(999, 9000)))) {
+            assertTrue(after.copy(apps = listOf(value)).increasesSince(before).isEmpty())
+        }
+    }
+
     @Test fun firstSampleIsABaseline() {
         val r = TrafficMeter().read(11, Bytes(2000000, 3333))
         assertEquals(Bytes.ZERO, r.session)

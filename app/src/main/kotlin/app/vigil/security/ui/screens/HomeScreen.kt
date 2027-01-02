@@ -133,6 +133,8 @@ fun HomeScreen(nav: NavHostController) {
     val voice = rememberVoiceTalk()
     HomeMeterSession()
     val checking = voiceCheckActive()
+    // Keep the whole session private even if the voice meter scrolls out of view.
+    if (checking || voice.phase != app.vigil.security.voice.Phase.IDLE) app.vigil.security.ui.PrivateContent()
     var askVoice by rememberSaveable { mutableStateOf(false) }
     var showResult by remember { mutableStateOf(false) }
     var detailId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -363,6 +365,7 @@ private fun ProtectionSummary(
         Text(if (showAll) "Hide protection details" else "Review protection and coverage")
     }
     if (showAll) {
+        app.vigil.security.ui.PrivateContent()
         val ctx = LocalContext.current
         val report by app.vigil.security.malware.AppCheck.report.collectAsState()
         val progress by app.vigil.security.malware.AppCheck.progress.collectAsState()
@@ -672,23 +675,25 @@ private fun fixProtection(ctx: android.content.Context, nav: NavHostController, 
 private fun InsightsCard(insights: List<app.vigil.security.core.Insights.Insight>) {
     var open by remember { mutableStateOf<String?>(null) }
     app.vigil.security.ui.SectionCard(title = "What ShieldLark sees across all your protection") {
-        insights.take(4).forEachIndexed { i, it ->
-            if (i > 0) HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-            Column(Modifier.fillMaxWidth().expands(open == it.id).clickable(role = Role.Button) { open = if (open == it.id) null else it.id }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(it.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.width(8.dp))
-                    app.vigil.security.ui.SeverityChip(it.severity)
+        app.vigil.security.ui.PrivateDetails {
+            insights.take(4).forEachIndexed { i, it ->
+                if (i > 0) HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                Column(Modifier.fillMaxWidth().expands(open == it.id).clickable(role = Role.Button) { open = if (open == it.id) null else it.id }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(it.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(8.dp))
+                        app.vigil.security.ui.SeverityChip(it.severity)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(it.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (open == it.id) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("What to do", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Text(it.action, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text("Based on ${it.basedOn}" + if (open == it.id) "" else ". Tap for what to do.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(it.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (open == it.id) {
-                    Spacer(Modifier.height(8.dp))
-                    Text("What to do", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                    Text(it.action, style = MaterialTheme.typography.bodyMedium)
-                }
-                Spacer(Modifier.height(6.dp))
-                Text("Based on ${it.basedOn}" + if (open == it.id) "" else ". Tap for what to do.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

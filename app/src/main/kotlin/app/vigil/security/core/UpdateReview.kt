@@ -7,6 +7,9 @@ import app.vigil.security.BuildConfig
 import app.vigil.security.ml.ScamAnalyzer
 import app.vigil.security.ml.UrlAnalyzer
 import app.vigil.security.proof.ProofStore
+import app.vigil.security.proof.CaseFile
+import app.vigil.security.proof.Place
+import app.vigil.security.proof.Sure
 import java.io.File
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +23,8 @@ internal object UpdateReview {
     enum class Basis(val description:String) {
         CONTENT("Saved content only"), PHONE("Number today, no call audio"),
         HOST("Domain only, no page"), MAIL("Email content only, no sender verification"),
-        RESEARCH("Saved evidence and domain checks")
+        RESEARCH("Saved evidence and domain checks"),
+        INBOX("Matching recent inbox text")
     }
     @Serializable data class Row(val ts:Long,val old:Severity,val current:Severity?=null,
                                  val skipped:Change?=null,val basis:Basis=Basis.CONTENT, val research:DomainFinding?=null) {
@@ -44,12 +48,23 @@ internal object UpdateReview {
         fun unverified(e:SecurityEvent):Boolean =
             e.severity>=Severity.MEDIUM && prior(e)?.let { it.skipped!=null || it.current==null }==true
 
+        fun changed(e: SecurityEvent): SecurityEvent? {
+            val row = prior(e) ?: return null
+            val rating = row.current ?: return null
+            if (row.skipped != null || rating == e.severity) return null
+            val raised = rating > e.severity
+            return e.copy(severity = rating, score = 0f,
+                title = if (raised) "Higher risk after recheck" else "Lower risk after recheck",
+                detail = if (raised) "Check the original record before responding or sending money."
+                    else "The rating dropped. This does not confirm safety.")
+        }
+
         fun active(e:SecurityEvent):SecurityEvent? {
             val row=prior(e) ?: return e
             val rating=row.current?.takeIf { row.skipped==null }
             if (rating==null || rating<Severity.MEDIUM)
                 return e.takeIf { e.severity<Severity.MEDIUM }
-            return if (rating==e.severity) e else e.copy(severity=rating,score=0f)
+            return changed(e) ?: e
         }
 
         fun visible(events:List<SecurityEvent>) = events.mapNotNull { e ->
@@ -110,6 +125,27 @@ internal object UpdateReview {
         return if (e.kind==EventKind.EMAIL) row.copy(basis=Basis.MAIL) else row
     }
 
+    // The home feed's sliding 24-hour window must not discard saved evidence during an upgrade.
+    fun history(events: List<SecurityEvent>, cutoff: Long) = events.filter { it.isThreat && it.ts < cutoff }
+
+    /** Only a complete, content-only SMS can overturn a weak warning locally. A phone number,
+     * mail excerpt, conversation fragment or AI score cannot disprove other evidence. */
+    fun reconcile(e: SecurityEvent, row: Row, file: CaseFile?, cleanText: Boolean): Row {
+        if (cleanText && e.kind == EventKind.SMS && e.severity in Severity.MEDIUM..Severity.HIGH &&
+            row.basis == Basis.CONTENT && row.skipped == null && row.current != null && row.current < Severity.MEDIUM &&
+            e.basis in setOf(WarningBasis.MESSAGE, WarningBasis.AI) &&
+            e.tags.none { it == ScamAnalyzer.TAG_PART || it == EventLog.TAG_READ_ON_SCREEN ||
+                it.startsWith("reason:") || it.startsWith("url:") || it == "impersonation" } &&
+            file != null && file.basis in setOf(WarningBasis.MESSAGE, WarningBasis.AI) &&
+            file.text.isNotBlank() && file.text.length < 20_000 && file.note.isBlank() &&
+            file.sure <= Sure.POSSIBLE && file.links.isEmpty() &&
+            file.clues.none { it.strong || it.place !in setOf(Place.MESSAGE, Place.AI) } &&
+            file.tactics.none { it.strong } && file.headers.none { it.bad } &&
+            file.verification.none { it.bad } && file.smsContext.none { it.bad || it.label == "Recent conversation" })
+            return row
+        return WarningResearch.protectOriginal(e, row)
+    }
+
     private fun file(ctx:Context) = AtomicFile(File(ctx.noBackupFilesDir,"update-review.sealed"))
     private val scope = CoroutineScope(SupervisorJob()+Dispatchers.IO)
     fun start(ctx:Context) {
@@ -156,7 +192,8 @@ class UpdateReviewWorker(ctx:Context,params:WorkerParameters):CoroutineWorker(ct
         try {
             val cutoff=inputData.getLong("resetBefore",0L).takeIf { it>0 }
                 ?: ctx.packageManager.getPackageInfo(ctx.packageName,0).lastUpdateTime
-            val events=EventLog.reviewEvents()?.filter { NewMessages.visible(it) } ?: error("Log unavailable")
+            val events=UpdateReview.history(EventLog.reviewEvents() ?: error("Log unavailable"), cutoff)
+            val sources = ReviewSources(ctx, events)
             val rows=linkedMapOf<Long,UpdateReview.Row>()
             val phones = mutableMapOf<String,Severity>()
             for ((i,e) in events.sortedByDescending { it.severity }.withIndex()) {
@@ -165,8 +202,10 @@ class UpdateReviewWorker(ctx:Context,params:WorkerParameters):CoroutineWorker(ct
                     UpdateReview.status.value="Reviewing saved detections · $i of ${events.size}"
                     yield()
                 }
-                val proof=if (ProofStore.has(ctx,e.id)) ProofStore.read(ctx,e.id)?.text else null
-                val replayed=UpdateReview.reassess(e,proof) { kind,input ->
+                val file = if (ProofStore.has(ctx, e.id)) ProofStore.read(ctx, e.id) else null
+                val recovered = if (file == null) sources.original(e) else null
+                var cleanText = false
+                val replayed=UpdateReview.reassess(e, file?.text ?: recovered) { kind,input ->
                     app.vigil.security.threatintel.HistoricalCheck.read {
                         when (kind) {
                             EventKind.CALL -> phones.getOrPut(input) {
@@ -176,11 +215,27 @@ class UpdateReviewWorker(ctx:Context,params:WorkerParameters):CoroutineWorker(ct
                             EventKind.LINK -> UrlAnalyzer.analyze(ctx,input).also { v ->
                                 check(v.reasons.none { it.startsWith("ShieldLark could not fully analyze") })
                             }.severity
-                            else -> ScamAnalyzer.analyze(ctx,input).severity
+                            else -> {
+                                val verdict = ScamAnalyzer.analyze(ctx, input,
+                                    contact = e.title == "SMS from saved contact: looks normal")
+                                val feedback = Feedback.override(e.source, input)
+                                val strong = verdict.overridesSender || verdict.urls.any { it.severity >= Severity.MEDIUM } ||
+                                    verdict.proofs.any { it.strong && it.id != ScamAnalyzer.WORDING }
+                                cleanText = feedback != 1 && !verdict.unread && !verdict.lookTwice &&
+                                    verdict.evidence.isEmpty() && verdict.urls.isEmpty() && !strong
+                                when {
+                                    feedback == 1 -> maxOf(Severity.HIGH, verdict.severity)
+                                    feedback == 0 && !strong -> minOf(Severity.LOW, verdict.severity)
+                                    e.severity < Severity.MEDIUM && !strong && verdict.evidence.isEmpty() ->
+                                        minOf(e.severity, verdict.severity)
+                                    else -> verdict.severity
+                                }
+                            }
                         }
                     }
                 }
-                rows[e.id] = WarningResearch.protectOriginal(e, replayed)
+                val row = if (recovered == null) replayed else replayed.copy(basis = UpdateReview.Basis.INBOX)
+                rows[e.id] = UpdateReview.reconcile(e, row, file, cleanText)
             }
             val result=UpdateReview.Report(BuildConfig.VERSION_CODE,System.currentTimeMillis(),rows,cutoff)
             ensureActive()
@@ -209,10 +264,13 @@ class UpdateReviewWorker(ctx:Context,params:WorkerParameters):CoroutineWorker(ct
                 n.flags and android.app.Notification.FLAG_AUTO_CANCEL != 0 && n.actions.isNullOrEmpty())
                 manager.cancel(entry.tag,entry.id)
         }
-        val flagged=events.count { (saved.prior(it)?.current ?: Severity.INFO)>=Severity.MEDIUM }
-        val unknown=events.count(saved::unverified)
-        if (flagged+unknown>0) Notifier.alert(ctx,"Warning review complete",
-            "Earlier records flagged again or newly flagged · $flagged. Older warnings needing review · $unknown.",
-            Severity.MEDIUM,route="log",id=0x525657)
+        val newlyFlagged = saved.rows.values.count { it.old < Severity.MEDIUM && (it.current ?: Severity.INFO) >= Severity.MEDIUM }
+        val lowered = saved.rows.values.count { it.old >= Severity.MEDIUM && it.change == UpdateReview.Change.WEAKER }
+        val unknown = events.count(saved::unverified)
+        val remaining = events.count { it.severity >= Severity.MEDIUM && (saved.prior(it)?.current ?: Severity.INFO) >= Severity.MEDIUM }
+        val changed = newlyFlagged + lowered > 0 || saved.rows.values.any { it.change == UpdateReview.Change.STRONGER }
+        if (changed || remaining + unknown > 0) Notifier.alert(ctx, "Warning review complete",
+            "Newly flagged · $newlyFlagged. Lower warnings · $lowered. Still flagged · $remaining. Unverified · $unknown.",
+            Severity.MEDIUM, route = if (changed) "changed_ratings" else "log", id = 0x525657)
     }
 }

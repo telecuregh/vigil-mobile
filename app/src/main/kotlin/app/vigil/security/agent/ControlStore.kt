@@ -11,7 +11,10 @@ object ControlStore {
     private const val KEEP = 200
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("vigil_control", Context.MODE_PRIVATE)
     fun enabled(ctx: Context) = prefs(ctx).getBoolean("on", false)
-    fun setEnabled(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("on", on).apply() }
+    fun setEnabled(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean("on", on).apply()
+        if (!on) app.vigil.security.identity.PrivacySwitches.cancelTap()
+    }
 
     private fun file(ctx: Context) = File(ctx.filesDir, "control-log.txt")
 

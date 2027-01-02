@@ -56,7 +56,7 @@ class TrafficEvidenceTest {
         val log = TrafficEvidence()
         log.rate(flag.copy(at = 2000), 99, listOf(event(seen = -1)), null)
         assertNull(log.snapshot().first().nearby)
-        log.rate(flag, 100, listOf(event(blocked = true), event(seen = 1), event(seen = 9500)), null)
+        log.rate(flag, 100, listOf(event(blocked = true), event(seen = 4999), event(seen = 9500)), null)
         assertNull(log.snapshot().first().nearby)
         log.rate(flag.copy(own = true), 100, listOf(event()), null)
         assertNull(log.snapshot().first().nearby)

@@ -53,11 +53,13 @@ fun MoneyCard(onOpen: () -> Unit) {
     Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Subscriptions & bills", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            val totals = MoneyHub.totals(items)
-            totals.byCurrency.forEach { Text("About ${MoneyText.format(it.monthly, it.currency)} a month") }
-            if (totals.unknown > 0) Text("Not counted, price or cycle unknown: ${totals.unknown}", style = MaterialTheme.typography.bodySmall)
-            items.firstOrNull { it.next != null && it.status != Status.IGNORED }?.let { Text("Next: ${it.name} · ${it.next!!.date}") }
-            MoneyHub.suggestions(items, LocalDate.now()).firstOrNull()?.let { Text(it.title, color = MaterialTheme.colorScheme.primary) }
+            app.vigil.security.ui.PrivateDetails {
+                val totals = MoneyHub.totals(items)
+                totals.byCurrency.forEach { Text("About ${MoneyText.format(it.monthly, it.currency)} a month") }
+                if (totals.unknown > 0) Text("Not counted, price or cycle unknown: ${totals.unknown}", style = MaterialTheme.typography.bodySmall)
+                items.firstOrNull { it.next != null && it.status != Status.IGNORED }?.let { Text("Next: ${it.name} · ${it.next!!.date}") }
+                MoneyHub.suggestions(items, LocalDate.now()).firstOrNull()?.let { Text(it.title, color = MaterialTheme.colorScheme.primary) }
+            }
         }
     }
 }

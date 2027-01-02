@@ -135,8 +135,8 @@ internal object TrafficWatch {
                         if (mutable.value.phone.trend.isEmpty()) started = now
                         val phoneSample = phone.read(now, device)
                         val appSample = app.read(now, own)
-                        val whole = deviceChange.read(now, phoneSample.perSecond)
-                        val ours = ownChange.read(now, appSample.perSecond)
+                        val whole = deviceChange.read(now, phoneSample.perSecond, phoneSample.intervalBytes)
+                        val ours = ownChange.read(now, appSample.perSecond, appSample.intervalBytes)
                         val change = listOfNotNull(ours, whole).maxByOrNull { if (it.upload) 1 else 0 }
                         val recent = if (showing) buffer.snapshot() else emptyList()
                         if (change != null) evidence.rate(change, System.currentTimeMillis(), recent, sampled.frequent(change))

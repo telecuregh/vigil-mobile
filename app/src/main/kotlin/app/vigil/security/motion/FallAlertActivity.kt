@@ -49,6 +49,7 @@ fun FallCountdownOverlay(onGone: () -> Unit = {}) {
     val left by MotionWatchService.countdown.collectAsState()
     LaunchedEffect(left) { if (left == null) onGone() }
     val seconds = left ?: return
+    app.vigil.security.ui.PrivateContent()
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(owner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->

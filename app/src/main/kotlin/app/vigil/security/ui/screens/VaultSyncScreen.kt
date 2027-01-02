@@ -129,7 +129,7 @@ private fun qr(text: String, size: Int = 640): Bitmap? = try {
 
 /**
  * Sync between the person's own phones: turn it on, add a phone, see what happened last, and leave. Like the rest of
- * the app this window blocks screenshots and screen recording (OverlayGuard.harden in MainActivity).
+ * the vault, this window blocks screenshots and screen recording.
  */
 @Composable
 fun VaultSyncScreen(onBack: () -> Unit) {

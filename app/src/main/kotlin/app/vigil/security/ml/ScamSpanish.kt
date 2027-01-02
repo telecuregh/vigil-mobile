@@ -16,7 +16,7 @@ import app.vigil.security.core.Severity
 internal object ScamSpanish {
     // ---------------------------------------------------------------- reading the text
     private val MARKS = Regex("""\p{M}+""")
-    private val LINKS = Regex("""(?:https?://|www\.)\S+|(?<![\w@.])[a-z0-9-]+(?:\.[a-z0-9-]+)+/\S*""")
+    private val LINKS = Regex("""(?:https?://|www\.)\S+|(?<![\w@.])[a-z0-9-]++(?:\.[a-z0-9-]++)++/\S*""")
     private val SHORTHAND = listOf(
         Regex("""\b[qk]\b""") to "que", Regex("""\b(?:xq|pq|porq|xk)\b""") to "porque", Regex("""\bx(?= (?:[a-z$]|la\b))(?<![\d] x)""") to "por",
         Regex("""\bxfa(?:vor)?\b|\bporfavor\b""") to "por favor", Regex("""\bpa(?= [a-z])""") to "para", Regex("""\bd(?= [a-z])""") to "de",
@@ -30,7 +30,11 @@ internal object ScamSpanish {
         return t
     }
     private fun bare(p: String): String {
-        var t = LINKS.replace(p.lowercase(), " enlaceweb ")
+        var t = p.lowercase()
+        // Every supported link has a slash or a www. prefix. Skip the domain search entirely
+        // for ordinary prose and long runs of hyphenated words. Dots and slashes delimit
+        // labels unambiguously, so the matcher never needs to backtrack into a label.
+        if ('/' in t || "www." in t) t = LINKS.replace(t, " enlaceweb ")
         t = MARKS.replace(java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD), "")
         return t.replace('¿', ' ').replace('¡', ' ').replace(Regex("[ \\t]+"), " ")
     }

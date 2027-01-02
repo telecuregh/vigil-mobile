@@ -38,6 +38,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
+import java.util.Locale
 
 @Composable
 internal fun LiveTrafficScreen(back: () -> Unit, open: (String) -> Unit) {
@@ -55,6 +56,7 @@ internal fun LiveTrafficScreen(back: () -> Unit, open: (String) -> Unit) {
 @Composable
 internal fun LiveTrafficContent(reading: LiveReading, back: () -> Unit, open: (String) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var upload by rememberSaveable { mutableStateOf(reading.flag?.upload ?: true) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = back) { Text("Back") }
@@ -66,12 +68,11 @@ internal fun LiveTrafficContent(reading: LiveReading, back: () -> Unit, open: (S
                 Tab(selected = tab == i, onClick = { tab = i }, text = { Text(name) })
             }
         }
-        if (tab == 0) TrafficFlag(reading) { tab = 1 }
         when (tab) {
-            0 -> LiveRates(reading, open)
-            1 -> TrafficAlerts(reading) { tab = it }
+            0 -> LiveRates(reading, open) { tab = 1 }
+            1 -> TrafficAlerts(reading, change = { tab = it }, compare = { upload = it; tab = 3 })
             2 -> RecentDomains(reading, open)
-            else -> AppTotals()
+            else -> AppTotals(upload) { upload = it }
         }
     }
 }
@@ -86,7 +87,7 @@ private fun TrafficFlag(reading: LiveReading, onDetails: () -> Unit) {
     val description = when {
         dns != null -> tr("DNS Guard blocked a risky lookup.")
         transfer != null -> "ShieldLark · " + tr(transfer.outbound!!.label)
-        flag != null -> rateDetail(flag)
+        flag != null -> rateDetail(flag, reading.findings.firstOrNull { it.signal == flag }?.time)
         else -> return
     }
     val colors = MaterialTheme.colorScheme
@@ -98,6 +99,12 @@ private fun TrafficFlag(reading: LiveReading, onDetails: () -> Unit) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
             Text(heading, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(raw(description), style = MaterialTheme.typography.bodySmall)
+            if (dns == null && transfer == null && flag != null) {
+                val owner = reading.findings.firstOrNull { it.signal == flag }?.owner
+                    ?.takeIf { reading.domains && flag.upload }
+                if (owner == null) Text("App not identified", style = MaterialTheme.typography.bodySmall)
+                else Text(raw(tr("Also active on the VPN") + " · " + owner), style = MaterialTheme.typography.bodySmall)
+            }
             Row {
                 TextButton(onClick = onDetails) { Text("Why this happened") }
                 TextButton(onClick = { TrafficWatch.dismissFlag() }) { Text("Dismiss") }
@@ -106,15 +113,23 @@ private fun TrafficFlag(reading: LiveReading, onDetails: () -> Unit) {
     }
 }
 
-internal fun rateDetail(flag: RateFlag): String {
-    val scope = tr(if (flag.own) "ShieldLark" else "Whole phone")
-    val current = tr("At least") + " " + byteLabel(flag.minimum) + "/s · " + flag.seconds + " s"
-    val previous = flag.previous?.let { " · " + tr("Previously") + " " + byteLabel(it) + "/s" }.orEmpty()
-    return "$scope · $current$previous"
+internal fun rateDetail(flag: RateFlag, time: Long? = null): String {
+    val scope = tr(if (flag.own) "ShieldLark counter" else "Whole phone")
+    val duration = String.format(Locale.getDefault(), "%.1f s", flag.durationMs / 1000.0)
+    val total = flag.volume?.let(::byteLabel) ?: (tr("At least") + " " + byteLabel(flag.minimum) + "/s")
+    val previous = flag.previous
+    val comparison = when (previous) {
+        null -> tr("Waiting for a baseline.")
+        0L -> tr("Earlier traffic was idle.")
+        else -> String.format(Locale.getDefault(), "%.1f× ", (flag.average ?: flag.minimum).toDouble() / previous) +
+            tr("Earlier median").lowercase(Locale.getDefault())
+    }
+    val whenSeen = time?.let { DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(it)) + " · " }.orEmpty()
+    return "$whenSeen$scope · $total · $duration · $comparison"
 }
 
 @Composable
-private fun TrafficAlerts(reading: LiveReading, change: (Int) -> Unit) {
+private fun TrafficAlerts(reading: LiveReading, change: (Int) -> Unit, compare: (Boolean) -> Unit) {
     val clock = remember { DateFormat.getTimeInstance(DateFormat.MEDIUM) }
     val colors = MaterialTheme.colorScheme
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -148,23 +163,31 @@ private fun TrafficAlerts(reading: LiveReading, change: (Int) -> Unit) {
                         }
                         FindingType.RATE -> {
                             val flag = checkNotNull(event.signal)
-                            Text(raw(rateDetail(flag)))
-                            Caption(when (flag.previous) {
-                                null -> "Sustained heavy traffic. There isn’t a baseline yet."
-                                0L -> "Traffic rose from an idle baseline for several seconds."
-                                else -> "The rate stayed at least five times the earlier median."
-                            })
-                            if (flag.own) Caption("ShieldLark counters can include forwarded VPN traffic.")
-                            event.owner?.let { Text(raw(tr("Also active on the VPN") + " · " + it)) }
+                            Text(raw(rateDetail(flag)), fontWeight = FontWeight.SemiBold)
+                            flag.average?.let { Text(raw(tr("Average") + " · " + byteLabel(it) + "/s")) }
+                            flag.peak?.let { Text(raw(tr("Peak rate") + " · " + byteLabel(it) + "/s")) }
+                            flag.previous?.let { Text(raw(tr("Earlier median") + " · " + byteLabel(it) + "/s")) }
+                            if (flag.previous != null)
+                                Caption("A spike is a jump in data use. It alone cannot tell you whether anything is unsafe.")
+                            else Caption("Sustained heavy traffic. There isn’t a baseline yet.")
+                            HorizontalDivider()
+                            Text("App behind this change", fontWeight = FontWeight.SemiBold)
+                            Caption(if (flag.own) "Android counted this under ShieldLark. It may include traffic forwarded for other apps."
+                                else "The phone total combines apps. VPN traffic may be counted twice.")
+                            val pkg = event.owner?.takeIf { reading.domains && flag.upload }
+                            if (pkg == null) Text("App not identified")
+                            else key(pkg) { SampledApp(pkg) }
                             event.nearby?.let { nearby ->
                                 val source = if (nearby.dns) tr("DNS lookup") else "ShieldLark · " + tr(nearby.purpose)
                                 Text(raw("$source · " + nearby.host))
                             }
-                            if (event.nearby != null || event.owner != null)
+                            if (event.nearby != null)
                                 Caption("Observed at the same time. The cause is unconfirmed.")
-                            else Caption(if (flag.upload) "Source unconfirmed. Check backups, file sharing and video calls."
-                                else "Source unconfirmed. Check downloads, streaming and updates.")
-                            TextButton({ change(3) }) { Text("Review app totals") }
+                            Text("Possible causes", fontWeight = FontWeight.SemiBold)
+                            Caption(if (flag.upload) "Photo backups, file sharing or a video call can increase uploads."
+                                else "Streaming, downloads or app updates can increase downloads.")
+                            Caption("Pause an expected transfer and watch the rate. If it stays high, review app data use.")
+                            OutlinedButton({ compare(flag.upload) }) { Text("Compare app usage") }
                         }
                     }
                     if (event.type != FindingType.RATE) {
@@ -178,12 +201,28 @@ private fun TrafficAlerts(reading: LiveReading, change: (Int) -> Unit) {
 }
 
 @Composable
-private fun LiveRates(reading: LiveReading, open: (String) -> Unit) {
+private fun SampledApp(pkg: String) {
+    val ctx = LocalContext.current
+    val name by produceState(pkg, pkg) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AppTraffic.appLabel(ctx, pkg) }
+    }
+    Text(raw(if (name == pkg) pkg else "$name · $pkg"), fontWeight = FontWeight.SemiBold)
+    Caption("This app appeared repeatedly in VPN upload samples. Its share of the transfer is unknown.")
+    TextButton(onClick = {
+        ctx.safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")))
+    }) { Text("Review app settings") }
+}
+
+@Composable
+private fun LiveRates(reading: LiveReading, open: (String) -> Unit, alerts: () -> Unit) {
     var own by rememberSaveable { mutableStateOf(false) }
     val sample = if (own) reading.app else reading.phone
     val vpn by VigilVpnService.connectionState.collectAsState()
     val guard by LocalVpnService.status.collectAsState()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (reading.flag != null || reading.dnsWarning != null || reading.transfer != null) {
+            item { TrafficFlag(reading, alerts) }
+        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(!own, { own = false }, { Text("Whole phone") })
@@ -213,6 +252,7 @@ private fun LiveRates(reading: LiveReading, open: (String) -> Unit) {
             TotalsRow("Since phone restart", sample.boot)
         }
         item {
+            Caption("Incoming is data your phone receives. Outgoing is data it sends.")
             if (own) Caption("Android counts data for ShieldLark’s app ID. This can include protection services and downloads.")
             else Caption("All network interfaces, including ShieldLark. VPN traffic may be counted more than once.")
             if (vpn == VpnState.CONNECTED || guard.state == GuardState.ACTIVE) {
@@ -416,26 +456,38 @@ private fun RecentDomains(reading: LiveReading, open: (String) -> Unit) {
 }
 
 @Composable
-private fun AppTotals() {
+private fun AppTotals(upload: Boolean, direction: (Boolean) -> Unit) {
     val ctx = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var refresh by remember { mutableIntStateOf(0) }
     var report by remember { mutableStateOf<UsageReport?>(null) }
+    var changes by remember { mutableStateOf<Map<Int, Bytes>>(emptyMap()) }
+    var compared by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(owner, refresh) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val before = report?.takeIf { it.allowed }
             report = null
+            changes = emptyMap()
+            compared = false
             failed = false
-            try { report = AppTraffic.today(ctx.applicationContext) }
+            try {
+                val next = AppTraffic.today(ctx.applicationContext)
+                changes = next.increasesSince(before)
+                compared = before != null && next.allowed
+                report = next
+            }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { failed = true }
         }
     }
     val result = report
+    val rows = remember(result, upload, changes) { result?.sortedFor(upload, changes).orEmpty() }
+    val increased = changes.values.any { (if (upload) it.outgoing else it.incoming) > 0 }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("Today by app", style = MaterialTheme.typography.titleMedium)
-            Caption("Android usage totals can lag. Wi-Fi and cellular data are sorted by outgoing volume. Tap an app for Android settings.")
+            Caption("Android updates totals in batches. They cannot identify the cause of a live spike.")
         }
         when {
             failed -> item { Text("Android usage records unavailable") }
@@ -448,7 +500,14 @@ private fun AppTotals() {
             }
             else -> {
                 item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(!upload, { direction(false) }, { Text("Incoming") })
+                        FilterChip(upload, { direction(true) }, { Text("Outgoing") })
+                    }
+                    Caption("Refresh to compare reported totals. Tap an app to review its settings.")
                     TextButton(onClick = { refresh++ }) { Text("Refresh app totals") }
+                    if (increased) Caption("Largest reported increases first")
+                    else if (compared && changes.isEmpty()) Caption("No comparable app totals yet.")
                 }
                 if (!result.wifi || !result.mobile) item {
                     Text(when {
@@ -458,12 +517,17 @@ private fun AppTotals() {
                     })
                 }
                 if (result.apps.isEmpty() && (result.wifi || result.mobile)) item { Text("No app totals reported yet") }
-                items(result.apps, key = { it.uid }) { row ->
+                items(rows, key = { it.uid }) { row ->
                     Column(Modifier.fillMaxWidth().clickable(enabled = row.pkg != null, role = Role.Button) {
                         ctx.safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + row.pkg)))
                     }) {
                         TotalsRow(raw(row.label), row.bytes)
                         row.pkg?.let { Text(raw(it), style = MaterialTheme.typography.bodySmall) }
+                        changes[row.uid]?.let { delta ->
+                            Text(raw(tr("Change since last refresh") + " · ↓ " + byteLabel(delta.incoming) +
+                                "    ↑ " + byteLabel(delta.outgoing)),
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                        }
                         HorizontalDivider(Modifier.padding(top = 8.dp))
                     }
                 }

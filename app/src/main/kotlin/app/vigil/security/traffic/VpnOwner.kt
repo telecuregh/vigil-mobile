@@ -64,7 +64,7 @@ internal class SampledApps {
     }
     fun frequent(flag: RateFlag): String? {
         if (!flag.upload) return null
-        val counts = samples.filter { flag.at - it.first in 0L..flag.seconds * 1000L }
+        val counts = samples.filter { flag.at - it.first in 0L..flag.durationMs }
             .groupingBy { it.second }.eachCount()
         val top = counts.maxByOrNull { it.value } ?: return null
         return top.key.takeIf { top.value >= 3 && top.value * 2 > counts.values.sum() }

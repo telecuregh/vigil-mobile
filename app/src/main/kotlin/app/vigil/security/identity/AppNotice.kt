@@ -14,13 +14,13 @@ internal object AppNotice {
     const val TLIFE = "com.tmobile.tuesdays"
     const val TMOBILE = "https://www.t-mobile.com/privacy-center/education/do-not-sell.html"
     const val TM_NOTICE = "https://www.t-mobile.com/privacy-center/privacy-notices/t-mobile-privacy-notice"
-    private val sale = Regex("""\b(sell|selling|sold|sells|sale|sales)\b""")
+    private val sale = Regex("""\b(sell|selling|sold|sells|sale|sales|venta|vender|vendemos|venden)\b""")
     private val sharing = Regex("""\b(shar(?:e|ed|es|ing)|disclos(?:e|es|ed|ure)|provid(?:e|es|ed) to|targeted advertising|cross.context behavioral)\b""")
-    private val data = Regex("""\b(information|data|details|identifiers?|activity|location|email|preferences|phone number|personal|advertisers?|third parties)\b""")
-    private val denial = Regex("""\b(we|company|us|our [a-z]+) (?:do not|does not|never|will not|don't|won't|doesn't|have not) (?:ever )?(?:sell|share|disclose)\b""")
+    private val data = Regex("""\b(information|data|details|identifiers?|activity|location|email|preferences|phone number|personal|advertisers?|third parties|datos personales|información personal)\b""")
+    private val denial = Regex("""\b(?:(?:we|company|us|our [a-z]+) (?:do not|does not|never|will not|don't|won't|doesn't|have not) (?:ever )?(?:sell|share|disclose)|(?:no|nunca|jamás) (?:vendemos|compartimos|se venden))\b""")
     private val practice = Regex("""\b(?:we|company|us|our [a-z]+) (?:may |can |sometimes |also |do |have |will )?(?:sell|sold|share|disclose|selling|sharing)\b""")
     private val controls = Regex("""\b(opt[ -]?out|do not sell|do not share|privacy choices|privacy settings|withdraw consent|limit the data)\b""")
-    private val defaults = Regex("""\b(by default|default setting|enabled by default|automatically enrolled|opted in automatically|automatically opted in)\b""")
+    private val defaults = Regex("""\b(by default|default setting|enabled by default|automatically enrolled|opted in automatically|automatically opted in|por defecto|de forma predeterminada|por omisión)\b""")
     data class Finding(val tag: String, val wording: String)
     fun review(text: String): List<Finding> {
         val findings = mutableListOf<Finding>()
@@ -44,6 +44,9 @@ internal object AppNotice {
                 denied && (disclosed || (shares && sells) || " except " in line || " unless " in line || " but " in line) -> "Mixed terms or exceptions"
                 denied -> "Denial in this passage"
                 adRisk >= AdNotice.Risk.DEFAULT_ADS -> "Default mentioned · verify scope"
+                adRisk == AdNotice.Risk.SALE_CHOICE -> "Privacy control"
+                adRisk == AdNotice.Risk.SALE -> "Possible sale or sharing"
+                adRisk == AdNotice.Risk.SHARING || adRisk == AdNotice.Risk.AD_SHARING -> "Sharing or disclosure"
                 adRisk == AdNotice.Risk.ADS -> "Advertising terms"
                 disclosed && sells && privacy -> "Possible sale or sharing"
                 disclosed && shares && privacy -> "Sharing or disclosure"
@@ -109,10 +112,10 @@ internal object AppNotice {
             .callTimeout(15,TimeUnit.SECONDS).build()
     }
 
-    private fun fetch(input: String): String {
+    private fun fetch(input: String, allowed: () -> Boolean): String {
         var url = checked(input)
         repeat(3) {
-            check(!PrivacyActivity.paused.value)
+            check(!PrivacyActivity.paused.value && allowed())
             val request = Request.Builder().url(url).header("Accept-Language","en").build()
             PrivacyActivity.note(if (url.host=="play.google.com") PrivacyActivity.Use.STORE else PrivacyActivity.Use.NOTICE,url.host)
             app.vigil.security.traffic.TrafficWatch.request(request.url.host, "App privacy notice")
@@ -138,10 +141,10 @@ internal object AppNotice {
         AdSignals.googleAccount(packageName) -> "https://policies.google.com/privacy?hl=en"
         else -> null
     }
-    fun find(packageName: String) = knownPolicy(packageName) ?: policyLink(fetch(play(packageName)))
+    fun find(packageName: String, allowed: () -> Boolean = { true }) = knownPolicy(packageName) ?: policyLink(fetch(play(packageName), allowed))
     fun read(url: String): List<Finding> = inspect(url).first
-    fun inspect(url: String): Pair<List<Finding>,String?> {
-        val page = Jsoup.parse(fetch(url))
+    fun inspect(url: String, allowed: () -> Boolean = { true }): Pair<List<Finding>,String?> {
+        val page = Jsoup.parse(fetch(url, allowed))
         val choice = AdNotice.choice(page, url)
         page.select("script,style,nav,footer,header,form,noscript").remove()
         val body = page.selectFirst("main,article,[role=main]") ?: page.body()

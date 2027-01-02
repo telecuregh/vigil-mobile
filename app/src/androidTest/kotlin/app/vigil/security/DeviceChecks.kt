@@ -33,6 +33,10 @@ class DeviceChecks : Instrumentation() {
     private var groups = false
     private var wifiExpected: String? = null
     private var navigation = false
+    private var mirroring = false
+    private var inboxRefresh = false
+    private var recheck = false
+    private var saleSwitches = false
     private var screens = false
     private var phoneSuite: String? = null
     override fun onCreate(arguments: Bundle?) {
@@ -50,6 +54,10 @@ class DeviceChecks : Instrumentation() {
         groups = arguments?.getString("suite") == "groups"
         if (arguments?.getString("suite") == "homeWifi") wifiExpected = arguments.getString("expected")
         navigation = arguments?.getString("suite") == "navigation"
+        mirroring = arguments?.getString("suite") == "mirroring"
+        inboxRefresh = arguments?.getString("suite") == "inboxRefresh"
+        recheck = arguments?.getString("suite") == "recheck"
+        saleSwitches = arguments?.getString("suite") == "saleSwitches"
         screens = arguments?.getString("suite") == "screens"
         phoneSuite = arguments?.getString("suite")?.takeIf { it in setOf("payments", "setup", "homePanels", "components", "archives", "interactions", "messages", "documents", "tabs", "tracker", "trafficPreview", "liveTraffic", "trafficTimer", "usCaller", "brokers", "subscriptions", "plans", "iotReview") }
         sender = arguments?.getString("suite") == "sender"
@@ -151,6 +159,17 @@ class DeviceChecks : Instrumentation() {
             if (voice) {
                 check(android.os.Build.HARDWARE.startsWith("ranchu"))
                 checkConversation(log)
+                log.putString("suite", "completed")
+                finish(Activity.RESULT_OK, log)
+                return
+            }
+            if (mirroring || inboxRefresh || recheck || saleSwitches) {
+                when {
+                    inboxRefresh -> checkInboxRefresh(log)
+                    recheck -> checkUpgradeReview(log)
+                    saleSwitches -> checkSaleSwitches(log)
+                    else -> checkMirroring(log)
+                }
                 log.putString("suite", "completed")
                 finish(Activity.RESULT_OK, log)
                 return

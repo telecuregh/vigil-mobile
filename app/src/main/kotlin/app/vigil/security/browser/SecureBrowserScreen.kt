@@ -39,7 +39,7 @@ import app.vigil.security.ui.announced
  * Secure browser (task #15). Not a general-purpose browser — a hardened one for the one moment
  * that matters most (a link from an SMS/email/chat Vigil just flagged, or any URL you want to
  * check before visiting). Every navigation re-runs the same local UrlAnalyzer used everywhere else
- * in the app; FLAG_SECURE (no screenshots/recording) is already applied app-wide in MainActivity.
+ * in the app; FLAG_SECURE (no screenshots/recording) is applied to the browser by MainActivity.
  */
 @Composable
 fun SecureBrowserScreen() {

@@ -83,20 +83,22 @@ fun AgentFindingsCard() {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Found for you", fontWeight = FontWeight.Bold)
-            found.forEach { f ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(raw(f.title + if (f.times > 1) " (${f.times})" else ""), style = MaterialTheme.typography.bodyMedium)
-                        if (f.date.isNotEmpty()) { Text("Subscription date", style = MaterialTheme.typography.bodySmall); Text(raw(f.date), style = MaterialTheme.typography.bodySmall) }
+            app.vigil.security.ui.PrivateDetails {
+                found.forEach { f ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(raw(f.title + if (f.times > 1) " (${f.times})" else ""), style = MaterialTheme.typography.bodyMedium)
+                            if (f.date.isNotEmpty()) { Text("Subscription date", style = MaterialTheme.typography.bodySmall); Text(raw(f.date), style = MaterialTheme.typography.bodySmall) }
+                        }
+                        TextButton({ EventNav.request.value = f.route }) { Text("Review") }
                     }
-                    TextButton({ EventNav.request.value = f.route }) { Text("Review") }
                 }
+                TextButton({
+                    seen = System.currentTimeMillis()
+                    dismissed = dismissed + found.filter { it.date.isNotEmpty() }.map { Findings.key(it.title, it.date) }
+                    prefs.edit().putLong("findings_seen", seen).putStringSet("findings_dates", dismissed).apply()
+                }) { Text("Dismiss these") }
             }
-            TextButton({
-                seen = System.currentTimeMillis()
-                dismissed = dismissed + found.filter { it.date.isNotEmpty() }.map { Findings.key(it.title, it.date) }
-                prefs.edit().putLong("findings_seen", seen).putStringSet("findings_dates", dismissed).apply()
-            }) { Text("Dismiss these") }
         }
     }
 }

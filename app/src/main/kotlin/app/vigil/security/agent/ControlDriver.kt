@@ -16,6 +16,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import app.vigil.security.core.CrashReporter
+import app.vigil.security.identity.PrivacySwitches
 import app.vigil.security.core.Prefs
 import app.vigil.security.edition.Edition
 import app.vigil.security.overlay.VigilAccessibilityService
@@ -37,11 +38,23 @@ class ControlDriver(context: Context) : ScreenDriver {
 
     override fun ready(): Boolean = Edition.FULL && ControlStore.enabled(app) && VigilAccessibilityService.current() != null
 
+    /** Additional guards for a single owner-confirmed privacy switch. No gesture fallback. */
+    internal fun allowPrivacyTap(service: AccessibilityService, pkg: String, node: AccessibilityNodeInfo): Boolean {
+        if (!ready() || running.value || locked() || pkg == app.packageName ||
+            VigilAccessibilityService.current() !== service) return false
+        val now = DriverScreen.read(service) ?: return false
+        if (now.screen.pkg != pkg || now.screen.otherPackages.isNotEmpty() || sensitive(now.screen)) return false
+        val id = now.live.indexOf(node)
+        if (id < 0 || ControlRules.refusal(AgentStep.Tap(id), now.screen, app.packageName) != null) return false
+        return ready() && !running.value && !locked() && service.rootInActiveWindow?.windowId == node.windowId
+    }
+
     /** The owner asked for something. Call once, from their typed or spoken words only, before [read] or [perform]. */
     fun startTask(words: String): Boolean {
         if (!Edition.FULL) return false
         val service = VigilAccessibilityService.current() ?: return false
         if (!ready() || locked()) return false
+        PrivacySwitches.cancelTap()
         session.start()
         last = null
         running.value = true
@@ -304,6 +317,7 @@ class ControlDriver(context: Context) : ScreenDriver {
 
         /** The owner's Stop, from the overlay, the card or the chat. */
         fun stop(context: Context) {
+            PrivacySwitches.cancelTap()
             if (session.running) finish(context.applicationContext, ControlSession.STOPPED, "Stopped by you.")
         }
 

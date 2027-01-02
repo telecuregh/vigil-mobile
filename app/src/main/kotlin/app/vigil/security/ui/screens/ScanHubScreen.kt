@@ -419,7 +419,10 @@ private fun ScanResultsCard(r: FullScanSummary, onFix: (android.content.Intent) 
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
-            r.error?.let { Text("App scan failed: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            r.error?.let { problem ->
+                Text("App scan failed", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                app.vigil.security.ui.PrivateDetails { Text(raw(problem), style = MaterialTheme.typography.bodySmall) }
+            }
             val appsChecked = r.error == null && r.appsChecked > 0
             val networkLimited = r.limitedByPermissions || !r.networkNotes.isNullOrEmpty()
             ResultLine("Apps checked", "${r.appsChecked}", false, !appsChecked)
@@ -455,29 +458,36 @@ private fun ScanResultsCard(r: FullScanSummary, onFix: (android.content.Intent) 
             if (!r.networkNotes.isNullOrEmpty()) {
                 var showLimits by remember(r.finishedAt) { mutableStateOf(false) }
                 TextButton({ showLimits = !showLimits }) { Text(if (showLimits) "Hide scan limits" else "What was skipped?") }
-                if (showLimits) r.networkNotes.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-            }
-            r.networkThreats.take(3).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFF5252).readable()) }
-            r.integrityIssues.take(4).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            r.stalkerThreats.take(5).forEach { t ->
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(raw(t.appName), fontWeight = FontWeight.Medium, maxLines = roomyLines(1), overflow = TextOverflow.Ellipsis)
-                        Text(
-                            t.reasons.firstOrNull() ?: t.category,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = roomyLines(2),
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    var fixing by remember { mutableStateOf(false) }
-                    TextButton(onClick = { fixing = true }) { Text("Fix") }
-                    if (fixing) AppThreatFixSheet(t) { fixing = false }
+                if (showLimits) {
+                    app.vigil.security.ui.PrivateContent()
+                    r.networkNotes.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
             }
-            if (r.stalkerThreats.size > 5) Text("+ ${r.stalkerThreats.size - 5} more — see Threat Radar", style = MaterialTheme.typography.bodySmall)
+            if (r.networkThreats.isNotEmpty() || r.integrityIssues.isNotEmpty() || r.stalkerThreats.isNotEmpty()) {
+                app.vigil.security.ui.PrivateDetails {
+                    r.networkThreats.take(3).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFF5252).readable()) }
+                    r.integrityIssues.take(4).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    r.stalkerThreats.take(5).forEach { t ->
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(raw(t.appName), fontWeight = FontWeight.Medium, maxLines = roomyLines(1), overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    t.reasons.firstOrNull() ?: t.category,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = roomyLines(2),
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            var fixing by remember { mutableStateOf(false) }
+                            TextButton(onClick = { fixing = true }) { Text("Fix") }
+                            if (fixing) AppThreatFixSheet(t) { fixing = false }
+                        }
+                    }
+                    if (r.stalkerThreats.size > 5) Text("+ ${r.stalkerThreats.size - 5} more — see Threat Radar", style = MaterialTheme.typography.bodySmall)
+                }
+            }
             TextButton(onClick = { onOpen("privacy") }) { Text("Review app permissions") }
         }
     }

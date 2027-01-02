@@ -112,6 +112,7 @@ fun EventDetailDialog(e: SecurityEvent, onClose: () -> Unit) {
         if (e.detail.isNotBlank()) { appendLine(); appendLine(shownDetail(e)) }
     }
     AlertDialog(
+        properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
         onDismissRequest = onClose,
         confirmButton = { TextButton(onClose) { Text("Close") } },
         dismissButton = {

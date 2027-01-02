@@ -48,6 +48,7 @@ import app.vigil.security.vault.VaultStore
 /** Single-activity app. Also the entry point for shared text/.eml (email scanner) and http(s) links (link checker). */
 class MainActivity : FragmentActivity() {
     internal var sensitiveScreen = true
+    internal val capture = CaptureWindow(this)
     private val detectiveShare = mutableStateOf<Intent?>(null)
     private val pendingIntent = mutableStateOf<Intent?>(null)
     private val startRoute = mutableStateOf<String?>(null)
@@ -58,6 +59,7 @@ class MainActivity : FragmentActivity() {
         runCatching { app.vigil.security.behavioral.BehavioralCollector.attach(this) }
         VaultStore.init(this)
         OverlayGuard.harden(this) { sensitiveScreen }
+        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         consume(intent)
         val report = app.vigil.security.core.CrashReporter
         if (report.crashLoop(this)) report.showPlain(this) { showScreens() } else showScreens()
@@ -223,6 +225,7 @@ fun Root(pending: MutableState<Intent?>, startRoute: MutableState<String?>, nav:
     val current = back?.destination?.route
 
     var onboarded by remember { mutableStateOf(Prefs.onboarded) }
+    MirrorPolicy(nav, onboarding = !onboarded, current = current)
     val hostActivity = androidx.compose.ui.platform.LocalContext.current as? MainActivity
     androidx.compose.runtime.SideEffect {
         hostActivity?.sensitiveScreen = !onboarded || app.vigil.security.overlay.ObscuredGesture.sensitive(current)
@@ -249,7 +252,17 @@ fun Root(pending: MutableState<Intent?>, startRoute: MutableState<String?>, nav:
     val navReq = EventNav.request.value
     LaunchedEffect(navReq) { if (navReq != null) { EventNav.request.value = null; startRoute.value = navReq } }
 
-    if (!onboarded) { OnboardingScreen { Prefs.onboarded = true; onboarded = true }; return }
+    if (!onboarded) {
+        // The navigation scaffold is absent during setup. Paint the selected theme over
+        // the splash window and keep the welcome controls clear of the system bars.
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground) {
+            Box(Modifier.safeDrawingPadding()) {
+                OnboardingScreen { Prefs.onboarded = true; onboarded = true }
+            }
+        }
+        return
+    }
 
     Scaffold(
         bottomBar = {

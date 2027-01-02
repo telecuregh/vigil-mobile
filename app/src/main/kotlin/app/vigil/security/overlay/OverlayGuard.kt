@@ -11,12 +11,18 @@ import android.view.WindowManager
 object OverlayGuard {
     fun harden(activity: Activity, sensitive: () -> Boolean = { true }) {
         ObscuredGesture.attach(activity, sensitive)
-        activity.window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        setCaptureBlocked(activity, true)
         if (Build.VERSION.SDK_INT >= 31) runCatching { activity.window.setHideOverlayWindows(true) }
         activity.window.decorView.filterTouchesWhenObscured = true
     }
-    fun relax(activity: Activity) {
-        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    internal fun captureBlocked(activity: Activity) =
+        activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+
+    /** Capture permission is independent of overlay and obscured-touch protection. */
+    internal fun setCaptureBlocked(activity: Activity, blocked: Boolean) {
+        if (captureBlocked(activity) == blocked) return
+        if (blocked) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
     fun isAccessibilityEnabled(ctx: Context): Boolean {
         val enabled = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false

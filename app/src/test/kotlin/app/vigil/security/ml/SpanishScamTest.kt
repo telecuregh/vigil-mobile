@@ -14,6 +14,14 @@ import java.io.File
  * not a measure of how many real scams Vigil catches.
  */
 class SpanishScamTest {
+    @Test fun foldingKeepsAllThreeKindsOfLinkAndPlainHyphenatedText() {
+        for (url in listOf("HTTPS://ejemplo", "WWW.ejemplo.com", "mi-cuenta.ejemplo.com/pago"))
+            assertEquals("visita enlaceweb hoy", ScamSpanish.fold("Visita $url hoy"))
+        val longWord = "aaaa-".repeat(4000)
+        assertEquals(longWord, ScamSpanish.fold(longWord))
+        assertEquals("enlaceweb", ScamSpanish.fold("a.".repeat(1000) + "ejemplo/pago").trim())
+    }
+
     private class Row(val set: String, val scam: Boolean, val kind: String, val text: String)
 
     companion object {

@@ -18,7 +18,8 @@ internal data class TrafficSample(
     val session: Bytes = Bytes.ZERO,
     val perSecond: Bytes? = null,
     val trend: List<Bytes?> = emptyList(),
-    val gaps: Boolean = false
+    val gaps: Boolean = false,
+    val intervalBytes: Bytes? = null
 )
 
 internal class TrafficMeter {
@@ -40,7 +41,8 @@ internal class TrafficMeter {
         } else null
         lastMs = now
         state = TrafficSample(valid, state.session + (change ?: Bytes.ZERO), rate,
-            (state.trend + rate).takeLast(60), state.gaps || since != null && change == null)
+            (state.trend + rate).takeLast(60), state.gaps || since != null && change == null,
+            change?.takeIf { rate != null })
         return state
     }
 }

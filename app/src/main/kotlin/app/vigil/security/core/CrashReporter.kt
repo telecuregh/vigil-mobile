@@ -239,6 +239,7 @@ fun CrashReportDialog() {
     val report = remember(tick) { if (CrashReporter.unseen(ctx)) CrashReporter.report(ctx) else "" }
     if (report.isBlank()) return
     AlertDialog(
+        properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
         onDismissRequest = { },
         title = { Text("ShieldLark closed unexpectedly") },
         text = {

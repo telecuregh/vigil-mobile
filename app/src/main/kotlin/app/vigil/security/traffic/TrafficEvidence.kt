@@ -64,8 +64,7 @@ internal class TrafficEvidence {
 
     fun rate(flag: RateFlag, wall: Long, recent: List<Destination>, activeApp: String?) {
         // A matching request is context only. A blocked lookup cannot explain transferred bytes.
-        val window = flag.seconds * 1000L + 1000L
-        val near = recent.firstOrNull { !it.blocked && it.observedAt >= 0 && flag.at - it.observedAt in 0..window &&
+        val near = recent.firstOrNull { !it.blocked && it.observedAt >= 0 && flag.at - it.observedAt in 0..flag.durationMs &&
             (!flag.own || !it.dns) }
         add(TrafficFinding(FindingType.RATE, flag.title, wall, flag.at, signal = flag, nearby = near,
             owner = if (flag.upload) activeApp else null))

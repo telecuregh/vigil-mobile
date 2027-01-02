@@ -20,11 +20,14 @@ import java.util.concurrent.TimeUnit
 @Serializable
 internal data class NoticeRecord(
     val risk: AdNotice.Risk, val checked: Long, val source: String = "", val passage: String = "",
-    val choice: String? = null, val attempted: Long = checked
+    val choice: String? = null, val attempted: Long = checked,
+    val sale: AdNotice.Risk? = null, val revision: Int = 0
 ) {
     val unavailable get() = checked == 0L || attempted > checked
     fun shouldAlert(previous: NoticeRecord?): Boolean =
-        !unavailable && risk >= AdNotice.Risk.AD_SHARING && risk > (previous?.risk ?: AdNotice.Risk.UNKNOWN)
+        !unavailable && ((risk >= AdNotice.Risk.AD_SHARING && risk > (previous?.risk ?: AdNotice.Risk.UNKNOWN)) ||
+            (sale != null && sale > (previous?.sale ?: previous?.risk?.takeIf { it == AdNotice.Risk.SALE ||
+                it == AdNotice.Risk.SALE_CHOICE || it == AdNotice.Risk.DEFAULT_SALE } ?: AdNotice.Risk.UNKNOWN)))
     fun due(now: Long) = now < attempted || now - attempted >= TimeUnit.DAYS.toMillis(if (unavailable) 2 else 14)
 }
 
@@ -62,16 +65,18 @@ internal object AdNoticeWatch {
         catch (e: Exception) { prefs(ctx).edit().remove("enabled").commit(); throw e }
     }
 
-    @Synchronized private fun save(ctx: Context, consent: String, result: Map<String,NoticeRecord>, alert: AdNotice.Risk?) {
+    @Synchronized private fun save(ctx: Context, consent: String, result: Map<String,NoticeRecord>, alert: AdNotice.Risk?, saleAlert: Boolean) {
         if (consent != token(ctx) || PrivacyActivity.paused.value) return
         val store = PrivateRecords(file(ctx))
         store.read { Json.decodeFromString<Map<String,NoticeRecord>>(it) }
         store.write(Json.encodeToString(result))
         records.value = result
-        if (alert != null) Notifier.alert(ctx, "Review app privacy", if (alert >= AdNotice.Risk.DEFAULT_ADS)
+        if (alert != null) Notifier.alert(ctx, "Review app privacy", if (saleAlert)
+            "An app notice mentions data sales or an opt-out. Open Data sales to see which app and review its controls."
+            else if (alert >= AdNotice.Risk.DEFAULT_ADS)
             "An app notice describes a default setting. Check your account choices."
             else "An app notice mentions selling or sharing data. Review the source and your choices.",
-            VigilApp.CH_IDENTITY, Severity.MEDIUM, route = "ad_privacy", id = NoticeIds.AD_PRIVACY, routine = true)
+            VigilApp.CH_IDENTITY, Severity.MEDIUM, route = if (saleAlert) "app_notices" else "ad_privacy", id = NoticeIds.AD_PRIVACY, routine = true)
     }
 
     suspend fun checkBatch(ctx: Context) {
@@ -85,30 +90,36 @@ internal object AdNoticeWatch {
         val old = load(ctx)
         val results = old.filterKeys { it in visible }.toMutableMap()
         val now = System.currentTimeMillis()
-        val next = visible.filter { old[it]?.due(now) != false }
+        // Revisit older classifications once, without retrying unavailable sites every batch.
+        val next = visible.filter { old[it]?.let { r -> r.revision < 1 || r.due(now) } != false }
             .sortedWith(compareBy<String> { old[it]?.attempted ?: 0L }.thenBy { AdNotice.provider(it) == null }
                 .thenBy { it !in launcher }.thenBy { it }).take(10)
         var alert: AdNotice.Risk? = null
+        var saleAlert = false
         for (pkg in next) {
             currentCoroutineContext().ensureActive()
             if (!allowed()) return
             val previous = old[pkg]
             val record = try {
-                val url = requireNotNull(AppNotice.find(pkg))
+                val url = requireNotNull(AppNotice.find(pkg, ::allowed))
                 currentCoroutineContext().ensureActive()
                 if (!allowed()) return
-                val (hits, link) = AppNotice.inspect(url)
+                val (hits, link) = AppNotice.inspect(url, ::allowed)
                 val (risk, quote) = AdNotice.strongest(hits)
-                NoticeRecord(risk, now, url, quote, link)
+                val sale = AdNotice.sales(hits)
+                NoticeRecord(risk, now, url, sale?.second ?: quote, link, sale = sale?.first, revision = 1)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
-                previous?.copy(attempted = now) ?: NoticeRecord(AdNotice.Risk.UNKNOWN,0L,attempted = now)
+                previous?.copy(attempted = now, revision = 1) ?: NoticeRecord(AdNotice.Risk.UNKNOWN, 0L, attempted = now, revision = 1)
             }
             results[pkg] = record
-            if (record.shouldAlert(previous)) alert = maxOf(alert ?: AdNotice.Risk.NONE,record.risk)
+            if (record.shouldAlert(previous)) {
+                alert = maxOf(alert ?: AdNotice.Risk.NONE, record.risk)
+                saleAlert = saleAlert || record.sale != null
+            }
         }
         currentCoroutineContext().ensureActive()
-        if (results != old) save(ctx, consent, results, alert)
+        if (results != old) save(ctx, consent, results, alert, saleAlert)
     }
 }
 

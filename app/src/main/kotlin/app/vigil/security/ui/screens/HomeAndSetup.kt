@@ -114,6 +114,7 @@ fun OnboardingScreen(done: () -> Unit) {
         }
         Text("You can change these choices later in Protect.", style = MaterialTheme.typography.bodySmall)
         if (!showOptions) return@Column
+        app.vigil.security.ui.PrivateContent()
         SectionCard("1 · Permissions") {
             Text(if (Edition.FULL) "Allow call and text screening, contact recognition, microphone access for voice checks and notifications for alerts. Skip any permission you don’t need."
                 else "Notifications let ShieldLark send you alerts.", style = MaterialTheme.typography.bodySmall)
@@ -213,17 +214,19 @@ fun LogScreen(changes: Boolean = false) {
     val ctx = LocalContext.current
     val report by UpdateReview.report.collectAsState()
     val status by UpdateReview.status.collectAsState()
-    val rows = remember(events,report) { report?.visible(events).orEmpty() }
+    val rows = remember(savedEvents, report) { report?.visible(savedEvents).orEmpty() }
     val full = app.vigil.security.edition.Edition.FULL
     var reviewDetails by remember { mutableStateOf(false) }
     var view by remember { mutableStateOf(if (full && changes) LogView.CHANGED else if (full) LogView.CURRENT else LogView.HISTORY) }
     val current=remember(events,report) { UpdateReview.current(events,report).filter { it.isThreat && it.severity>=Severity.MEDIUM } }
-    val uncertain=remember(events,report) { events.filter { report?.unverified(it)==true } }
+    val uncertain = remember(savedEvents, report) { savedEvents.filter { report?.unverified(it) == true } }
+    val changed = remember(savedEvents, report) { savedEvents.mapNotNull { report?.changed(it) }
+        .sortedByDescending { it.severity } }
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         Text("Activity Log", modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Encrypted on-device. ${events.size} records.",
+            "Encrypted on-device. ${savedEvents.size} records.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -237,9 +240,9 @@ fun LogScreen(changes: Boolean = false) {
         val list = when(view) {
             LogView.CURRENT -> current
             LogView.REVIEW -> uncertain
-            LogView.HISTORY -> events
-            LogView.CHANGED -> events.filter { changedRating(it.id) }
-            LogView.SKIPPED -> events.filter { rows[it.id]?.skipped!=null }
+            LogView.HISTORY -> if (full) savedEvents else events
+            LogView.CHANGED -> changed
+            LogView.SKIPPED -> savedEvents.filter { rows[it.id]?.skipped!=null }
         }.filter { filter==null || it.severity>=filter!! }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -269,6 +272,7 @@ fun LogScreen(changes: Boolean = false) {
                             val count=when(tab) {
                                 LogView.CURRENT -> " (${current.size})"
                                 LogView.REVIEW -> " (${uncertain.size})"
+                                LogView.CHANGED -> " (${changed.size})"
                                 else -> ""
                             }
                             FilterChip(view==tab,{ view=tab; filter=null },{ Text(tab.label+count) })
@@ -280,6 +284,7 @@ fun LogScreen(changes: Boolean = false) {
                     if (reviewDetails) {
                         Text("Update review · ${app.vigil.security.BuildConfig.VERSION_NAME}",fontWeight=FontWeight.Bold)
                         if (report!=null) Text(UpdateReview.summary(rows.values))
+                        Text("After an update, ShieldLark rechecks saved evidence and matching recent texts on this phone. Missing content cannot be checked.", style = MaterialTheme.typography.bodySmall)
                         Text("Needs review shows older warnings ShieldLark couldn’t verify. All history keeps the original ratings. A lower rating does not prove safety.",style=MaterialTheme.typography.bodySmall)
                         TextButton({
                             UpdateReview.schedule(ctx,System.currentTimeMillis())
@@ -294,7 +299,7 @@ fun LogScreen(changes: Boolean = false) {
                 view==LogView.CURRENT -> "No current warnings in the saved log."
                 else -> "No records in this view."
             }) }
-            items(list.size) { i ->
+            items(list.size, key = { list[it].id }) { i ->
                 val e = list[i]
                 SectionCard {
                     EventRow(e, onDismiss = { scope.launch(Dispatchers.IO) { EventLog.dismiss(e.id) } })

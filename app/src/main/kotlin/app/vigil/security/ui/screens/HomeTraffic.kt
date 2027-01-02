@@ -90,23 +90,25 @@ internal fun HomeTrafficCard(reading: LiveReading, compact: Boolean, open: () ->
             if (!inline) Trend(sample.trend, inColor, outColor, Modifier.fillMaxWidth().height(if (compact) 46.dp else 90.dp))
             if (notice != null) {
                 val matching = flag?.takeIf { notice == it.title }
-                val owner = if (reading.domains && matching != null)
-                    reading.findings.firstOrNull { it.signal == matching }?.owner else null
+                // VPN app identities stay on the protected traffic screen.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Outlined.Flag, null, tint = changed)
                     Column(Modifier.weight(1f)) {
                         Text(notice, color = changed, fontWeight = FontWeight.Bold)
                         val detail = when {
                             reading.dnsWarning != null -> tr("DNS Guard blocked a risky lookup.")
-                            matching != null -> rateDetail(matching)
-                            else -> "ShieldLark · " + tr(reading.transfer?.outbound?.label.orEmpty())
+                            matching != null -> rateDetail(matching, reading.findings.firstOrNull { it.signal == matching }?.time)
+                            else -> tr("Open traffic to review this request.")
                         }
                         Text(raw(detail), style = colors.bodySmall)
-                        if (owner != null) Text(raw(tr("Also active on the VPN") + " · " + owner), style = colors.bodySmall)
+                        if (matching != null) Text("Tap to see what changed and check apps.", style = colors.bodySmall)
                     }
                     Icon(Icons.Outlined.ChevronRight, null, tint = Color.White)
                 }
-            } else if (reading.domains) {
+            } else if (!compact) {
+                Text("Incoming is data your phone receives. Outgoing is data it sends.", style = colors.bodySmall)
+            }
+            if (notice == null && reading.domains) {
                 val (seen, blocked) = AdServices.totals(reading.recent)
                 if (seen > 0) Text(raw(tr("Trackers seen") + "  " + seen + "    ·    " + tr("Blocked") + "  " + blocked),
                     style = colors.bodyMedium)

@@ -8,7 +8,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.vigil.security.core.Prefs
 import app.vigil.security.email.memory.EverydayMail
 import app.vigil.security.email.memory.MailAsk
@@ -24,60 +26,94 @@ import app.vigil.security.ui.announced
 import app.vigil.security.ui.spoken
 import app.vigil.security.ui.toggleRow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** What Vigil knows of every connected mailbox, and a place to ask. [mailboxes] changes when one is added or removed. */
+private data class InboxAccount(
+    val address: String,
+    val counts: MailStore.Known,
+    val frequent: List<EverydayMail.Pattern>,
+    val failed: Boolean,
+)
+
+/** Disconnecting a mailbox resets all results and cancels pending questions for that set of accounts. */
 @Composable
-internal fun AllMailCard(mailboxes: Any) {
+internal fun AllMailCard(mailboxes: List<String>) {
+    val ctx = LocalContext.current.applicationContext
+    val on = Prefs.mailMemory
+    LaunchedEffect(mailboxes, on) {
+        if (on) withContext(Dispatchers.IO) {
+            if (MailSync.ready(ctx)) {
+                MailSync.schedule(ctx)
+                MailSync.refresh(ctx, 60_000)
+            }
+        }
+    }
+    key(mailboxes, on) {
+        LocalInbox(mailboxes) { if (MailSync.allowed(ctx)) MailBoxes.accounts(ctx) else emptyList() }
+    }
+}
+
+@Composable
+internal fun LocalInbox(mailboxes: List<String>, connected: () -> List<String>) {
     val ctx = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val on = Prefs.mailMemory
-    val changed by MailSync.changed.collectAsStateWithLifecycle()
-    val failed by MailSync.failed.collectAsStateWithLifecycle()
-    var known by remember { mutableStateOf<List<Pair<String, MailStore.Known>>>(emptyList()) }
+    val owner = LocalLifecycleOwner.current
+    var snapshot by remember { mutableStateOf<List<InboxAccount>?>(null) }
+    var readFailed by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf("") }
     var mailView by remember { mutableStateOf<app.vigil.security.email.memory.MailPresentation?>(null) }
     var answer by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    // A mailbox that was just added is read at once.
-    LaunchedEffect(mailboxes, on) { if (on) withContext(Dispatchers.IO) { if (MailSync.ready(ctx)) { MailSync.schedule(ctx); MailSync.refresh(ctx, 60_000) } } }
-    LaunchedEffect(mailboxes, changed, on) { known = withContext(Dispatchers.IO) { runCatching { MailBoxes.accounts(ctx).map { it to MailStore.get(ctx).known(it, app.vigil.security.core.NewMessages.since(it), System.currentTimeMillis()) } }.getOrDefault(emptyList()) } }
-
-    var patterns by remember(mailboxes, on, changed) {
-        mutableStateOf<Map<String, List<EverydayMail.Pattern>>>(emptyMap())
-    }
-    LaunchedEffect(mailboxes, on, changed) {
-        if (on && MailSync.ready(ctx)) {
-            val local = withContext(Dispatchers.IO) {
-                runCatching {
-                    val now = System.currentTimeMillis()
-                    val store = MailStore.get(ctx)
-                    MailBoxes.accounts(ctx).associateWith { account ->
-                        val recent = store.recentForComparison(account, now - 90 * EverydayMail.DAY, now)
-                        EverydayMail.summarize(ctx, account, recent, now)
-                    }
-                }.getOrDefault(emptyMap())
+    // One reader per visible tab. StateFlow conflates bursts of page writes while we read.
+    // Never replace a populated list with an empty placeholder during a refresh.
+    LaunchedEffect(owner, mailboxes, on) {
+        if (!on) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            MailSync.changed.collect {
+                val next = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val now = System.currentTimeMillis()
+                        val store = MailStore.get(ctx)
+                        val active = connected()
+                        val failures = MailSync.failed.value
+                        val rows = mailboxes.filter { it in active }.map { account ->
+                            val counts = store.known(account, app.vigil.security.core.NewMessages.since(account, now), now)
+                            val recent = store.recentForComparison(account, now - 90 * EverydayMail.DAY, now)
+                            InboxAccount(account, counts, EverydayMail.summarize(ctx, account, recent, now), account in failures)
+                        }
+                        val stillConnected = connected()
+                        rows.filter { it.address in stillConnected }
+                    }.getOrNull()
+                }
+                if (!Prefs.mailMemory) { snapshot = null; mailView = null; answer = "" }
+                else if (next != null) snapshot = next
+                readFailed = next == null
+                delay(500)
             }
-            if (MailSync.ready(ctx)) patterns = local
         }
     }
 
     SectionCard("New mail · Last 24 hours") {
         if (on) {
-            for ((account, k) in known) Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                androidx.compose.material3.Text(account, fontWeight = FontWeight.Medium)
-                val why = failed[account]
-                androidx.compose.material3.Text(when {
-                    k.count == 0 && why != null -> tr("Could not be read. Check the connection, or disconnect it and connect it again.")
-                    k.count == 0 -> tr("No new mail in the last 24 hours.")
-                    else -> "${k.count} " + tr("emails") + " · ${k.unread} " + tr("unread") +
-                        (if (why != null) "\n" + tr("New mail could not be checked just now.") else "")
-                }, style = MaterialTheme.typography.bodySmall)
-                val frequent = patterns[account].orEmpty()
-                if (frequent.isNotEmpty() && Prefs.mailMemory) FrequentSenders(account, frequent)
+            if (readFailed) Text("Could not read local mail. Check your connected accounts.")
+            else if (snapshot == null) Text("Loading inbox…")
+            val known = snapshot.orEmpty()
+            for ((account, k, frequent, failed) in known) key(account) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    androidx.compose.material3.Text(account, fontWeight = FontWeight.Medium)
+                    Text(app.vigil.security.i18n.raw(when {
+                        k.count == 0 && failed -> tr("Could not be read. Check the connection, or disconnect it and connect it again.")
+                        k.count == 0 -> tr("No new mail in the last 24 hours.")
+                        else -> "${k.count} " + tr("emails") + " · ${k.unread} " + tr("unread") +
+                            (if (failed) "\n" + tr("New mail could not be checked just now.") else "")
+                    }), style = MaterialTheme.typography.bodySmall)
+                    if (frequent.isNotEmpty() && Prefs.mailMemory) FrequentSenders(account, frequent)
+                }
             }
-            if (known.any { it.second.count > 0 }) {
+            if (known.any { it.counts.count > 0 }) {
                 OutlinedButton({
                     busy = true
                     mailView = null
@@ -99,11 +135,19 @@ internal fun AllMailCard(mailboxes: Any) {
                 Button({
                     busy = true; mailView = null; answer = ""
                     scope.launch {
-                        val words = ask.trim()
-                        val a = withContext(Dispatchers.IO) { MailAsk.answer(ctx, MailQuestions.parse(words, MailBoxes.accounts(ctx))?.copy(sure = true) ?: MailQuestion(words, MailQuestion.Kind.ASK)) }
-                        mailView = a?.mailView?.let { it.copy(footer = listOf(a.note,it.footer).filter(String::isNotBlank).joinToString("\n\n")) }
-                        answer = a?.let { listOf(it.text, it.note).filter(String::isNotBlank).joinToString("\n\n") } ?: tr("Not found in your mail.")
-                        busy = false
+                        try {
+                            val words = ask.trim()
+                            val a = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    MailAsk.answer(ctx, MailQuestions.parse(words, MailBoxes.accounts(ctx))?.copy(sure = true)
+                                        ?: MailQuestion(words, MailQuestion.Kind.ASK))
+                                }.getOrNull()
+                            }
+                            if (Prefs.mailMemory) {
+                                mailView = a?.mailView?.let { it.copy(footer = listOf(a.note, it.footer).filter(String::isNotBlank).joinToString("\n\n")) }
+                                answer = a?.let { listOf(it.text, it.note).filter(String::isNotBlank).joinToString("\n\n") } ?: tr("Not found in your mail.")
+                            }
+                        } finally { busy = false }
                     }
                 }, Modifier.fillMaxWidth(), enabled = !busy && ask.trim().length >= 3) { Text(if (busy) "Looking through your mail…" else "Ask") }
                 if (mailView != null) MailCards(mailView!!) else if (answer.isNotEmpty()) SelectionContainer { androidx.compose.material3.Text(answer, Modifier.announced(), style = MaterialTheme.typography.bodyMedium) }

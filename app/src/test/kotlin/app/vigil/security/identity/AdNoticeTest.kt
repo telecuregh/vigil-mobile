@@ -7,6 +7,65 @@ import java.util.concurrent.TimeUnit
 
 class AdNoticeTest {
     private fun risk(text: String) = AdNotice.strongest(AppNotice.review(text)).first
+    @Test fun explicitSaleRequiresItsOwnAffirmativeDefault() {
+        for (text in listOf(
+            "The sale of your personal information is turned on by default.",
+            "By default, we sell your personal data to third parties.",
+            "Your personal data is sold to advertisers by default.",
+            "Allow sale of my personal data: On by default",
+            "Sell my personal information: On (default)",
+            "Sale of personal data defaults to enabled.",
+            "You are automatically opted in to the sale of your personal information.",
+            "We sell your data by default unless you opt out.",
+            "Por defecto, vendemos tus datos personales.",
+            "La venta de sus datos personales está activada de forma predeterminada."
+        )) {
+            assertEquals(text, AdNotice.Risk.DEFAULT_SALE, risk(text))
+            assertEquals(text, AdNotice.Risk.DEFAULT_SALE to text, AdNotice.sales(AppNotice.review(text)))
+        }
+    }
+
+    @Test fun disabledOppositeOrBundledControlsCannotProveDefaultSale() {
+        for (text in listOf(
+            "Sale of personal data is switched off by default.",
+            "Sale of your personal information: Off (default)",
+            "Allow sale of my personal data is not enabled by default.",
+            "Do Not Sell My Personal Information is on by default.",
+            "Opt out of the sale of my personal information is on by default.",
+            "Sale or sharing of personal information is enabled by default.",
+            "Sale of personal data and personalized ads are enabled by default.",
+            "We sell or share your data by default.",
+            "Personalized ads are on by default. We do not sell your personal data.",
+            "Sharing personal data is enabled by default for sale notifications.",
+            "We share your personal information when we sell products.",
+            "Is the sale of my personal data enabled by default?",
+            "No vendemos tus datos personales por defecto.",
+            "La venta de sus datos personales está desactivada por defecto."
+        )) {
+            val sale = AdNotice.sales(AppNotice.review(text))?.first
+            assertTrue(text, sale == null || sale == AdNotice.Risk.SALE_CHOICE)
+        }
+        assertEquals(AdNotice.Risk.NONE, risk("Your personal data is not sold by default."))
+        assertEquals(AdNotice.Risk.NONE, risk("La venta de tus datos personales está desactivada por defecto."))
+        assertEquals(AdNotice.Risk.AD_SHARING, risk("We share your data with advertising partners."))
+        assertEquals(AdNotice.Risk.AD_SHARING, risk("Compartimos tus datos personales para publicidad personalizada."))
+        assertEquals(AdNotice.Risk.SALE_CHOICE, risk("Puedes oponerte a la venta de tus datos personales."))
+        assertEquals(AdNotice.Risk.SALE, risk("Podemos vender tus datos personales."))
+    }
+
+    @Test fun saleReviewIsIndependentOfAdRankingAndReturnsOriginalWording() {
+        val ads = "Personalized ads are enabled by default."
+        val choice = "You can opt out of the sale of personal information."
+        val disclosure = "We may sell your personal information."
+        val enabled = "We sell your personal data by default."
+        val hits = AppNotice.review("$ads $disclosure $choice")
+        assertEquals(AdNotice.Risk.DEFAULT_ADS, AdNotice.strongest(hits).first)
+        assertEquals(AdNotice.Risk.SALE to disclosure, AdNotice.sales(hits))
+        assertEquals(AdNotice.Risk.DEFAULT_SALE to enabled, AdNotice.sales(hits + AppNotice.review(enabled)))
+        assertEquals(AdNotice.Risk.SALE_CHOICE to choice, AdNotice.sales(AppNotice.review("$ads $choice")))
+        assertNull(AdNotice.sales(AppNotice.review("$ads We share personal data for targeted advertising.")))
+    }
+
     @Test fun explicitControlIsDifferentFromAnActualSaleOrAPublishedDefault() {
         assertEquals(AdNotice.Risk.SALE_CHOICE,
             risk("You may opt out of having your data sold or shared by us, by using the “Do Not Share” link."))

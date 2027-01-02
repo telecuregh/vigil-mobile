@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.vigil.security.edition.VpnDisclosure
 import app.vigil.security.edition.rememberVpnDisclosure
@@ -114,7 +113,7 @@ private fun NetworkAdSwitch() {
 }
 
 @Composable
-internal fun AdPrivacyPanel() {
+internal fun AdPrivacyPanel(salesOnly: Boolean = false, onCleared: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val paused by PrivacyActivity.paused.collectAsState()
@@ -130,6 +129,7 @@ internal fun AdPrivacyPanel() {
         scope.launch {
             try {
                 withContext(Dispatchers.IO) { AdNoticeWatch.set(ctx,on) }
+                if (!on) onCleared()
                 error = false
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { error = true }
@@ -137,12 +137,13 @@ internal fun AdPrivacyPanel() {
         }
     }
     val state = when {
+        !enabled && salesOnly -> "Check public notices automatically or review one app below"
         !enabled -> "Check public policies and flag sharing or default ads"
         paused -> "Paused in Privacy activity"
         busy -> "Checking notices"
         reports.isEmpty() -> "Waiting for the first check"
-        else -> tr("Checked") + " · " + reports.values.count { !it.unavailable } + "   " +
-            tr("Unavailable") + " · " + reports.values.count { it.unavailable }
+        else -> tr("Checked") + " · " + reports.values.count { !it.unavailable && it.revision >= 1 } + "   " +
+            tr("Unavailable") + " · " + reports.values.count { it.unavailable || it.revision < 1 }
     }
     if (ask) AlertDialog(onDismissRequest={ ask=false },
         title={ Text("Check app notices automatically?") },
@@ -151,8 +152,10 @@ internal fun AdPrivacyPanel() {
         dismissButton={ TextButton({ ask=false }) { Text("Cancel") } })
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            NetworkAdSwitch()
-            HorizontalDivider()
+            if (!salesOnly) {
+                NetworkAdSwitch()
+                HorizontalDivider()
+            }
             PrivacyToggle("Notice alerts",state,enabled,!saving && (!paused || enabled)) {
                 if (it) ask=true else change(false)
             }
@@ -160,10 +163,12 @@ internal fun AdPrivacyPanel() {
                 TextButton({ runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE,ctx.packageName)) }.onFailure { error=true } }) { Text("Enable Android notifications") }
             if (error) Text("Couldn’t complete this change",color=MaterialTheme.colorScheme.error)
-            HorizontalDivider()
-            TextButton({ more = !more }) { Text(if (more) "Hide ad controls" else "Google & Android ad controls") }
-            if (more) {
-                Text("Network blocking cannot change account settings. In My Ad Center, turn off Personalized ads for the account you use on YouTube.",style=MaterialTheme.typography.bodySmall)
+            if (!salesOnly) {
+                HorizontalDivider()
+                TextButton({ more = !more }) { Text(if (more) "Hide ad controls" else "Google & Android ad controls") }
+            }
+            if (more && !salesOnly) {
+                Text("Network blocking cannot change account settings. Review personalized ads in the account you use.",style=MaterialTheme.typography.bodySmall)
                 OutlinedButton({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://myadcenter.google.com/"))) }.onFailure { error=true } }) { Text("Open My Ad Center") }
                 Text("In Android privacy settings, look for Ads → Ads privacy. Options vary by phone.",style=MaterialTheme.typography.bodySmall)
                 OutlinedButton({ runCatching { ctx.startActivity(Intent(Settings.ACTION_PRIVACY_SETTINGS)) }.onFailure { error=true } }) { Text("Open Android privacy") }
@@ -173,27 +178,13 @@ internal fun AdPrivacyPanel() {
 }
 
 @Composable
-internal fun NoticeAction(pkg: String, record: NoticeRecord?, pageLink: String?, open: (String) -> Unit) {
-    val provider = AdNotice.provider(pkg)
-    val url = provider ?: pageLink ?: record?.takeUnless { it.unavailable }?.choice
-    if (record != null && record.passage.isNotBlank()) {
-        if (record.unavailable) Text("Previous finding · refresh unavailable",style=MaterialTheme.typography.labelMedium)
-        Text(record.risk.title,fontWeight=FontWeight.SemiBold)
-        Text(raw(record.passage),style=MaterialTheme.typography.bodySmall)
-        TextButton({ open(record.source) }) { Text("Open source notice") }
-    }
+internal fun NoticeAction(pkg: String, record: NoticeRecord?, open: (String) -> Unit) {
+    val url = record?.takeUnless { it.unavailable }?.choice ?: AdNotice.provider(pkg)
+    Text("Open the app’s privacy settings and look for a data sale opt-out. Follow the wording of the control and save your choice.",
+        style=MaterialTheme.typography.bodySmall)
     if (url != null) {
-        Text(when {
-            pkg == AppNotice.TLIFE -> "T-Mobile says to sign in and set Do Not Sell or Share to OFF (gray)."
-            AdSignals.googleAccount(pkg) -> "Turn off Personalized ads in the Google account this app uses."
-            else -> "Check the provider’s setting. You may need to sign in."
-        },style=MaterialTheme.typography.bodySmall)
         OutlinedButton({ open(url) }) {
-            Text(when {
-                AdSignals.googleAccount(pkg) -> "Open My Ad Center"
-                pkg == AppNotice.TLIFE -> "Open T-Mobile Privacy Dashboard"
-                else -> "Open privacy choices"
-            })
+            Text(raw(tr("Open privacy choices") + " · " + Uri.parse(url).host.orEmpty()))
         }
     }
 }

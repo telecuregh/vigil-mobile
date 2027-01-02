@@ -21,8 +21,47 @@ class TrafficSignalsTest {
         assertEquals(20_000L, flag.previous)
         assertEquals(750_000L, flag.minimum)
         assertEquals(4, flag.seconds)
+        assertNull(flag.volume)
+        assertNull(flag.average)
         assertFalse(flag.own)
         for (n in 17..50) assertNull(watch.read(n * 1000L, upload))
+    }
+
+    @Test fun spikeUsesActualCounterDeltasAndOnlyItsOwnDirection() {
+        val meter = TrafficMeter()
+        val detector = RateChange(false)
+        var at = 0L
+        var boot = Bytes.ZERO
+        fun step(ms: Long, added: Bytes): RateFlag? {
+            at += ms
+            boot += added
+            val sample = meter.read(at, boot)
+            return detector.read(at, sample.perSecond, sample.intervalBytes)
+        }
+        assertNull(step(0, Bytes.ZERO))
+        repeat(12) { assertNull(step(1000, quiet)) }
+        assertNull(step(800, Bytes(300_000, 400_000)))
+        assertNull(step(1200, Bytes(300_000, 960_000)))
+        assertNull(step(1100, Bytes(300_000, 660_000)))
+        val flag = requireNotNull(step(1100, Bytes(300_000, 500_000)))
+        assertTrue(flag.upload)
+        assertEquals(4200L, flag.durationMs)
+        assertEquals(2_520_000L, flag.volume)
+        assertEquals(600_000L, flag.average)
+        assertEquals(800_000L, flag.peak)
+        assertEquals(20_000L, flag.previous)
+    }
+
+    @Test fun downloadFromIdleDoesNotInventAnUploadOrPriorTraffic() {
+        val detector = RateChange(true)
+        detector.read(0, null)
+        repeat(12) { assertNull(detector.read(1000L * (it + 1), Bytes.ZERO, Bytes.ZERO)) }
+        for (i in 13..15) assertNull(detector.read(i * 1000L, download, download))
+        val flag = requireNotNull(detector.read(16000, download, download))
+        assertFalse(flag.upload)
+        assertEquals(24_000_000L, flag.volume)
+        assertEquals(0L, flag.previous)
+        assertEquals(6_000_000L, flag.average)
     }
 
     @Test fun directionsAreIndependentAndScopeIsExplicit() {

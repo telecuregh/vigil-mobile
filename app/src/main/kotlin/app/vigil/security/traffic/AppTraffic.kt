@@ -15,8 +15,33 @@ internal data class UsageReport(
     val allowed: Boolean,
     val wifi: Boolean = false,
     val mobile: Boolean = false,
-    val apps: List<UsageRow> = emptyList()
-)
+    val apps: List<UsageRow> = emptyList(),
+    val dayStart: Long = 0,
+    val observedAt: Long = 0
+) {
+    // These are changes in delayed totals. Missing rows, shared IDs, changing coverage
+    // or a reset do not provide an app-level comparison.
+    fun increasesSince(before: UsageReport?): Map<Int, Bytes> {
+        if (before == null || !allowed || !before.allowed || dayStart != before.dayStart ||
+            observedAt <= before.observedAt || (!wifi && !mobile) ||
+            wifi != before.wifi || mobile != before.mobile) return emptyMap()
+        val previous = before.apps.associateBy { it.uid }
+        return buildMap {
+            for (row in apps) {
+                val old = previous[row.uid] ?: continue
+                if (row.pkg == null || row.pkg != old.pkg) continue
+                val diff = Bytes(row.bytes.incoming - old.bytes.incoming, row.bytes.outgoing - old.bytes.outgoing)
+                if (diff.valid()) put(row.uid, diff)
+            }
+        }
+    }
+
+    fun sortedFor(upload: Boolean, changes: Map<Int, Bytes>): List<UsageRow> {
+        fun amount(value: Bytes) = if (upload) value.outgoing else value.incoming
+        return apps.sortedWith(compareByDescending<UsageRow> { amount(changes[it.uid] ?: Bytes.ZERO) }
+            .thenByDescending { amount(it.bytes) }.thenBy { it.uid })
+    }
+}
 
 /** Android updates this database in batches. Never turn these buckets into a live rate. */
 internal object AppTraffic {
@@ -62,12 +87,19 @@ internal object AppTraffic {
             val pkg = packages?.singleOrNull()
             val name = when {
                 uid == Process.myUid() -> "ShieldLark"
-                pkg != null -> runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString().take(90) }.getOrDefault(pkg)
+                pkg != null -> appLabel(ctx, pkg)
                 (packages?.size ?: 0) > 1 -> "Shared app ID $uid"
                 else -> "Android ID $uid"
             }
             UsageRow(uid, name, pkg, bytes)
         }
-        UsageReport(true, wifi, mobile, rows)
+        UsageReport(true, wifi, mobile, rows, start, end)
     }
+
+    fun appLabel(ctx: Context, pkg: String): String = runCatching {
+        val pm = ctx.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+            .filterNot { it.isISOControl() || it.category == CharCategory.FORMAT }
+            .trim().take(90).ifBlank { pkg }
+    }.getOrDefault(pkg)
 }

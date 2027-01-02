@@ -141,9 +141,13 @@ internal fun TrafficPreview() {
             val sent = if (i > 55) random.nextLong(415_000, 550_000) else up * random.nextLong(600, 1400)
             total += Bytes(down * random.nextLong(600, 1400), sent)
             value = meter.read(i * 1000L, total)
-            flag = monitor.read(i * 1000L, value.perSecond) ?: flag
+            flag = monitor.read(i * 1000L, value.perSecond, value.intervalBytes) ?: flag
         }
-        LiveReading(phone = value, elapsed = 60000L, flag = flag)
+        val spike = checkNotNull(flag)
+        check(spike.volume != null && spike.average != null && spike.peak != null)
+        val history = TrafficEvidence()
+        history.rate(spike, 0, emptyList(), "example.offline")
+        LiveReading(phone = value, elapsed = 60000L, flag = spike, domains = true, findings = history.snapshot())
     }
     androidx.compose.foundation.layout.Column {
         androidx.compose.material3.Text("   Offline preview · Sample data", style = androidx.compose.material3.MaterialTheme.typography.labelMedium)
@@ -153,7 +157,7 @@ internal fun TrafficPreview() {
 
 internal fun Instrumentation.previewTraffic(r: PhoneRobot, screen: app.vigil.security.ui.MainActivity) {
     fun capture(name: String) {
-        r.waitFor("Since phone restart")
+        r.waitFor("Whole phone")
         waitForIdleSync()
         Thread.sleep(700)
         // Render our isolated demo composable to a bitmap. Keep the window secure.
@@ -173,7 +177,14 @@ internal fun Instrumentation.previewTraffic(r: PhoneRobot, screen: app.vigil.sec
     }
     r.show("trafficPreview")
     r.waitFor("Upload spike")
+    r.waitFor("Also active on the VPN · example.offline")
     capture("sample.png")
+    r.tap("Why this happened")
+    r.waitFor("App behind this change")
+    r.waitFor("example.offline")
+    check(r.nodes().any { r.label(it).startsWith("Average · ") })
+    check(r.nodes().any { r.label(it).startsWith("Peak rate · ") })
+    check(r.nodes().any { r.label(it).startsWith("Earlier median · ") })
     r.show("live_traffic")
     r.waitFor("Updates every second · Checks for spikes")
     capture("actual.png")

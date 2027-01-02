@@ -13,24 +13,52 @@ internal object AdNotice {
         DEFAULT_ADS("Notice describes ads on by default"),
         DEFAULT_SHARE("Notice describes sharing on by default"), DEFAULT_SALE("Notice describes sale on by default")
     }
-    private val personal = Regex("""\b(?:personal (?:data|information)|your (?:personal )?(?:data|information|activity|identifiers)|data (?:we|that we) (?:sell|share)|advertising identifiers)\b""")
-    private val sale = Regex("""\b(?:we|our (?:company|partners)) (?:may |sometimes |also |do |can |will |have )?(?:sell|share|sold|shared|sell or share)\b""")
-    private val ads = Regex("""\b(?:personali[sz]ed ads|personali[sz]ed advertising|targeted advertising|interest[- ]based ads|ad personali[sz]ation|cross[- ]context behavio[u]?ral advertising)\b""")
-    private val enabled = Regex("""\b(?:(?:switched on|turned on|on|active|enabled|selected) by default|automatically (?:enrolled|opted in)|opted in (?:by default|automatically))\b""")
-    private val negated = Regex("""\b(?:not|never|no longer|don't|doesn't|won't|do not|off by default|disabled by default|only if|only with|unless|opt out of|whether|if you|consent required|for example|opted out|automatically excluded|without your consent)\b""")
+    // Match the object of the verb. A product sale elsewhere in a disclosure isn't a data sale.
+    private const val DATA = """(?:(?:your |my |our )?personal (?:information|data)|(?:your|my) (?:data|information|activity|identifiers)|advertising identifiers)"""
+    private const val ADS = """(?:personali[sz]ed ads|personali[sz]ed advertising|targeted (?:ads|advertising)|interest[- ]based ads|ad personali[sz]ation|cross[- ]context behavio[u]?ral advertising)"""
+    private const val ACTOR = """(?:we|our (?:company|partners)) (?:may |sometimes |also |do |can |will |have )?"""
+    private const val RECIPIENT = """(?: (?:to|with) (?:third parties|advertisers|advertising partners|our partners))?"""
+    private val sale = Regex("""\b(?:$ACTOR(?:sell|sold) $DATA|$DATA (?:is|are|may be) sold)\b""")
+    private val sharing = Regex("""\b(?:$ACTOR(?:share|shared|sell or share) $DATA|$DATA (?:is|are|may be) shared)\b""")
+    private val ads = Regex("""\b$ADS\b""")
+    private val adRecipient = Regex("""\b(?:with (?:our )?(?:advertisers|advertising partners|ad networks)|for advertising(?: purposes)?)\b""")
+    private val negated = Regex("""\b(?:not|never|no|don't|doesn't|won't|off|disabled|deactivated|only if|only with|unless|opt[ -]out of|whether|if you|consent required|for example|opted out|automatically excluded|without your consent|nunca|jamás|desactivad[oa]s?|deshabilitad[oa]s?|solo si|sólo si|si usted|si tú|por ejemplo)\b""")
     private val separate = Regex("""[;!?]|\b(?:but|however|whereas|although)\b""")
-    private val selling = Regex("""\b(?:sell|sold|selling|sale)\b""")
-    private val affirmative = Regex("""\b(?:your (?:personal )?(?:information|data)|personal (?:information|data)) (?:is|are) (?:sold|shared)(?: by default)?\b""")
-    private val defaultPractice = Regex("""^(?:by default,? we (?:sell|share) (?:your |your personal |personal )(?:information|data)|we (?:sell|share) (?:your |your personal |personal )(?:information|data) by default|(?:your |your personal |personal )(?:information|data) (?:is|are) (?:sold|shared) by default)\b""")
-    private val adSubject = Regex("""\b(?:personali[sz]ed ads|ad personali[sz]ation|personali[sz]ed advertising|targeted advertising|interest[- ]based ads|cross[- ]context behavio[u]?ral advertising) (?:is|are)$""")
-    private val shareSubject = Regex("""\b(?:sharing (?:of )?(?:your )?personal (?:information|data)|(?:sale or sharing|sale) of (?:your )?personal (?:information|data)|data sharing for advertising) (?:is|are)$""")
+
+    // A default needs a single, positive subject and an explicit ON state in the same clause.
+    // A joint “sale or sharing” switch cannot establish which practice is enabled.
+    private const val ON = """(?:switched on|turned on|on|active|enabled|selected|allowed)"""
+    private const val LINK = """(?: (?:is|are) | *[:–—-] *| )"""
+    private const val SALE_CONTROL = """(?:(?:allow |enable )?(?:the )?(?:sale of|selling) $DATA|(?:allow us to )?sell $DATA|personal data sale)"""
+    private const val SHARE_CONTROL = """(?:(?:the )?sharing (?:of )?$DATA|data sharing for advertising)"""
+    private fun defaultControl(subject: String) = Regex(
+        """(?:by default,? $subject$LINK$ON|$subject(?:$LINK$ON (?:by default|\(default\))| defaults? to $ON)|you are (?:automatically (?:enrolled in|opted in ?to)|opted in by default to) $subject)"""
+    )
+    private val saleControl = defaultControl(SALE_CONTROL)
+    private val shareControl = defaultControl(SHARE_CONTROL)
+    private val adControlOn = defaultControl("""(?:the )?$ADS(?: (?:setting|option|feature))?""")
+    private fun defaultPractice(active: String, passive: String): Regex {
+        val practice = """(?:we $active $DATA|$DATA (?:is|are) $passive)"""
+        return Regex("""(?:by default,? $practice$RECIPIENT|$practice$RECIPIENT by default|$practice by default$RECIPIENT)""")
+    }
+    private val saleOn = defaultPractice("sell", "sold")
+    private val shareOn = defaultPractice("share", "shared")
+
+    private const val DATOS = """(?:(?:tus|sus|mis|los) )?(?:datos personales|información personal)"""
+    private const val POR_DEFECTO = """(?:por defecto|de forma predeterminada|por omisión)"""
+    private const val VENTA = """(?:vendemos $DATOS|se venden $DATOS|$DATOS se venden)"""
+    private const val VENTA_ACTIVA = """(?:la )?venta de $DATOS(?: está | *: *)(?:activada|habilitada|permitida)"""
+    private val ventaActiva = Regex("""(?:$POR_DEFECTO,? (?:$VENTA|$VENTA_ACTIVA)|(?:$VENTA|$VENTA_ACTIVA) $POR_DEFECTO)""")
+    private val venta = Regex("""\b(?:(?:podemos vender|vendemos) $DATOS|$DATOS se venden|se venden $DATOS)\b""")
+    private val comparte = Regex("""\b(?:compartimos|podemos compartir) $DATOS\b""")
+    private val publicidad = Regex("""\b(?:publicidad (?:personalizada|dirigida)|anuncios personalizados|con anunciantes)\b""")
+    private val opcionVenta = Regex("""^(?:puedes?|usted puede|tienes? derecho a) (?:oponerte a|oponerse a|rechazar|impedir) la venta de $DATOS\b""")
     private val spaces = Regex("""[\s\p{Z}]+""")
-    private val saleChoice = Regex("""\byou (?:may|can|have (?:the|a) right to) opt[ -]out of (?:having your (?:personal )?(?:data|information) sold|(?:the )?(?:sale|sale (?:or|and) sharing) of (?:your )?personal (?:data|information))\b""")
+    private val saleChoice = Regex("""^(?:you (?:may|can|have (?:the|a) right to) )?opt[ -]out of (?:having $DATA sold|(?:the )?sale(?: (?:or|and) sharing)? of $DATA)\b""")
     private val nextDefault = Regex("""(?i)^this (?:setting|option|feature) is (?:turned on|on|enabled|active) by default(?:[.!]?$|,? but you can (?:turn|disable|opt))""")
     private val adControl = Regex("""(?i)^(?:you can (?:control|choose) whether (?:your (?:personal )?data is used|we use your (?:personal )?data) to personali[sz]e ads|(?:the )?(?:personali[sz]ed ads|ad personali[sz]ation|targeted advertising)(?: (?:setting|option|feature))? (?:allows|uses|lets|controls))\b""")
     private val changeInstructions = Regex(""",? (?:but you can (?:turn|disable|opt)|unless you opt out)\b""")
-    private val leadingDefault = Regex("""^by default,? (?:personali[sz]ed ads|ad personali[sz]ation|targeted advertising) (?:is|are) (?:on|enabled|active)\b""")
-    private val ambiguousContext = Regex("""\b(?:notifications?|location|analytics|emails?|not|never|only if)\b""")
+    private val ambiguousContext = Regex("""\b(?:notifications?|location|analytics|emails?|sale|sell|selling|sharing|off|disabled|not|never|only if)\b""")
     private val quotes = Regex("[“”\"]")
     private fun normalized(input: String) =
         input.lowercase().replace('’','\'').replace(quotes,"").replace(spaces," ").trim()
@@ -48,28 +76,25 @@ internal object AdNotice {
         val normalized = normalized(sentence)
         val parts = normalized.split(". ",limit=2)
         if (parts.size == 2 && defaultContext(parts[0],parts[1])) return Risk.DEFAULT_ADS
-        val s = changeInstructions.find(normalized)?.let { normalized.take(it.range.first) } ?: normalized
-        if (!s.endsWith("?") && saleChoice.find(s)?.range?.first == 0)
+        if (normalized.isBlank() || '?' in normalized || '¿' in normalized) return Risk.NONE
+        if (saleChoice.containsMatchIn(normalized) || opcionVenta.containsMatchIn(normalized))
             return Risk.SALE_CHOICE
-        if (s.isEmpty() || s.endsWith("?") || negated.containsMatchIn(s)) return Risk.NONE
-        val advertising = ads.find(s)
-        val disclosure = personal.containsMatchIn(s) && sale.containsMatchIn(s) || affirmative.containsMatchIn(s)
-        val sold = selling.containsMatchIn(s)
-        if (s.length <= 320 && leadingDefault.containsMatchIn(s) && !separate.containsMatchIn(s)) return Risk.DEFAULT_ADS
-        if (s.length <= 320 && !separate.containsMatchIn(s) && defaultPractice.containsMatchIn(s))
-            return if (sold) Risk.DEFAULT_SALE else Risk.DEFAULT_SHARE
-        val default = enabled.find(s)
-        if (default != null && !separate.containsMatchIn(s) && s.length <= 320) {
-            // The setting must be the subject of the default, not two unrelated clauses.
-            val before = s.substring(0, default.range.first).trim()
-            if (adSubject.containsMatchIn(before)) return Risk.DEFAULT_ADS
-            if (shareSubject.containsMatchIn(before)) return if (sold) Risk.DEFAULT_SALE else Risk.DEFAULT_SHARE
-            if (advertising != null && s.startsWith("you are automatically enrolled in ") && advertising.range.first < 44) return Risk.DEFAULT_ADS
+        val s = changeInstructions.find(normalized)?.let { normalized.take(it.range.first) }
+            ?.trimEnd() ?: normalized.trimEnd('.', '!')
+        if (negated.containsMatchIn(s)) return Risk.NONE
+        if (s.length <= 320) {
+            when {
+                saleOn.matches(s) || saleControl.matches(s) || ventaActiva.matches(s) -> return Risk.DEFAULT_SALE
+                shareOn.matches(s) || shareControl.matches(s) -> return Risk.DEFAULT_SHARE
+                adControlOn.matches(s) -> return Risk.DEFAULT_ADS
+            }
         }
+        val disclosure = sharing.containsMatchIn(s) || comparte.containsMatchIn(s)
+        val advertising = ads.containsMatchIn(s) || publicidad.containsMatchIn(s)
         return when {
-            disclosure && sold -> Risk.SALE
-            disclosure && advertising != null -> Risk.AD_SHARING
-            advertising != null -> Risk.ADS
+            sale.containsMatchIn(s) || venta.containsMatchIn(s) -> Risk.SALE
+            disclosure && (advertising || adRecipient.containsMatchIn(s)) -> Risk.AD_SHARING
+            advertising -> Risk.ADS
             disclosure -> Risk.SHARING
             else -> Risk.NONE
         }
@@ -78,6 +103,12 @@ internal object AdNotice {
     fun strongest(hits: List<AppNotice.Finding>): Pair<Risk,String> =
         hits.asSequence().map { classify(it.wording) to it.wording }
             .filter { it.first > Risk.NONE }.maxByOrNull { it.first } ?: (Risk.NONE to "")
+
+    /** Keep sale evidence visible even when a separate ad default ranks higher in the full notice. */
+    fun sales(hits: List<AppNotice.Finding>): Pair<Risk, String>? =
+        hits.asSequence().map { classify(it.wording) to it.wording }
+            .filter { it.first == Risk.DEFAULT_SALE || it.first == Risk.SALE || it.first == Risk.SALE_CHOICE }
+            .maxByOrNull { it.first }
 
     /** Only fixed provider URLs or same-origin public links found in the official notice. */
     fun provider(pkg: String): String? = when {
