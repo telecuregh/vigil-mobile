@@ -11,15 +11,16 @@ sdk=$(xcrun --sdk iphoneos --show-sdk-version)
 mkdir -p build
 out="$PWD/build/Vigil-$IOS_BUILD_NUMBER.xcarchive"
 [[ ! -e "$out" ]] || { echo "An archive for this build already exists."; exit 1; }
-xcrun --sdk macosx swiftc Vigil/Inspection.swift Tests/main.swift -o build/rules
+xcrun --sdk macosx swiftc Vigil/Inspection.swift Vigil/Checks.swift Tests/main.swift -o build/rules
 build/rules
 xcodebuild -project Vigil.xcodeproj -scheme Vigil -configuration Release \
     -destination 'generic/platform=iOS' -archivePath "$out" \
-    DEVELOPMENT_TEAM="$APPLE_TEAM_ID" PRODUCT_BUNDLE_IDENTIFIER="$IOS_BUNDLE_ID" \
+    DEVELOPMENT_TEAM="$APPLE_TEAM_ID" SHIELDLARK_BUNDLE_ID="$IOS_BUNDLE_ID" \
     CURRENT_PROJECT_VERSION="$IOS_BUILD_NUMBER" archive
 app="$out/Products/Applications/Vigil.app"
 codesign --verify --strict "$app"
 test -s "$app/PrivacyInfo.xcprivacy"
+python3 Tests/preflight.py --bundle "$app"
 plutil -lint "$app/PrivacyInfo.xcprivacy"
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = "$IOS_BUNDLE_ID"
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")" = "$IOS_BUILD_NUMBER"

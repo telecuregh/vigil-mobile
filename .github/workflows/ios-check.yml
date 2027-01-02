@@ -1,7 +1,7 @@
-name: ShieldLark iPhone checks
+name: iPhone simulator QA with synthetic caller data
 on:
   push:
-    branches: [main]
+    branches: ["codex/iphone-validation-20270102"]
     paths: ["ios/**", ".github/workflows/ios-check.yml"]
   workflow_dispatch:
 permissions:
@@ -9,13 +9,26 @@ permissions:
 jobs:
   ios:
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           lfs: false
           sparse-checkout: ios
+      - name: Collect native test errors
+        run: |
+          cat > "$RUNNER_TEMP/qa.sh" <<'QA'
+          #!/bin/bash
+          set -euo pipefail
+          log=$(mktemp)
+          if ! bash -eo pipefail "$1" 2>&1 | tee "$log"; then
+            grep -iE 'error:|failed|failure|Fatal|exception|unsupported|Missing|simulator runtime|skipped|unexpected|XCTAssert|unavailable' "$log" | tail -20 | cut -c1-380 | sed 's/^/::error::/' || true
+            tail -6 "$log" | cut -c1-260 | sed 's/^/::error::/'
+            exit 1
+          fi
+          QA
+          cp "$RUNNER_TEMP/qa.sh" .qa.sh
       - name: Verify Xcode and iOS SDK
         run: |
           xcodebuild -version
@@ -23,6 +36,7 @@ jobs:
           test "${sdk%%.*}" -ge 26
           plutil -lint ios/Vigil/PrivacyInfo.xcprivacy
       - name: Archive iPhone release without signing
+        shell: bash .qa.sh {0}
         run: |
           xcodebuild -quiet -project ios/Vigil.xcodeproj -scheme Vigil -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Vigil" \
@@ -31,9 +45,16 @@ jobs:
           test -s "$app/PrivacyInfo.xcprivacy"
           test -s "$app/Assets.car"
           test -x "$app/Vigil"
+          python3 ios/Tests/preflight.py --bundle "$app"
           plutil -lint "$app/Info.plist"
       - name: Test message and link checks
+        shell: bash .qa.sh {0}
         if: always()
         run: |
-          xcrun --sdk macosx swiftc ios/Vigil/Inspection.swift ios/Tests/main.swift -o "$RUNNER_TEMP/checks"
+          python3 -B -m unittest discover -s ios/Tests -p 'test_*.py'
+          python3 -B ios/Tests/preflight.py --portable
+          xcrun --sdk macosx swiftc ios/Vigil/Inspection.swift ios/Vigil/Checks.swift ios/Tests/main.swift -o "$RUNNER_TEMP/checks"
           "$RUNNER_TEMP/checks"
+      - name: Exercise native iPhone UI on a disposable simulator
+        shell: bash .qa.sh {0}
+        run: python3 -B ios/Tests/native_ui.py --simulator --result "$RUNNER_TEMP/VigilUI.xcresult"

@@ -7,17 +7,24 @@ struct Inspection: Sendable {
     }
     let signals: [Signal]
     let hosts: [String]
+    let hasActiveRequest: Bool
+    private var reviewHeading: String?
+    private var reviewSummary: String?
+    private(set) var excerpt: String?
     var heading: String {
+        if let reviewHeading { return reviewHeading }
         if signals.count >= 2 { return "Pause before acting" }
         return signals.isEmpty ? "No common signs found" : "Check before responding"
     }
     var summary: String {
-        signals.first?.advice ?? "This check can miss scams. Verify the sender independently before sharing information or paying."
+        reviewSummary ?? signals.first?.advice ?? "This check can miss scams. Verify the sender independently before sharing information or paying."
     }
 
-    init(_ input: String) {
+    init(_ input: String, receipt: Bool = false) {
         let text = String(input.prefix(12000))
         let lower = text.lowercased()
+        let activeRequest = MessageRequest.present(in: lower)
+        hasActiveRequest = activeRequest
         var flags = [Signal]()
         func flag(_ title: String, _ advice: String) {
             if !flags.contains(where: { $0.title == title }) {
@@ -25,7 +32,10 @@ struct Inspection: Sendable {
             }
         }
         func has(_ terms: [String]) -> Bool { terms.contains { lower.contains($0) } }
-        if has(["one-time", "one time code", "verification code", "your password", "login code", "your pin", "security code", "recovery phrase", "pairing code", "read me the six digits", "send me your otp"]) {
+        if MobilePayment.needsReview(lower) {
+            flag("Verify the payment in your own account", MobilePayment.advice)
+        }
+        if has(["one-time code", "one-time pass", "one time code", "verification code", "your password", "login code", "your pin", "security code", "recovery phrase", "pairing code", "read me the six digits", "send me your otp"]) {
             flag("Private information", "Keep codes and passwords private. Open the official app yourself to check the request.")
         }
         if has(["gift card", "wire transfer", "bitcoin", "crypto wallet", "send money", "processing fee", "new bank details", "release fee", "replacement account", "clearance fee", "pay with vouchers"]) {
@@ -40,7 +50,7 @@ struct Inspection: Sendable {
         if has(["screen sharing", "remote access", "anydesk", "teamviewer", "share your screen"]) {
             flag("Remote access", "Do not let an unexpected caller take control of your device.")
         }
-        if has(["don't tell", "do not tell", "keep this secret", "keep this between us"]) {
+        if activeRequest && has(["don't tell", "don’t tell", "do not tell", "keep this secret", "keep this between us"]) {
             flag("Secrecy", "Talk to someone you trust before making a decision.")
         }
         if text.unicodeScalars.contains(where: { (0x202A...0x202E).contains(Int($0.value)) || (0x2066...0x2069).contains(Int($0.value)) || $0.value == 0x200B }) {
@@ -54,6 +64,9 @@ struct Inspection: Sendable {
         }
         if has(["processing fee", "registration fee", "activation fee", "top up"]) && has(["job", "task", "salary", "commission", "earnings"]) {
             flag("Payment tied to work", "Verify the employer separately before paying any fee.")
+        }
+        if has(["jackpot", "lottery", "scratch card", "scratch-off", "prize", "winnings"]) && has(["pay a fee", "release fee", "clearance fee", "processing fee", "gift card", "wire transfer"]) {
+            flag("Prize fee", "Verify the organizer independently. Do not pay to release a prize.")
         }
         var found = [String]()
         if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
@@ -77,6 +90,39 @@ struct Inspection: Sendable {
         }
         signals = flags
         hosts = found
+        if receipt {
+            reviewHeading = flags.isEmpty ? "Payment unconfirmed" : "Review this payment"
+            reviewSummary = MobilePayment.advice
+        }
+    }
+}
+
+/// A review cue only. A sender label, amount or transaction ID cannot authenticate a credit.
+enum MobilePayment {
+    static let advice = "Open your wallet or banking app yourself. Check the transaction, amount and recipient before handing over goods or sending money back. Use the provider’s support for a disputed transfer."
+    static let paymentContext = #"\b(?:mo[\s-]?mo|mobile money|m[\s-]?pesa|airtel money|orange money|wave money|telecel cash|upi|pix|gcash|paytm|bkash|easypaisa|jazzcash|nequi|yape|mercado pago|wallet|billetera|carteira|payment|transfer|transaction|refund|money|pago|pago recibido|pagamento|paiement|transfert)\b"#
+    static let paymentCredit = #"\b(?:received|credited|paid you|sent you|transferred to you|sent by mistake|wrong number|payment (?:successful|complete|confirmed|sent)|amount paid|has recibido|te envié|umepokea|depósito recibido|recebeu|pagamento enviado|vous avez reçu|transfert effectué)\b"#
+    static let paymentReturn = #"\b(?:send back (?:the money|the funds|the difference|the payment)|send (?:it|the money|the funds|the difference|the excess|the payment) back|return (?:it|the money|the funds|the difference|the balance)|refund (?:me|the difference|the excess|to)|reverse (?:it|the payment|the transfer|to)|devuélveme|devuelve el dinero|envíame el dinero de vuelta|nirudishie|rudisha pesa|devolva|reenvie para|renvoyez|remboursez|ship (?:it|the goods|the order) now|release (?:the goods|the parcel|the order))\b"#
+    static let paymentApproval = #"\b(?:approve|authorize|accept|enter (?:your |the )?(?:upi |wallet |momo )?pin|scan (?:the |this )?qr|aprueba|acepta|autoriza|aprove|aceite|approuvez|validez)\b[^.!?\n]{0,72}\b(?:to (?:receive|collect|claim|unlock|cancel|reverse)|para (?:recibir|cobrar|receber|cancelar)|pour (?:recevoir|annuler))\b[^.!?\n]{0,42}\b(?:money|funds|cash|refund|payment|credit|debit|transfer|dinero|pago|reembolso|pagamento|dinheiro|argent|paiement|transfert)\b"#
+    static let paymentNegation = #"\b(?:never|don['’]t|do not|must not|no|nunca|não|ne|usijaribu|avoid|declined|rejected|cancelled|canceled)\s+(?:ever\s+)?(?:send|return|reverse|refund|approve|accept|authorize|scan|enter|ship|release|devuelvas|devuelva|envíes|rudisha|nirudishie|apruebes|aceptes|devolva|aceite|approuvez|renvoyez)\b"#
+    static func needsReview(_ lower: String) -> Bool {
+        let text = lower.replacingOccurrences(of: paymentNegation, with: " ", options: .regularExpression)
+        func has(_ expression: String) -> Bool { text.range(of: expression, options: .regularExpression) != nil }
+        return has(paymentContext) && (has(paymentApproval) || (has(paymentCredit) && has(paymentReturn)))
+    }
+}
+
+/// Exclude a protective instruction without suppressing a separate request later
+/// in the message. Ordinary sign-in notices often say both "enter" and "do not tell".
+enum MessageRequest {
+    static let caution = #"\b(?:beware of|watch out for|avoid|report)\s+(?:any\s+)?(?:scammers?|people|anyone|messages?)\b[^.!?\n]{0,160}"#
+    static let negated = #"\b(?:never|do not|don['’]?t|will not|won['’]?t|avoid)\s+(?:ever\s+)?(?:send|share|read|give|tell|pay|transfer|buy|wire|forward|enter|provide|install|allow|scan|reveal|disclose|claim|purchase|reply|text)\b"#
+    static let direct = #"\b(?:send|share|give|read|forward|provide|reveal|disclose|reply with|tell me|text me)\b[^.!?\n]{0,56}\b(?:code|digits|otp|password|pin|phrase|money|funds|cash|bitcoin|card|screen|it to me)\b|\b(?:pay|transfer|buy|wire|claim|purchase|install|allow|scan)\b[^.!?\n]{0,56}\b(?:fee|money|prize|card|voucher|vouchers|bitcoin|funds|account|access|screen|anydesk|teamviewer|qr)\b|\b(?:enter|submit)\b[^.!?\n]{0,80}(?:https?://|bit\.ly/|tinyurl\.com/)"#
+
+    static func present(in lower: String) -> Bool {
+        let request = lower.replacingOccurrences(of: caution, with:"", options:.regularExpression)
+            .replacingOccurrences(of: negated, with:"", options:.regularExpression)
+        return request.range(of:direct, options:.regularExpression) != nil
     }
 }
 
@@ -144,5 +190,49 @@ SOFTWARE.
         if hits[9] && hits[7] && (hits[4] || hits[6] || hits[0] || hits[2]) { return true }
         return (hits[0] || hits[1] || hits[2]) && (hits[9] || hits[10]) &&
             (hits[5] || hits[6] || hits[4] || hits[8])
+    }
+}
+
+
+extension Inspection {
+    private init(heading: String, summary: String, warning: Bool, excerpt: String? = nil) {
+        reviewHeading = heading
+        reviewSummary = summary
+        self.excerpt = excerpt
+        hasActiveRequest = false
+        signals = warning ? [Signal(title: heading, advice: summary)] : []
+        hosts = []
+    }
+
+    // Only the visible panel receives policy excerpts. Speech and Cases use the
+    // same heading and summary, with no raw text, addresses, codes or numbers.
+    static func privacy(_ input: String, notice: Bool) -> Inspection {
+        let value = String(input.prefix(12000))
+        if notice {
+            let relevant = value.components(separatedBy: CharacterSet(charactersIn: ".!?\n"))
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { phrase in
+                    ["sell", "sale of", "targeted advertising", "share personal", "by default", "opt out", "opt-out"].contains { phrase.lowercased().contains($0) }
+                }
+            if relevant.isEmpty {
+                return Inspection(heading: "No explicit sale or advertising terms found",
+                                  summary: "This check covers only the excerpt. Other sections may apply.", warning: false)
+            }
+            return Inspection(heading: "Review the privacy terms",
+                              summary: "Read the highlighted wording, including any exceptions. Your account choices are unknown.",
+                              warning: true, excerpt: relevant.prefix(4).map { String($0.prefix(420)) }.joined(separator:"\n\n"))
+        }
+        let lower = value.lowercased()
+        var items = [String]()
+        if lower.range(of: #"[^\s@]+@[^\s@]+"#, options: .regularExpression) != nil { items.append("email address") }
+        if lower.range(of: #"(?:[0-9][ ().-]?){9,19}"#,options:.regularExpression) != nil { items.append("long number") }
+        if lower.range(of: #"\b(?:password|passcode|otp|pin(?:\s*[:=]\s*|\s+)[0-9]+|secret key|recovery phrase|(?:one[- ]time|verification|login|security|recovery|access) code)\b|(?:^|\n)code\s*[:=]\s*[0-9]"#, options:.regularExpression) != nil {
+            items.append("account credential")
+        }
+        if items.isEmpty {
+            return Inspection(heading: "No common personal details detected",
+                              summary: "Review manually before sharing.", warning: false)
+        }
+        return Inspection(heading: "Check personal details before sharing",
+                          summary: "Review or remove the following details. " + items.joined(separator:", ") + ".", warning: true)
     }
 }
