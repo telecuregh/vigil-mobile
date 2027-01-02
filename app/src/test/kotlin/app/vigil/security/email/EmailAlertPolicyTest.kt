@@ -37,7 +37,7 @@ class EmailAlertPolicyTest {
     @Test fun anAiThatReadsItAsSafeLeavesANoteAndNothingElse() {
         val d = EmailAlertPolicy.dissent("safe")!!
         assertEquals(listOf("ai-held"), d.tags)
-        assertTrue(d.note, "The warning stands" in d.note && "Vigil's AI" in d.note)
+        assertTrue(d.note, "The warning stands" in d.note && "ShieldLark's AI" in d.note)
         // A dissent carries a note and tags. There is no field in it that could hold back or lower an alert.
         assertEquals(setOf("note", "tags"), EmailAlertPolicy.Dissent::class.java.declaredFields.map { it.name }.filter { !it.startsWith("$") }.toSet())
         assertEquals(d, EmailAlertPolicy.dissent(" SAFE "))

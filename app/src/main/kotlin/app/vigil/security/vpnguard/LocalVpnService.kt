@@ -173,7 +173,7 @@ class LocalVpnService : VpnService() {
 
     private fun showNotification(s: GuardStatus) {
         val text = if (s.on) s.line else "Starting"
-        val n = Notifier.serviceNotification(this, "Vigil Network Guard", text)
+        val n = Notifier.serviceNotification(this, "ShieldLark Network Guard", text)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             else startForeground(NOTIF_ID, n)
@@ -280,11 +280,11 @@ class LocalVpnService : VpnService() {
         if (runCatching { isLockdownEnabled }.getOrDefault(false)) {
             if (tunnel == null && !openTunnel()) return
             checkRound++
-            setStatus(GuardStatus(GuardState.LOCKDOWN, "\"Block connections without VPN\" is on for Vigil in Android's VPN settings. Network Guard only checks lookups, so with that setting nothing else can get through. Turn it off, or connect the Vigil VPN."))
+            setStatus(GuardStatus(GuardState.LOCKDOWN, "\"Block connections without VPN\" is on for ShieldLark in Android's VPN settings. Network Guard only checks lookups, so with that setting nothing else can get through. Turn it off, or connect the ShieldLark VPN."))
             if (!lockdownReported) {
                 lockdownReported = true
                 EventLog.add(EventKind.SYSTEM, Severity.MEDIUM, "An Android setting blocks this phone's internet", "\"Block connections without VPN\" does not work with Network Guard. Turn it off in Android's VPN settings.")
-                Notifier.alert(this, "Your internet is blocked by an Android setting", "Turn off \"Block connections without VPN\" for Vigil in Android's VPN settings. Tap to see how.", Severity.MEDIUM, route = "vpn")
+                Notifier.alert(this, "Your internet is blocked by an Android setting", "Turn off \"Block connections without VPN\" for ShieldLark in Android's VPN settings. Tap to see how.", Severity.MEDIUM, route = "vpn")
             }
             if (!lockdownPolling) {
                 lockdownPolling = true
@@ -333,7 +333,7 @@ class LocalVpnService : VpnService() {
         pauses++
         val wait = GuardPolicy.retryDelayMs(pauses)
         pausedUntil = android.os.SystemClock.elapsedRealtime() + wait
-        setStatus(GuardStatus(GuardState.PAUSED, "$why Vigil stepped aside so your internet keeps working, and will try again soon."))
+        setStatus(GuardStatus(GuardState.PAUSED, "$why ShieldLark stepped aside so your internet keeps working, and will try again soon."))
         if (pauses == 1) EventLog.add(EventKind.SYSTEM, Severity.LOW, "Network Guard paused", why)
         later(wait + 500) { if (wanted && tunnel == null) evaluate() }
     }
@@ -349,7 +349,7 @@ class LocalVpnService : VpnService() {
 
     private fun openTunnel(): Boolean {
         val builder = Builder()
-            .setSession("Vigil Network Guard")
+            .setSession("ShieldLark Network Guard")
             .addAddress(TUNNEL_ADDRESS, 32)
             .addDnsServer(DNS_ADDRESS)                   // without this, Android never sends lookups here
             .addRoute(DNS_ADDRESS, 32)
@@ -421,14 +421,14 @@ class LocalVpnService : VpnService() {
         if (t.tcp.onPacket(buf, len)) return
         val p = Ipv4UdpPacket.parse(buf, len) ?: return
         if (p.destPort != 53 || p.destIp != DNS_ADDRESS) return
-        submit({ answer -> if (answer != null) write(t, Ipv4UdpPacket.buildResponse(p, DnsWire.fitUdp(p.payload, answer))) }, p.payload)
+        submit({ answer -> if (answer != null) write(t, Ipv4UdpPacket.buildResponse(p, DnsWire.fitUdp(p.payload, answer))) }, p.payload, p)
     }
 
     /** Works on one lookup on a worker thread. [reply] gets the answer, or null for something that deserves none. */
-    private fun submit(reply: (ByteArray?) -> Unit, query: ByteArray) {
+    private fun submit(reply: (ByteArray?) -> Unit, query: ByteArray, source: Ipv4UdpPacket? = null) {
         try {
             lookups.execute {
-                val answer = try { lookUp(query) } catch (t: Throwable) {
+                val answer = try { lookUp(query, source) } catch (t: Throwable) {
                     CrashReporter.recordCaught("LocalVpnService.lookUp", t); DnsWire.reply(query, DnsWire.SERVFAIL)
                 }
                 runCatching { reply(answer) }
@@ -445,14 +445,14 @@ class LocalVpnService : VpnService() {
 
     // ---- one lookup ----
 
-    private fun lookUp(query: ByteArray): ByteArray? {
+    private fun lookUp(query: ByteArray, source: Ipv4UdpPacket?): ByteArray? {
         val q = DnsWire.question(query) ?: return DnsWire.rejectMalformed(query)
         selfCheck.answer(q.name, query)?.let { return it }
         // The web filter's own test name must get here too, or parental controls would call a working filter broken.
         if (app.vigil.security.parental.WebFilterCheck.sawLookup(q.name)) return DnsWire.reply(query, DnsWire.NXDOMAIN)
         LocalNames.rcodeFor(q.name)?.let { return DnsWire.reply(query, it) }
         // "No such name" covers every record type at once: IPv4, IPv6 and the HTTPS record browsers use for a head start.
-        if (screenDomain(q.name)) return DnsWire.reply(query, DnsWire.NXDOMAIN)
+        if (screenDomain(q.name, source)) return DnsWire.reply(query, DnsWire.NXDOMAIN)
         // Parental SafeSearch / YouTube Restricted Mode: answered here with the search site's safe address.
         SafeSearchDns.answer(query)?.let { return it }
 
@@ -488,10 +488,12 @@ class LocalVpnService : VpnService() {
      * True if the lookup must be refused (organization blocklist or Vigil's DNS blocklists). A name is never flagged for how
      * it looks (its ending, or a dynamic-DNS provider): that says nothing about whether it is harmful.
      */
-    private fun screenDomain(domain: String): Boolean {
+    private fun screenDomain(domain: String, source: Ipv4UdpPacket?): Boolean {
         val host = domain.trimEnd('.').lowercase()
         val orgBlocked = EnterpriseClient.isBlockedHost(host)
-        val listBlocked = !orgBlocked && DnsBlocker.check(host) != null
+        val reason = if (orgBlocked) null else DnsBlocker.check(host)
+        val listBlocked = reason != null
+        app.vigil.security.traffic.TrafficWatch.dns(host, if (orgBlocked) "Organization policy" else reason?.label, this, source)
         if (orgBlocked) {
             // Apps retry a refused lookup many times a minute. Every one is blocked, but it is reported once per host per hour.
             val now = System.currentTimeMillis()
@@ -504,6 +506,7 @@ class LocalVpnService : VpnService() {
             }
         } else if (listBlocked) {
             blockedCount.value = blockedCount.value + 1
+            runCatching { app.vigil.security.traffic.TrafficWatch.blockedLookup(this, reason, host, source) }
         }
         return orgBlocked || listBlocked
     }

@@ -65,7 +65,12 @@ class RemoteCaptureService : Service() {
         projection = runCatching {
             startForegroundCompat(helper)
             mpm.getMediaProjection(code, data)?.also { mp ->
-                mp.registerCallback(object : MediaProjection.Callback() { override fun onStop() { endSession(true) } }, Handler(Looper.getMainLooper()))
+                mp.registerCallback(object : MediaProjection.Callback() {
+                    override fun onStop() { endSession(true) }
+                    override fun onCapturedContentResize(width: Int, height: Int) {
+                        if (running && !sameScreen(width, height)) endSession(true)
+                    }
+                }, Handler(Looper.getMainLooper()))
             }
         }.onFailure { app.vigil.security.core.CrashReporter.recordCaught("RemoteCaptureService.start", it) }.getOrNull()
         if (projection == null) { refuse(); endSession(true); return START_NOT_STICKY }
@@ -89,6 +94,13 @@ class RemoteCaptureService : Service() {
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION) else startForeground(NOTIF_ID, n)
     }
 
+    private fun sameScreen(w: Int, h: Int) = resources.displayMetrics.let { it.widthPixels == w && it.heightPixels == h }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (running) endSession(true)
+    }
+
     private fun loop() {
         val m = resources.displayMetrics
         val realW = m.widthPixels; val realH = m.heightPixels
@@ -100,7 +112,7 @@ class RemoteCaptureService : Service() {
         var lastJpeg: ByteArray? = null
         var lastSent = 0L
         try {
-            while (running && System.currentTimeMillis() - started < 15 * 60_000L) {
+            while (running && sameScreen(realW, realH) && System.currentTimeMillis() - started < 15 * 60_000L) {
                 val img = ir.acquireLatestImage()
                 if (img == null) {
                     // Nothing changed on screen. The last picture is sent again every two seconds anyway: that is how the
@@ -129,6 +141,7 @@ class RemoteCaptureService : Service() {
     }
 
     private fun handle(e: kotlinx.serialization.json.JsonObject, w: Int, h: Int) {
+        if (!running || !sameScreen(w, h)) return
         fun f(k: String) = e[k]?.jsonPrimitive?.floatOrNull ?: 0f
         val t = e["t"]?.jsonPrimitive?.contentOrNull ?: return
         // Accessibility, Shizuku, or (with neither) an on-screen "tap here" pointer: see RemoteInput.

@@ -32,7 +32,7 @@ import app.vigil.security.ui.asHeading
 
 /**
  * Breach monitor screen. Passwords are checked against HIBP Pwned Passwords (k-anonymity, no account needed);
- * email lookups go through the Vigil server's HIBP integration (premium licence or org enrolment). Nothing is
+ * email lookups go through the ShieldLark server's breach providers (premium licence or org enrolment). Nothing is
  * shown as "clean" unless a check really completed.
  */
 @Composable
@@ -129,7 +129,7 @@ fun BreachMonitorScreen() {
 
         item {
             SectionCard("Hacked companies") {
-                Text("Vigil compares the logins in your vault with a signed list of hacked companies, on this phone, and tells you which password to change.", style = MaterialTheme.typography.bodySmall)
+                Text("ShieldLark compares the logins in your vault with a signed list of hacked companies, on this phone, and tells you which password to change.", style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = { app.vigil.security.ui.EventNav.request.value = "hacked_sites" }) { Text("Compare my logins") }
             }
         }
@@ -178,17 +178,17 @@ fun BreachMonitorScreen() {
                     OutlinedButton(onClick = { showAddDialog = true }, Modifier.weight(1f)) {
                         Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Add Identity")
+                        Text("Add identity")
                     }
                     Button(
                         onClick = {
-                            scanning = true; scanProgress = "Starting scan..."
+                            scanning = true; scanProgress = "Starting scan…"
                             scope.launch {
                                 try {
                                     val r = BreachMonitor.runFullScan(checkPasswords = true) { completed, total ->
                                         scanProgress = "Checking $completed / $total..."
                                     }
-                                    scanProgress = "${r.emailsChecked} email(s), ${r.passwordsChecked} password(s) checked"
+                                    scanProgress = "Emails checked · ${r.emailsChecked}    Passwords checked · ${r.passwordsChecked}" + r.emailSources.joinToString(" · ", prefix = if (r.emailSources.isEmpty()) "" else "\n")
                                 } catch (e: Exception) {
                                     scanProgress = "Scan failed: ${e.message ?: e.javaClass.simpleName}"
                                 } finally {
@@ -202,7 +202,7 @@ fun BreachMonitorScreen() {
                             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(6.dp))
                         }
-                        Text(if (scanning) "Scanning..." else "Check Now")
+                        Text(if (scanning) "Scanning…" else "Check now")
                     }
                 }
                 if (scanProgress.isNotBlank()) {
@@ -230,7 +230,7 @@ fun BreachMonitorScreen() {
                             Text("None of ${passwordBreaches.size} checked vault passwords were found in HIBP")
                         }
                     } else if (compromised.isEmpty()) {
-                        Text("$unknown password(s) could not be checked (offline?). Scan again when online.",
+                        Text("Passwords left unchecked · $unknown. Check your connection and try again.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -313,10 +313,10 @@ fun BreachMonitorScreen() {
             SectionCard("How checks work") {
                 Text("Vault passwords: checked against HaveIBeenPwned's Pwned Passwords list. Only the first 5 characters of each password's SHA-1 hash leave your phone. Needs the vault unlocked and a network connection.",
                     style = MaterialTheme.typography.bodySmall)
-                Text("Email addresses: looked up by the Vigil server in HaveIBeenPwned (premium licence or organisation enrolment required). A background check of emails runs about once a day when online.",
+                Text("ShieldLark sends your email to XposedOrNot and its fingerprint to LeakCheck. Checks run about daily when online.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Phone numbers and usernames can be saved but not checked. Vigil does not search the dark web. The ${BreachDatabase.KNOWN_BREACHES.size} breaches in the built-in reference list are not matched against you.",
+                Text("Phone numbers and usernames can be saved but not checked. ShieldLark does not search the dark web. The ${BreachDatabase.KNOWN_BREACHES.size} breaches in the built-in reference list are not matched against you.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

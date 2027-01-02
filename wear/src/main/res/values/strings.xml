@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Vigil</string>
-    <string name="tile_label">Vigil security</string>
+    <string name="app_name">ShieldLark</string>
+    <string name="tile_label">ShieldLark security</string>
+    <string name="open_dialer">Open dialer</string>
+    <string name="emergency_guidance">If you are in danger, call your local emergency number.</string>
+    <string name="dialer_unavailable">Dialer unavailable. Use another phone to call your local emergency number.</string>
 </resources>

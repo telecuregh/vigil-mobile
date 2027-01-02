@@ -155,7 +155,7 @@ internal object ScamReasoner {
     val PERSONAL = setOf("code", "giftpay", "reversal", "family", "remote", "secret", "bankchange", "payroll", "ssn", "bankinfo", "romance", "boss", "wording")
 
     /** Proof that stands even when the message really came through a trusted company's mail system. */
-    val OVERRIDES_SENDER = setOf("session", "conceal", "reroute", "qrlogin", "advancefee", "callback", "code", "remote", "blackmail", "gov", "ssnsuspend", "replyy", "safeacct", "cashcourier",
+    val OVERRIDES_SENDER = setOf(DirectedRequest.SECRET, "prizecharge", "prizecode", "session", "conceal", "reroute", "qrlogin", "advancefee", "callback", "code", "remote", "blackmail", "gov", "ssnsuspend", "replyy", "safeacct", "cashcourier",
         "techsupport", "kidnap", "hitman", "verifyreal", "digitalarrest", "ussdpin", "walletprompt", "apk", "invitelink", "devicecode")
 
     /** True when every proof is one a real contact might send, so a message from a saved contact is only marked "check this". */
@@ -628,9 +628,19 @@ internal object ScamReasoner {
     private val PRESSURE = Regex("""\b(?:lock(?:ed)?|suspend\w*|limit(?:ed)?|restrict\w*|disabl\w*|deactivat\w*|on hold|frozen|freez\w*|block(?:ed)?|clos(?:ed|ure)|terminat\w*|unusual (?:activity|sign-?in|login|access)|suspicious (?:activity|sign-?in|login|access|transaction)|unauthori[sz]ed|compromised|security (?:alert|notice|warning|check)|verif(?:y|ication)|confirm (?:your )?(?:identity|account|details|information|info|address|payment)|update (?:your )?(?:payment|billing|card|details|information|info|address|account)|payment (?:failed|declined|unsuccessful|issue|problem|error|pending)|card (?:declined|expired|was declined)|billing (?:problem|issue|error|failure)|incomplete (?:address|information)|unable to deliver|could not be delivered|couldn't be delivered|undeliverable|delivery (?:failed|attempt|exception|suspended|failure|problem|issue)|(?:package|parcel|shipment) (?:is |has been )?(?:on hold|held|pending|returned|suspended|stopped)|redeliver\w*|reschedul\w*|customs (?:fee|charge|duty)|unpaid|outstanding|overdue|past due|penalt\w*|late fees?|expir(?:e|es|ed|ing)|final (?:notice|warning|reminder)|last (?:chance|warning|notice|reminder)|within \d+ ?(?:hours?|hrs?|h|minutes?|mins?)|immediately|right away|refund\w*|reimburse\w*|prize|you(?:'ve| have)? won|winner|reward|claim|points? (?:expire|expiring|will expire)|mailbox (?:is )?(?:full|almost full)|storage (?:is )?(?:full|almost full)|password (?:expir\w*|reset|change required)|quota|re-?activate|reinstate|restore (?:your )?(?:access|account)|avoid (?:suspension|closure|penalt\w*|charges?|fees?)|deposit (?:your )?(?:funds|money|transfer|payment)|accept (?:the |your )?(?:transfer|payment|funds)|(?:you'?ve|you have) received [$£€])\b""")
     private val BRAND_ACTION = Regex("""\b(?:verify|confirm|update|unlock|restore|reactivate|pay|settle|reschedule|redeliver|claim|log ?in|sign ?in|review|cancel|dispute|secure|validate|submit|complete|click|tap)\b""")
 
+    private val foundDevice = Regex("""\b(?:your (?:lost )?(?:iphone|ipad|macbook)\b[^.!?\n]{0,36}\b(?:was|has been|is) (?:found|located)|we (?:found|located) your (?:lost )?(?:iphone|ipad|macbook))\b""")
+    private val locationPrompt = Regex("""\b(?:see|view|check|track|show|verify) (?:(?:the|its|your|last|current|live|device's) ){0,3}location\b""")
+
     /** Claims to be a company, but the link goes somewhere that isn't that company's site. */
     private fun brandLink(c: String, p: String, urls: List<UrlVerdict>, ctx: ReasonContext): Proof? {
         if (urls.isEmpty()) return null
+        // The recovery message can name only the device and never the manufacturer.
+        if (p.length <= 700 && foundDevice.containsMatchIn(p) && locationPrompt.containsMatchIn(p)) {
+            val apple = BRANDS.first { it.label == "Apple" }
+            if (urls.none { apple.owns(it.host) } && urls.any { !allowlisted(it) && it.reputationTier == "UNKNOWN" }) {
+                return Proof("brandlink", "A device recovery message links outside Apple. Check the location in Find My instead.", false)
+            }
+        }
         val mentioned = BRANDS.filter { it.mentioned(c, p) }
         val claimed = mentioned.firstOrNull { it.claimed(c, p) } ?: return null
         val off = urls.filter { u -> mentioned.none { it.owns(u.host) && !userContent(u.host) } && !isGovHost(u.host) }
@@ -651,8 +661,16 @@ internal object ScamReasoner {
 
     // ------------------------------------------------------------------ call-back and tech support
     private val CALL_VERB = Regex("""\b(?:call|dial|contact|reach|phone|ring)\b""")
-    private val renewalChoice = Regex("""\bif you (?:wish|want|would like) to cancel\b.{0,50}\bbefore (?:your |the )?(?:renewal|next billing) date\b""")
+    private const val CONDITIONAL_CANCEL = """\bif you (?:wish|want|would like) to cancel\b"""
+    private val renewalChoice = Regex("""$CONDITIONAL_CANCEL.{0,50}\bbefore (?:your |the )?(?:renewal|next billing) date\b""")
     private val optionalCall = Regex("""\bcall (?:me|us) (?:on |at )?\+?\d[\d ().-]{7,24}\d if (?:that|it|this) is (?:easier|more convenient)\b""")
+    /** Keep every intervening instruction. Only the explicitly optional verbs have already been assessed. */
+    internal fun optionalRenewalRemainder(raw: String): String? {
+        val text = Canon.plain(raw)
+        if (!renewalChoice.containsMatchIn(text) || !optionalCall.containsMatchIn(text) ||
+            billingPressure.containsMatchIn(text)) return null
+        return Regex(CONDITIONAL_CANCEL).replaceFirst(optionalCall.replaceFirst(text, " "), " ")
+    }
     private val billingPressure = Regex("""[$£€]|\b(?:usd|ghs|gbp|eur|charges?|charged|debit\w*|payments?|paid|invoice|refund|dispute|order|purchase|fraud|immediately|urgent\w*|today|now|within|hours?|minutes?|must|avoid|only)\b""")
     private val CHARGE = Regex("""(?:didn'?t|did not) (?:authori[sz]e|make|order|place|request|recogni[sz]e)|unauthori[sz]ed|will be (?:charged|debited|deducted|billed)|has been (?:charged|debited|renewed|billed|deducted)|auto-?renew|to cancel|to dispute|for a refund|cancel (?:this|the) (?:order|subscription|charge|transaction|renewal|payment)|if (?:this|it) (?:was|is) not you|if (?:you )?(?:did not|didn'?t|don'?t|do not) (?:recogni[sz]e|authori[sz]e|make|place|want|initiate)|not you\?|wasn'?t you|was not you|(?:order|purchase|payment|subscription|invoice|renewal|transaction|charge|membership)\W+(?:[a-z#\d-]+\W+){0,3}?(?:of|for)?\W*[$]\s?[\d,]+(?:\.\d\d)?\W+(?:[a-z]+\W+){0,3}?(?:has been|was|is being|will be|is)\W+(?:successfully\W+)?(?:processed|approved|completed|placed|confirmed|charged|debited|renewed|deducted|billed|initiated)""")
     private val MONEY_CTX = Regex("""[$]\s?\d|\b(?:charg\w*|payments?|purchase\w*|orders?|subscriptions?|renew\w*|invoices?|transactions?|debit\w*|billing|bill|refund\w*|withdrawals?|transfers?|membership)\b""")
@@ -673,7 +691,9 @@ internal object ScamReasoner {
     private val REPLY_ASK = Regex("""\b(?:reply|text|respond)\W+["'(]?(?:yes|y|1|more info|info|interested|ok|start|join)["')]?\b|\badd me\b|\bcontact (?:me|us|our (?:hr|team|manager|recruiter|supervisor))\b""")
     private val EASY_WORK = Regex("""\b(?:simple|easy|flexible hours|no experience|from home|from your phone|\d+ ?(?:-|to) ?\d+ hours? (?:a|per) day|minutes a day|liking|likes|ratings|boost(?:ing)? (?:apps?|products?|sales)|optimi[sz]e (?:apps?|products?|data)|online tasks|app optimization|data optimization)\b""")
     private val MONEY_WORDS = Regex("""\b(?:earn\w*|income|commission|paid|salary|profits?|pay)\b|[$]\s?\d""")
-    private val JOB_FEE = Regex("""\b(?:pay|send|deposit|purchase|buy|transfer|top[- ]?up|recharge)\W+(?:[a-z$\d,.]+\W+){0,5}?(?:fee|cost|deposit|training|equipment|starter kit|background check|onboarding|uniform|laptop|supplies|software|kit|registration|activation|unlock|withdraw)\b|\b(?:training|equipment|starter|onboarding|background check|uniform|laptop|software|registration|application|activation|processing|certification|kit|supplies|security deposit)\W+(?:fee|cost|deposit|charge)\W+(?:of\W+|is\W+)?[$]\s?\d""")
+    // PDF leaders and punctuation are separators, never words. Consume each run
+    // once, while keeping a formatted amount such as 1,500.00 together.
+    private val JOB_FEE = Regex("""\b(?:pay|send|deposit|purchase|buy|transfer|top[- ]?up|recharge)\W++(?:[a-z\d]++(?:[.,]\d++)*+\W++){0,5}?(?:fee|cost|deposit|training|equipment|starter kit|background check|onboarding|uniform|laptop|supplies|software|kit|registration|activation|unlock|withdraw)\b|\b(?:training|equipment|starter|onboarding|background check|uniform|laptop|software|registration|application|activation|processing|certification|kit|supplies|security deposit)\W+(?:fee|cost|deposit|charge)\W+(?:of\W+|is\W+)?[$]\s?\d""")
     private val NO_COST = Regex("""\b(?:reimburs\w*|covered|free of charge|at no cost|no cost|no fee|we (?:pay|cover)|company (?:pays|covers)|paid by (?:us|the company))\b""")
     private val FAKE_CHECK = Regex("""\b(?:deposit|cash|mobile deposit)\W+(?:(?:the|this|a|my)\W+)?(?:check|cheque)\b[^.\n]{0,120}\b(?:send|wire|transfer|return|refund|forward|pay)\W+(?:[a-z]+\W+){0,3}?(?:the\W+)?(?:rest|remaining|difference|extra|balance|excess|money|funds|amount|[$]\s?\d)|\b(?:deposit|cash|mobile deposit)\W+(?:(?:the|this|a|my)\W+)?(?:check|cheque)\b[^.\n]{0,120}\b(?:buy|purchase)\W+(?:[a-z]+\W+){0,2}?(?:gift ?cards?|bitcoin|crypto|equipment|supplies)\b|\b(?:check|cheque|payment)\b[^.\n]{0,40}\b(?:more than|extra|over ?payment|overpaid|too much)\b[^.\n]{0,80}\b(?:send|refund|return|wire|transfer)\b|\brefund (?:the|me the|back the) (?:difference|extra|balance|excess|overpayment)\b""")
     private val RESHIP = Regex("""\b(?:receive|reship|re-ship|forward|repackage|relabel|ship out)\W+(?:[a-z]+\W+){0,3}?(?:packages|parcels|items|products|merchandise)\b""")
@@ -773,7 +793,7 @@ internal object ScamReasoner {
         if (job && (DAILY_PAY.containsMatchIn(c) && (REPLY_ASK.containsMatchIn(c) || APP_REDIRECT.containsMatchIn(c) || urls.any { !allowlisted(it) })) ||
             job && APP_REDIRECT.containsMatchIn(c) && EASY_WORK.containsMatchIn(c) && MONEY_WORDS.containsMatchIn(c))
             out += Proof("jobpay", "Unexpected job offer with easy work or daily pay that wants a reply or a move to WhatsApp or Telegram. Real employers don't recruit like this.", true)
-        if (job && asked(JOB_FEE, c) && !NO_COST.containsMatchIn(c))
+        if (job && !NO_COST.containsMatchIn(c) && asked(JOB_FEE, c))
             out += Proof("jobfee", "Asks you to pay to get or start a job. Real employers never charge you to work.", true)
         if (FAKE_CHECK.containsMatchIn(c))
             out += Proof("fakecheck", "Asks you to deposit a check and send part of the money on. The check will bounce and you'll lose what you sent.", true)

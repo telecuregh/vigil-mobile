@@ -6,14 +6,14 @@ enum class GateItem(val label: String, val effect: String, val tellsFamily: Bool
     TEXTS("Text message screening", "Texts will no longer be checked for scams."),
     OTHER_APPS("Screen watching", "Other apps will no longer be checked automatically for scam wording."),
     CHATS("Chat and email screening", "Chat and email messages will no longer be checked for scams."),
-    OVERLAY("Overlay Guard", "Vigil will no longer stop fake screens over your bank apps."),
+    OVERLAY("Overlay Guard", "ShieldLark will no longer stop fake screens over your bank apps."),
     LINKS("On-screen link scanning", "Links on your screen will no longer be checked."),
     EMAILS("Open email check", "Emails you open will no longer be checked."),
-    AI_CHECK("AI scam check", "Only Vigil's rules will check messages."),
+    AI_CHECK("AI scam check", "Only ShieldLark's rules will check messages."),
     NETWORK("Network Guard", "Dangerous sites will no longer be blocked."),
     DOWNLOADS("Download checks", "New downloads will no longer be checked."),
-    BANK_PAUSE("Bank pause", "Vigil will no longer step in when you open a bank app during a call from a number you don't know."),
-    CALL_STORY("Call patterns", "Vigil will no longer warn you when a stranger's call leads to a store, a code or a payment."),
+    BANK_PAUSE("Bank pause", "ShieldLark will no longer step in when you open a bank app during a call from a number you don't know."),
+    CALL_STORY("Call patterns", "ShieldLark will no longer warn you when a stranger's call leads to a store, a code or a payment."),
     FAMILY_SHARING("Family alerts", "Your family will no longer be told about serious scams.", tellsFamily = false),
     FAMILY_PROTECTION("Tell my family when protection stops", "Your family will no longer be told when protection stops.", tellsFamily = false),
 }
@@ -34,7 +34,7 @@ enum class GateOutcome { TURN_OFF, KEEP_ON, TRY_AGAIN }
 object GateRules {
     const val CALL_WAIT_SECONDS = 10
     const val COACHED_TITLE = "Keep it on and hang up"
-    const val COACHED_TEXT = "Your bank, the police and tech support never need Vigil turned off. A caller who asks for that is trying to scam you. Hang up, then call someone you trust."
+    const val COACHED_TEXT = "Your bank, the police and tech support never need ShieldLark turned off. A caller who asks for that is trying to scam you. Hang up, then call someone you trust."
     const val COACHED_OFF = "Turn it off anyway"
 
     /** @param parentalPin parental controls are on: then the parent's PIN decides, not the screen lock, which a child usually knows. */

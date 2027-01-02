@@ -209,7 +209,7 @@ private fun DashboardTab() {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Text("Usage access is off", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
-                        Text("Without it Vigil cannot measure screen time, so no limit can be enforced and the numbers below stay empty.",
+                        Text("Without it ShieldLark cannot measure screen time, so no limit can be enforced and the numbers below stay empty.",
                             style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(8.dp))
                         Button(onClick = { SettingsGuard.allowForAWhile(); ScreenTimeManager.requestPermission(context) }) { Text("Grant usage access") }
@@ -222,7 +222,7 @@ private fun DashboardTab() {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Text("Nothing can block apps yet", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
-                        Text("Turn on the Vigil accessibility service so a blocked app can be sent to the home screen.",
+                        Text("Turn on the ShieldLark accessibility service so a blocked app can be sent to the home screen.",
                             style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(8.dp))
                         Button(onClick = {
@@ -561,7 +561,7 @@ private fun ScheduleTab() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(12.dp))
                     var maxExt by remember { mutableIntStateOf(config.maxExtensionsPerDay) }
-                    Text("Max extensions per day: $maxExt", style = MaterialTheme.typography.bodyMedium)
+                    Text("Max extensions per app per day: $maxExt", style = MaterialTheme.typography.bodyMedium)
                     Slider(
                         value = maxExt.toFloat(),
                         onValueChange = { maxExt = it.toInt() },
@@ -644,7 +644,7 @@ private fun ContentFilterTab() {
                         Switch(checked = filterConfig.safeSearchEnabled, onCheckedChange = null)
                     }
                     Text("Forces safe search on Google, Bing and DuckDuckGo, and Restricted Mode on YouTube, at the network level. " +
-                        if (filterState == WebFilterState.EVERY_APP) "Working now." else "Not working now: it needs Network Guard or the Vigil VPN.",
+                        if (filterState == WebFilterState.EVERY_APP) "Working now." else "Not working now: it needs Network Guard or the ShieldLark VPN.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
@@ -686,7 +686,7 @@ private fun ContentFilterTab() {
 
         item {
             Column {
-                Text("Vigil offers only categories it has a published list for. No list is complete, so add any site you want blocked below.",
+                Text("ShieldLark offers only categories it has a published list for. No list is complete, so add any site you want blocked below.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val retired = ContentFilter.retiredCategories
                 if (retired.isNotEmpty()) Text("No longer offered: ${retired.joinToString { it.label }}. They had little or no real list behind them.",

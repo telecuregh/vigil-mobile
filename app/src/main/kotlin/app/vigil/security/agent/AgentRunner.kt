@@ -53,10 +53,10 @@ object AgentRunner {
 
     /** Why the screen cannot be controlled right now, or null when it can. */
     fun unavailable(ctx: Context): String? = when {
-        !Edition.FULL -> t("This edition of Vigil from Google Play cannot control the phone.")
-        !ControlWiring.connect(ctx) -> t("Phone control is off. Turn on \"Let Vigil do things on this phone\" under Assistant tasks.")
-        AgentHub.driver?.ready() != true -> t("Screen control is off. Turn on Vigil under Accessibility in Android settings.")
-        AgentHub.surface == null -> t("I cannot show a Stop button right now, so I did not start. Turn Vigil's accessibility access off and on again.")
+        !Edition.FULL -> t("This edition of ShieldLark from Google Play cannot control the phone.")
+        !ControlWiring.connect(ctx) -> t("Phone control is off. Turn on \"Let ShieldLark do things on this phone\" under Assistant tasks.")
+        AgentHub.driver?.ready() != true -> t("Screen control is off. Turn on ShieldLark under Accessibility in Android settings.")
+        AgentHub.surface == null -> t("I cannot show a Stop button right now, so I did not start. Turn ShieldLark's accessibility access off and on again.")
         else -> null
     }
 
@@ -127,7 +127,7 @@ object AgentRunner {
                 val driver = checkNotNull(AgentHub.driver)
                 host.log(t("Task:") + " " + title)
                 val shown = withContext(Dispatchers.Main) { AgentHub.surface?.show(title, null, {}, {}, ::stop) == true }
-                if (!shown) return@async LoopResult(End.NOT_ALLOWED, t("I cannot show a Stop button right now, so I did not start. Turn Vigil's accessibility access off and on again."))
+                if (!shown) return@async LoopResult(End.NOT_ALLOWED, t("I cannot show a Stop button right now, so I did not start. Turn ShieldLark's accessibility access off and on again."))
                 // The title is the person's own request, which is what a task may start from.
                 val gate = AgentHub.gate
                 if (gate?.startTask(title) == false) return@async LoopResult(End.NOT_ALLOWED, t("I could not start. Unlock the phone and check that phone control is on."))

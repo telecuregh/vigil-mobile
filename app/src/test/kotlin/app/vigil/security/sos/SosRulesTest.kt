@@ -112,7 +112,7 @@ class SosRulesTest {
         val p = Phone(open(ann, place = false)).apply { answer = { 4 }; ready() }
         p.run(SosRules.GOOD_FOR + 60_000L, 30_000)
         assertEquals(1, p.result.failed); assertTrue(p.result.over)
-        assertEquals("NO ONE was texted. There is no phone signal. Call someone, or call 911 if you are in danger.", SosWords.status(p.result))
+        assertEquals("NO ONE was texted. There is no phone signal. If you are in danger, call your local emergency number.", SosWords.status(p.result))
         assertTrue(SosWords.loud(p.result)); assertNull(SosRules.nextAt(p.alert))
     }
 
@@ -138,7 +138,7 @@ class SosRulesTest {
             assertNull(SosRules.nextAt(a))
         }
         assertTrue("There is no emergency contact." in SosWords.status(SosRules.result(open())))
-        assertTrue("Vigil may not send texts." in SosWords.status(SosRules.result(open(ann, may = false))))
+        assertTrue("ShieldLark may not send texts." in SosWords.status(SosRules.result(open(ann, may = false))))
     }
 
     @Test fun onePersonSavedTwiceGetsOneText() = assertEquals(1, open("+1 (413) 555-0101", "413-555-0101").texts.size)
@@ -261,7 +261,7 @@ class SosRulesTest {
         val text = SosWords.text(open(ann).copy(place = SosPlace(42.1, -72.5, t0)), false, t0)
         assertTrue(text, text.all { it.code < 128 })
         assertTrue("${text.length}", text.length <= 306)   // two pieces
-        assertTrue(text, text.startsWith("EMERGENCY SOS from Sam, sent by Vigil.\nI need help - see my location below."))
+        assertTrue(text, text.startsWith("EMERGENCY SOS from Sam, sent by ShieldLark.\nI need help - see my location below."))
         assertTrue("no promise of a place that is not there", "I need help." in SosWords.text(open(ann, place = false), false, t0))
         assertEquals("ni\u00F1o", SosWords.plain("ni\u00F1o"))
     }

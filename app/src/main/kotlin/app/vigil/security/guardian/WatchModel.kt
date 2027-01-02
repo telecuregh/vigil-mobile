@@ -14,7 +14,7 @@ enum class Protection(val key: String, val label: String, val guard: Boolean = f
     TEXTS("texts", "Text message screening", tellFamily = true),
     CHATS("chats", "Chat and email screening", tellFamily = true),
     SCREEN("screen", "Screen protection", tellFamily = true),
-    ALERTS("alerts", "Vigil's alerts", tellFamily = true),
+    ALERTS("alerts", "ShieldLark's alerts", tellFamily = true),
     NETWORK("network", "Network Guard", guard = true),
     CELL("cell", "Cell Guard", guard = true),
     TRACKERS("trackers", "Tracker Watch", guard = true),
@@ -178,7 +178,7 @@ object ReadRules {
         return when {
             !licensed -> Reading(Protection.NETWORK, State.CHOSEN_OFF)
             filter.guard.active -> Reading(Protection.NETWORK, State.WORKING)
-            filter.vpnWanted -> Reading(Protection.NETWORK, State.UNKNOWN)   // Vigil's own VPN filters the same lookups while it is up
+            filter.vpnWanted -> Reading(Protection.NETWORK, State.UNKNOWN)   // ShieldLark's own VPN filters the same lookups while it is up
             else -> when (filter.guard.state) {
                 // Not proven at this moment, and not stopped either: no network yet, or its test is still running.
                 GuardState.ACTIVE, GuardState.STARTING, GuardState.CHECKING, GuardState.NO_NETWORK -> Reading(Protection.NETWORK, State.UNKNOWN)

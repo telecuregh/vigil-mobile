@@ -41,10 +41,10 @@ class DeviceProofTest {
     @Test fun theRightRequestsAreProved() {
         val s = java.io.File("src/main/kotlin/app/vigil/security/enterprise/EnterpriseClient.kt").readText()
         for (route in listOf("/api/device/enroll", "/api/device/activate", "/api/device/trial", "/api/family/join", "/api/family/join-with-enroll")) {
-            val uses = Regex(Regex.escape("\"$route\"")).findAll(s).toList(); assertTrue(route, uses.isNotEmpty())
+            val uses = Regex(Regex.escape("+ \"$route\"")).findAll(s).toList(); assertTrue(route, uses.isNotEmpty())
             for (u in uses) assertTrue(route, "proveAs = " in s.substring(u.range.first, minOf(s.length, u.range.first + 600)).substringBefore("Prefs.orgToken = "))
         }
-        // activate is asked from three places: a new license, the check at each start, and after a refused token.
-        assertEquals(7, Regex("proveAs = (?:deviceUid|Prefs)").findAll(s).count())
+        // activate is asked from four places including receipt renewal.
+        assertEquals(8, Regex("proveAs = (?:deviceUid|Prefs)").findAll(s).count())
     }
 }

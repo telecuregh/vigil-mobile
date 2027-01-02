@@ -129,7 +129,7 @@ fun RemoteHelpScreen() {
 
         if (Edition.FULL) pauses.forEach { f ->
             SectionCard("Unattended access is paused for ${f.familyName}") {
-                Text("Vigil paused it because ${f.by} connected to several phones in a short time. Until it is resumed, nobody can connect to a phone in this family without the person at that phone allowing it.", style = MaterialTheme.typography.bodyMedium)
+                Text("ShieldLark paused it because ${f.by} connected to several phones in a short time. Until it is resumed, nobody can connect to a phone in this family without the person at that phone allowing it.", style = MaterialTheme.typography.bodyMedium)
                 if (f.reason.isNotBlank()) Text(f.reason, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (f.canResume) Button({ scope.launch { RemoteHelp.resume(f.familyId).onSuccess { msg = "Resumed."; reload() }.onFailure { msg = it.message } } }) { Text("It was us: resume") }
                 else Text("A family admin other than ${f.by} can resume it from this screen. It also resumes by itself after 24 hours.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -147,7 +147,7 @@ fun RemoteHelpScreen() {
         }
 
         SectionCard("Let my family help me") {
-            Text("If you're stuck, a family member in your Vigil family can ask to look at your screen and help. Nothing happens unless you tap Allow on a prompt that names who is asking, and then approve Android's screen-sharing box. A notification with a Stop button stays up the whole time, and it ends by itself after 15 minutes.", style = MaterialTheme.typography.bodyMedium)
+            Text("If you're stuck, a family member in your ShieldLark family can ask to look at your screen and help. Nothing happens unless you tap Allow on a prompt that names who is asking, and then approve Android's screen-sharing box. A notification with a Stop button stays up the whole time, and it ends by itself after 15 minutes.", style = MaterialTheme.typography.bodyMedium)
             Row(modifier = Modifier.toggleRow(consent) { want -> scope.launch { RemoteHelp.setConsent(want).onSuccess { consent = want; msg = if (want) "On. They can ask; you still approve every time." else "Off. No one can ask." }.onFailure { msg = it.message } } }, verticalAlignment = Alignment.CenterVertically) {
                 Text("Allow my family to ask", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                 Switch(checked = consent, onCheckedChange = null)
@@ -164,7 +164,7 @@ fun RemoteHelpScreen() {
             val shz = app.vigil.security.remote.RemoteInput
             if (Edition.FULL) when {
                 shz.shizukuGranted() -> Text("✓ Full control ready through Shizuku.", style = MaterialTheme.typography.bodySmall)
-                shz.shizukuRunning() -> OutlinedButton({ shz.requestShizuku() }) { Text("Allow Vigil in Shizuku (full control)") }
+                shz.shizukuRunning() -> OutlinedButton({ shz.requestShizuku() }) { Text("Allow ShieldLark in Shizuku (full control)") }
                 shz.shizukuInstalled(ctx) -> Text("Shizuku is installed but not running. Open Shizuku and tap Start to enable full control.", style = MaterialTheme.typography.bodySmall)
                 else -> OutlinedButton({
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -173,7 +173,7 @@ fun RemoteHelpScreen() {
             // 3. Accessibility: sideloaded build only
             if (!BuildConfig.PLAY_BUILD) {
                 if (controlOn) Text("✓ Full control ready through Accessibility.", style = MaterialTheme.typography.bodySmall)
-                else OutlinedButton({ app.vigil.security.core.A11y.open(ctx, app.vigil.security.remote.RemoteControlService::class.java) }) { Text("Or: turn on Vigil Remote Help in Accessibility") }
+                else OutlinedButton({ app.vigil.security.core.A11y.open(ctx, app.vigil.security.remote.RemoteControlService::class.java) }) { Text("Or: turn on ShieldLark Remote Help in Accessibility") }
             }
             Text("Every option only works during a session you approve, and ends when you tap Stop.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -213,9 +213,9 @@ fun RemoteHelpScreen() {
                 "A notice with a Stop button stays on this phone the whole time it's connected. Each approval ends after 30 days unless you confirm it again here.", style = MaterialTheme.typography.bodySmall)
             val ready = app.vigil.security.remote.UnattendedStream.supported()
             if (!ready) Text(if (android.os.Build.VERSION.SDK_INT < 30) "Needs Android 11 or newer on this phone."
-                else "First turn on \"Vigil Remote Help\" in Accessibility (button above). That's how Vigil sees and taps the screen when no one is here.",
+                else "First turn on \"ShieldLark Remote Help\" in Accessibility (button above). That's how ShieldLark sees and taps the screen when no one is here.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            if (list.isEmpty()) Text("No other phones in your Vigil family yet. Add your other phone to your family first.", style = MaterialTheme.typography.bodySmall)
+            if (list.isEmpty()) Text("No other phones in your ShieldLark family yet. Add your other phone to your family first.", style = MaterialTheme.typography.bodySmall)
             list.forEach { d ->
                 val now = System.currentTimeMillis()
                 // What THIS phone holds for the helper. [stored] may have run out; [here] is in force right now.

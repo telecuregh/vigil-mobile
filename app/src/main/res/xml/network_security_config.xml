@@ -6,6 +6,7 @@
         <trust-anchors><certificates src="system" /></trust-anchors>
     </base-config>
     <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">shieldlark.holysteps.org</domain>
         <domain includeSubdomains="false">vigil.holysteps.org</domain>
         <domain includeSubdomains="false">vigil.getonthejob.com</domain>
         <trust-anchors><certificates src="system" /></trust-anchors>

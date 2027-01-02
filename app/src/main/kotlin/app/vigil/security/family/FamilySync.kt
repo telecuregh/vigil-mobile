@@ -9,8 +9,7 @@ import kotlinx.serialization.json.*
  * Connects the Family Location map to the real family group on the Vigil server:
  *  - pulls the latest position of every family member who shares location (so the map and the
  *    "who is at Home / School" view show other phones, not just this one);
- *  - copies this phone's geofences to the family so the server can alert everyone when someone
- *    arrives or leaves, even while this phone is idle.
+ *  - shared zones are managed separately by family and remote ID, never by label or proximity.
  * Members are identified by their family device id ("dev-<id>"), so repeated pulls update one entry.
  */
 object FamilySync {
@@ -74,8 +73,8 @@ object FamilySync {
                     o["live_until"]?.jsonPrimitive?.longOrNull?.let { liveUntil.value = liveUntil.value + (memberId to it) }
                     val phone = o["phone"]?.jsonPrimitive?.contentOrNull.orEmpty()
                     val existing = FamilyLocationStore.getMember(memberId)
-                    if (existing == null) FamilyLocationStore.addMember(FamilyMember(id = memberId, name = name, phone = phone, sharingConsent = true))
-                    else if (existing.name != name || existing.phone != phone) FamilyLocationStore.updateMember(existing.copy(name = name, phone = phone))
+                    if (existing == null) FamilyLocationStore.addMember(FamilyMember(id = memberId, name = name, phone = phone, sharingConsent = false))
+                    else if (existing.name != name || existing.phone != phone || existing.sharingConsent) FamilyLocationStore.updateMember(existing.copy(name = name, phone = phone, sharingConsent = false))
                     val last = FamilyLocationStore.getLatestLocation(memberId)
                     if (last == null || ts > last.timestamp) {
                         val far = last == null || kotlin.math.abs(last.latitude - lat) + kotlin.math.abs(last.longitude - lon) > 0.0005
@@ -83,38 +82,46 @@ object FamilySync {
                         val p = LocationPoint(memberId = memberId, latitude = lat, longitude = lon,
                             accuracy = o["accuracy_m"]?.jsonPrimitive?.floatOrNull ?: 0f, address = addr, timestamp = ts)
                         FamilyLocationStore.insertLocation(p)
-                        // Updates the "inside Home / School" view; the server sends the arrive/leave alerts.
-                        GeofenceManager.checkLocation(ctx, p, notify = false)
+                        // Only a shared copy is evaluated by the server. Local zones must notify here.
+                        GeofenceManager.checkLocation(ctx, p, notify = true)
                     }
                 }
             }
         } catch (t: Throwable) { Log.d(TAG, "pull failed: ${t.message}") }
     }
 
-    /** Copies a geofence to every family this phone administers (server alerts the whole family on crossings). */
-    fun pushGeofence(g: Geofence) {
-        if (Prefs.orgToken.isBlank()) return
-        runCatching {
-            for ((famId, admin) in familyIds()) if (admin) Caregiver.http("POST", "/api/family/$famId/geofences", buildJsonObject {
-                put("name", g.name); put("lat", g.latitude); put("lon", g.longitude); put("radiusM", g.radiusMeters.toInt().coerceAtLeast(50))
-                put("alertOnEnter", g.alertOnEnter); put("alertOnExit", g.alertOnExit)
-            })
-        }.onFailure { Log.d(TAG, "geofence push failed: ${it.message}") }
+    data class SharedZone(val id: Long, val name: String, val latitude: Double, val longitude: Double, val radius: Int) {
+        fun matches(g: Geofence) = name == g.name && latitude == g.latitude && longitude == g.longitude &&
+            radius == g.radiusMeters.toInt().coerceAtLeast(50)
+        val description get() = "$name · $latitude, $longitude · $radius m"
+    }
+    data class Audience(val id: Long, val name: String, val zones: List<SharedZone>)
+
+    fun audiences(): List<Audience> {
+        val families = Caregiver.http("GET", "/api/family/mine").jsonArray
+        return families.mapNotNull { entry ->
+            val o = entry.jsonObject
+            if (o["isOwner"]?.jsonPrimitive?.booleanOrNull != true && o["role"]?.jsonPrimitive?.contentOrNull != "admin") return@mapNotNull null
+            val id = o.getValue("id").jsonPrimitive.long
+            val zones = Caregiver.http("GET", "/api/family/$id/geofences").jsonArray.map {
+                val z = it.jsonObject
+                SharedZone(z.getValue("id").jsonPrimitive.long, z.getValue("name").jsonPrimitive.content,
+                    z.getValue("lat").jsonPrimitive.double, z.getValue("lon").jsonPrimitive.double,
+                    z.getValue("radius_m").jsonPrimitive.int)
+            }
+            Audience(id, o.getValue("name").jsonPrimitive.content, zones)
+        }
     }
 
-    /** Removes the matching server geofence (same name and spot). */
-    fun deleteGeofence(g: Geofence) {
-        if (Prefs.orgToken.isBlank()) return
-        runCatching {
-            for ((famId, admin) in familyIds()) {
-                if (!admin) continue
-                val list = Caregiver.http("GET", "/api/family/$famId/geofences") as? JsonArray ?: continue
-                list.map { it.jsonObject }.filter {
-                    it["name"]?.jsonPrimitive?.contentOrNull == g.name &&
-                        kotlin.math.abs((it["lat"]?.jsonPrimitive?.doubleOrNull ?: 0.0) - g.latitude) < 1e-4 &&
-                        kotlin.math.abs((it["lon"]?.jsonPrimitive?.doubleOrNull ?: 0.0) - g.longitude) < 1e-4
-                }.forEach { f -> f["id"]?.jsonPrimitive?.longOrNull?.let { Caregiver.http("POST", "/api/family/$famId/geofences/$it/delete") } }
-            }
-        }.onFailure { Log.d(TAG, "geofence delete failed: ${it.message}") }
+    fun publish(familyId: Long, g: Geofence): Long {
+        val response = Caregiver.http("POST", "/api/family/$familyId/geofences", buildJsonObject {
+            put("name", g.name); put("lat", g.latitude); put("lon", g.longitude); put("radiusM", g.radiusMeters.toInt().coerceAtLeast(50))
+            put("alertOnEnter", g.alertOnEnter); put("alertOnExit", g.alertOnExit)
+        })
+        return response.jsonObject.getValue("id").jsonPrimitive.long
+    }
+
+    fun unpublish(familyId: Long, zoneId: Long) {
+        Caregiver.http("POST", "/api/family/$familyId/geofences/$zoneId/delete")
     }
 }

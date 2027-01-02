@@ -39,7 +39,7 @@ object VaultCrypto {
     private const val MAX_WORK = 4L * (1L shl LOG_N) * R * P
 
     /** The file asks for more memory or time than a vault needs. The message is shown to the person. */
-    class TooHeavy : IllegalArgumentException("This backup asks this phone for much more memory or time than a Vigil backup needs. Vigil did not open it.")
+    class TooHeavy : IllegalArgumentException("This backup asks this phone for much more memory or time than a ShieldLark backup needs. ShieldLark did not open it.")
 
     data class Header(val logN: Int, val r: Int, val p: Int, val salt: ByteArray, val iv: ByteArray, val headerLen: Int)
 
@@ -47,7 +47,7 @@ object VaultCrypto {
         require(blob.size > 4 + 2 + 3 + 32 + 12 + 16) { "Vault file too short" }
         val bb = ByteBuffer.wrap(blob)
         val magic = ByteArray(4).also { bb.get(it) }
-        require(String(magic) == MAGIC) { "Not a Vigil vault file" }
+        require(String(magic) == MAGIC) { "Not a ShieldLark vault file" }
         require(bb.short.toInt() == 1) { "Unsupported vault version" }
         val logN = bb.get().toInt() and 0xFF; val r = bb.get().toInt() and 0xFF; val p = bb.get().toInt() and 0xFF
         // Bound the KDF cost taken from the (untrusted, importable) header so a crafted file cannot exhaust memory/CPU.

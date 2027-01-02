@@ -10,7 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -31,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,33 +38,40 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.vigil.security.core.EventKind
-import app.vigil.security.core.Feedback
 import app.vigil.security.core.SecurityEvent
 import androidx.compose.runtime.*
 import app.vigil.security.core.Severity
+import app.vigil.security.core.isThreat
 import app.vigil.security.ui.theme.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-// ---- SectionCard: subtle border, slight elevation ----
+// Preserve reading width on narrow phones and with enlarged text.
+@Composable
+private fun needsReadingWidth() = largeText() || LocalConfiguration.current.screenWidthDp < 380
+
+private val panelShape = RoundedCornerShape(16.dp)
+
+// ---- SectionCard ----
 @Composable
 fun SectionCard(
     title: String? = null,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val compact = needsReadingWidth()
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .border(1.dp, borderColor, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        modifier = modifier.fillMaxWidth(),
+        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            Modifier.padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             title?.let {
                 Text(
                     it,
@@ -79,7 +86,7 @@ fun SectionCard(
     }
 }
 
-// ---- SeverityChip: icon + text, pill shape ----
+// ---- SeverityChip: short labelled status ----
 @Composable
 fun SeverityChip(sev: Severity, text: String = sev.label()) {
     val chipColor = sev.color()
@@ -89,19 +96,12 @@ fun SeverityChip(sev: Severity, text: String = sev.label()) {
         contentColor = chipColor,
         modifier = Modifier.heightIn(min = 28.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(chipColor),
-            )
-            Text(text, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp)
-        }
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -114,7 +114,7 @@ fun ScoreBar(score: Float, sev: Severity) {
             horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.fillMaxWidth()) {
             Text(
-                "Risk ${(score * 100).toInt()}%",
+                tr("Risk score") + " " + (score * 100).toInt().coerceIn(0, 100) + "/100",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = barColor,
@@ -149,6 +149,7 @@ fun ScoreBar(score: Float, sev: Severity) {
 fun EventRow(e: SecurityEvent, onClick: (() -> Unit)? = null, onDismiss: (() -> Unit)? = null) {
     var open by remember(e.id) { mutableStateOf(false) }
     if (open) EventDetailDialog(e) { open = false }
+    val stackStatus = needsReadingWidth() || onDismiss != null
     Column {
         Row(
             Modifier
@@ -157,19 +158,11 @@ fun EventRow(e: SecurityEvent, onClick: (() -> Unit)? = null, onDismiss: (() -> 
                 .padding(vertical = 6.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            // Severity accent bar
-            Box(
-                Modifier
-                    .width(3.dp)
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(e.severity.color()),
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (stackStatus) SeverityChip(e.severity)
                 Text(
                     e.title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = roomyLines(2),
                     overflow = TextOverflow.Ellipsis,
@@ -180,20 +173,22 @@ fun EventRow(e: SecurityEvent, onClick: (() -> Unit)? = null, onDismiss: (() -> 
                         shownDetail(e),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = roomyLines(3),
+                        maxLines = roomyLines(if (e.severity >= Severity.HIGH) 3 else 2),
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Text(
+                    (if (e.isThreat && e.severity >= Severity.MEDIUM && !e.title.contains(e.basis.label)) tr(e.basis.label) + " · " else "") +
                     (if (e.source.isNotBlank()) e.source + " · " else "") +
                         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(e.ts)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (largeText()) SeverityChip(e.severity)
             }
-            Spacer(Modifier.width(8.dp))
-            if (!largeText()) SeverityChip(e.severity)
+            if (!stackStatus) {
+                Spacer(Modifier.width(8.dp))
+                SeverityChip(e.severity)
+            }
             if (onDismiss != null) {
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Filled.Close, contentDescription = "Dismiss", modifier = Modifier.size(16.dp))
@@ -201,26 +196,9 @@ fun EventRow(e: SecurityEvent, onClick: (() -> Unit)? = null, onDismiss: (() -> 
             }
         }
         if (e.kind in setOf(EventKind.SMS, EventKind.MESSAGE, EventKind.EMAIL) && e.detail.isNotBlank() && e.severity >= Severity.MEDIUM) {
-            var done by remember(e.id) { mutableStateOf<Int?>(null) }
-            val feedbackScope = rememberCoroutineScope()
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.padding(start = 15.dp),
-            ) {
-                if (done == null) {
-                    TextButton(onClick = { feedbackScope.launch(Dispatchers.IO) { Feedback.report(1, e.kind.name, e.source, e.detail, e.score) }; done = 1 }) { Text("Report scam", fontSize = 12.sp) }
-                    TextButton(onClick = { feedbackScope.launch(Dispatchers.IO) { Feedback.report(0, e.kind.name, e.source, e.detail, e.score) }; done = 0 }) { Text("Not a scam", fontSize = 12.sp) }
-                } else {
-                    Text(
-                        if (done == 1) "Reported — sender & similar messages will be flagged"
-                        else "Marked safe — sender & similar messages trusted",
-                        modifier = Modifier.announced(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    done?.let { HelpVigilLearn(it, e.kind.name, e.detail) }
-                }
-            }
+            FeedbackActions(e, e.detail)
+        } else if (e.kind in setOf(EventKind.CALL, EventKind.LINK) && e.severity >= Severity.MEDIUM && app.vigil.security.core.EventLog.TAG_READ_ON_SCREEN !in e.tags) {
+            CommunityReportButton(e.kind, e.source)
         }
     }
 }
@@ -240,48 +218,19 @@ fun StatusTile(
         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
     )
     val tileContent: @Composable ColumnScope.() -> Unit = {
-        Row(Modifier.fillMaxWidth()) {
-            // Left accent bar
-            Box(
-                Modifier
-                    .width(3.dp)
-                    .fillMaxHeight()
-                    .background(accentColor),
-            )
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (icon != null) {
-                        Icon(
-                            icon,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = accentColor,
-                        )
-                    }
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                Text(
-                    detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = roomyLines(2),
-                )
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = accentColor)
+                Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Text(detail, style = MaterialTheme.typography.titleMedium, color = accentColor)
         }
     }
     // Only clickable when the caller actually supplies an action (no dead ripple)
     if (onClick != null) {
-        Card(modifier = modifier, shape = RoundedCornerShape(16.dp), onClick = onClick, colors = tileColors, elevation = CardDefaults.cardElevation(defaultElevation = 1.dp), content = tileContent)
+        Card(modifier = modifier, shape = panelShape, onClick = onClick, colors = tileColors, elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), content = tileContent)
     } else {
-        Card(modifier = modifier, shape = RoundedCornerShape(16.dp), colors = tileColors, elevation = CardDefaults.cardElevation(defaultElevation = 1.dp), content = tileContent)
+        Card(modifier = modifier, shape = panelShape, colors = tileColors, elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), content = tileContent)
     }
 }
 
@@ -294,57 +243,34 @@ fun FeatureCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val compact = needsReadingWidth()
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        shape = panelShape,
         onClick = onClick,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
+            if (!compact) Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                Icon(icon, contentDescription = null, modifier = Modifier.padding(9.dp).size(22.dp), tint = MaterialTheme.colorScheme.primary)
             }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                if (subtitle.isNotBlank()) Text(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = roomyLines(1),
+                    maxLines = roomyLines(2),
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Icon(
-                Icons.Filled.ChevronRight,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Icon(Icons.Filled.ChevronRight, contentDescription = null, modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -360,44 +286,26 @@ fun FeatureToggleRow(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
+    val compact = needsReadingWidth()
+    Column(
+        modifier.fillMaxWidth()
             .toggleRow(checked, enabled, onChange = onCheckedChange)
             .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!compact) Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp),
+                tint = if (checked && enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
+                title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                 color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = roomyLines(2),
-                overflow = TextOverflow.Ellipsis,
-            )
+            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
         }
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        // Keep permission and data-sharing explanations readable before the switch is used.
+        if (subtitle.isNotBlank()) Text(
+            subtitle, modifier = Modifier.padding(start = if (compact) 0.dp else 30.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -488,7 +396,7 @@ fun QuickActionButton(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            maxLines = roomyLines(1),
+            maxLines = roomyLines(2),
         )
     }
 }
@@ -505,7 +413,7 @@ fun Bullet(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVaria
 @androidx.compose.runtime.Composable
 fun SettingsGate(content: @androidx.compose.runtime.Composable () -> Unit) {
     val r by app.vigil.security.behavioral.TrustManager.restrictions.collectAsState()
-    if (r?.canAccessSettings == false) TrustedUserBlocked("Vigil's settings", r!!.name) else content()
+    if (r?.canAccessSettings == false) TrustedUserBlocked("ShieldLark's settings", r!!.name) else content()
 }
 
 /** Shown instead of a screen a trusted user may not open. The owner proves who they are with the phone's own lock. */
@@ -519,7 +427,7 @@ fun TrustedUserBlocked(what: String, who: String) {
     ) {
         app.vigil.security.i18n.Text("$who can't open $what", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
         androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(8.dp))
-        app.vigil.security.i18n.Text("Vigil recognized $who from how the phone is being used. The owner can unlock it with the phone's fingerprint, face or screen lock.",
+        app.vigil.security.i18n.Text("ShieldLark recognized $who from how the phone is being used. The owner can unlock it with the phone's fingerprint, face or screen lock.",
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(16.dp))
         androidx.compose.material3.Button(onClick = {

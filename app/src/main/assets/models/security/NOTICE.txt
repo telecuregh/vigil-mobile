@@ -1,0 +1,68 @@
+ShieldLark on-device supporting signals
+
+File byte histograms and labels from EMBER2024, Joyce et al.
+https://huggingface.co/datasets/joyce8/EMBER2024
+Apache-2.0. See ../Apache-2.0.txt. Aggregated byte distributions only.
+
+Domain shapes from the Majestic Million, by Majestic, CC BY 3.0
+https://majestic.com/reports/majestic-million
+https://creativecommons.org/licenses/by/3.0/
+and Phishing.Database, https://github.com/Phishing-Database/Phishing.Database
+The inputs were deduplicated, grouped by related site and converted to counts.
+
+Message indicators derived from the following sources
+T. Almeida and J. Hidalgo, SMS Spam Collection, UCI, 2011, CC BY 4.0
+https://doi.org/10.24432/C5CC84
+José Nazario, phishing archives 2017–2025, CC BY 4.0
+https://monkey.org/~jose/phishing/README.txt
+https://creativecommons.org/licenses/by/4.0/
+NCSU SMS Phishing Dataset https://github.com/wspr-ncsu/sms-phishing
+Apache SpamAssassin Public Corpus https://spamassassin.apache.org/old/publiccorpus/
+Only aggregate indicators are used. No message text, sender identities, files,
+URLs or screenshots are included in the trained trees. No endorsement implied.
+
+MIT License
+
+Copyright (c) 2018-2026 Mitchell Krog - @mitchellkrogza
+Copyright (c) 2018-2026 Nissar Chababy - @funilrys
+Copyright (c) 2018-2026 Phishing.Database Contributors - @Phishing-Database
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+MIT License
+
+Copyright (c) 2023 wspr-ncsu
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

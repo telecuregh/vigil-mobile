@@ -187,14 +187,14 @@ object RemoteHelpRules {
         val a = list.firstOrNull { it.helperId == helperId }
             ?: return UnattendedDecision(false, false, "This phone was not approved here. Open Remote help on this phone and switch it on.")
         if (!a.validAt(now)) return UnattendedDecision(false, false, "The approval for this phone is more than $APPROVAL_DAYS days old. Open Remote help on this phone and confirm it again.")
-        if (!canShowNotice) return UnattendedDecision(false, false, "Vigil's notifications are off, so it could not show that someone is connected. Turn notifications on for Vigil.")
+        if (!canShowNotice) return UnattendedDecision(false, false, "ShieldLark's notifications are off, so it could not show that someone is connected. Turn notifications on for ShieldLark.")
         if (!alertsChannelOn) return UnattendedDecision(false, false, NOTICE_CHANNEL_OFF)
         return UnattendedDecision(true, serverControl && a.control, null)
     }
 
     // ---- unattended access: the "someone is connected" notice ----------------------------------------------------------
-    private const val NOTICE_CHANNEL_OFF = "Vigil's \"Security alerts\" notifications are off, so it could not show that someone is connected. " +
-        "Turn them on in Settings > Apps > Vigil > Notifications."
+    private const val NOTICE_CHANNEL_OFF = "ShieldLark's \"Security alerts\" notifications are off, so it could not show that someone is connected. " +
+        "Turn them on in Settings > Apps > ShieldLark > Notifications."
 
     enum class NoticeStep { CONTINUE, POST_AGAIN, END }
     /** [why] is set when the session must end, in words the owner reads in the activity log. */
@@ -209,15 +209,15 @@ object RemoteHelpRules {
      * [postedAgainBefore] = whether this session already had to put its notice back once.
      */
     fun checkNotice(notificationsOn: Boolean, alertsChannelOn: Boolean, noticeShowing: Boolean, postedAgainBefore: Boolean): NoticeCheck = when {
-        !notificationsOn -> NoticeCheck(NoticeStep.END, "Vigil's notifications were switched off, so the notice that someone is connected could not stay up. Vigil ended the connection.")
-        !alertsChannelOn -> NoticeCheck(NoticeStep.END, "Vigil's \"Security alerts\" notifications were switched off, so the notice that someone is connected could not stay up. Vigil ended the connection.")
+        !notificationsOn -> NoticeCheck(NoticeStep.END, "ShieldLark's notifications were switched off, so the notice that someone is connected could not stay up. ShieldLark ended the connection.")
+        !alertsChannelOn -> NoticeCheck(NoticeStep.END, "ShieldLark's \"Security alerts\" notifications were switched off, so the notice that someone is connected could not stay up. ShieldLark ended the connection.")
         noticeShowing -> NoticeCheck(NoticeStep.CONTINUE)
         !postedAgainBefore -> NoticeCheck(NoticeStep.POST_AGAIN)
-        else -> NoticeCheck(NoticeStep.END, "The notice that someone is connected was removed from this phone twice, so Vigil ended the connection.")
+        else -> NoticeCheck(NoticeStep.END, "The notice that someone is connected was removed from this phone twice, so ShieldLark ended the connection.")
     }
 
     /** Why a session ends when its notice could not be put on screen at all (asked for, but Android never showed it). */
-    const val NOTICE_NEVER_SHOWN = "Android did not show the notice that someone is connected, so Vigil ended the connection."
+    const val NOTICE_NEVER_SHOWN = "Android did not show the notice that someone is connected, so ShieldLark ended the connection."
 
     // ---- unattended access: the level shown and confirmed on the Remote help screen -----------------------------------
     /**

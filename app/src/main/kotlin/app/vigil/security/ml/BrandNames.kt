@@ -46,22 +46,27 @@ object BrandNames {
 
     /** "chase-online.org", "app-target.com", "kraken.service-5uvp.shop": the brand with nothing but a filler word beside it. */
     private fun alone(brand: String, site: List<String>, sub: List<String>) =
-        (site.size == 2 && brand in site && site.any { it in COMPANY }) || (sub.lastOrNull() == brand && site.first() in COMPANY)
+        (site.size == 2 && brand in site && site.any { it in COMPANY }) || (sub.lastOrNull() == brand && site.firstOrNull() in COMPANY)
 
     /** True when the address uses the name of a brand it does not belong to. The caller has already let the real sites through. */
     fun imitated(p: UrlFeaturizer.Parsed): Boolean {
-        val label = p.reg.substringBefore('.')
-        val site = words(label); val sub = words(p.sub)
+        // A shared service's own domain neither vouches for a tenant nor
+        // impersonates its provider. Judge the tenant-controlled labels.
+        val service = UrlFeaturizer.hostingSuffix(p.host)
+        if (p.host == service) return false
+        val label = if (service == null) p.reg.substringBefore('.') else ""
+        val prefix = if (service == null) p.sub else p.host.removeSuffix(".$service")
+        val site = words(label); val sub = words(prefix)
         val bait = (site + sub).any { it in BAIT }
         val asks = p.tld in UrlFeaturizer.BAD_TLDS || (p.path + "?" + p.query).lowercase().let { t -> UrlFeaturizer.SENSITIVE.any { it in t } || words(t).any { it in BAIT } }
-        if (LONG_NAMES.any { it != label && (it in label || it in p.sub) }) return true
+        if (LONG_NAMES.any { it != label && (it in label || it in prefix) }) return true
         return UrlFeaturizer.BRANDS.any { b ->
             when {
                 b == label -> false                                   // the brand's own name under another ending: judged by the other signs
                 b in INSIDE_WORDS -> (site + sub).any { it == b || glued(b, it) } || (asks && numbered(b, label))
-                b !in EVERYDAY -> UrlFeaturizer.brandIn(b, label) || UrlFeaturizer.brandIn(b, p.sub)
+                b !in EVERYDAY -> UrlFeaturizer.brandIn(b, label) || UrlFeaturizer.brandIn(b, prefix)
                 // "apple.com.example.top" spells the real address out.
-                "$b.com" == p.sub || p.sub.startsWith("$b.com.") || ".$b.com" in p.sub -> true
+                "$b.com" == prefix || prefix.startsWith("$b.com.") || ".$b.com" in prefix -> true
                 else -> (site + sub).any { glued(b, it) } || ((b in site || b in sub) && bait) || (asks && (alone(b, site, sub) || (b.length > 4 && numbered(b, label))))
             }
         }

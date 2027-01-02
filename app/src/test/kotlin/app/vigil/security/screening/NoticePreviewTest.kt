@@ -5,6 +5,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NoticePreviewTest {
+    @org.junit.Test fun previewSourcesReflectPlanTogglesPermissionsAndConnection() {
+        for (bits in 0..127) {
+            fun yes(bit: Int) = bits and bit != 0
+            val s = app.vigil.security.ui.screens.PreviewSources.available(
+                yes(1), yes(2), yes(4), yes(8), yes(16), yes(32), yes(64))
+            val ready = bits and 28 == 28
+            org.junit.Assert.assertEquals(yes(1) && yes(2), s.sms)
+            org.junit.Assert.assertEquals(ready && yes(1), s.texting)
+            org.junit.Assert.assertEquals(ready && yes(32), s.chat)
+            org.junit.Assert.assertEquals(ready && yes(64), s.email)
+        }
+    }
+
     @Test fun genericLabelsAreNotMessages() {
         for (body in listOf("New message", "New message.", "You have 3 new messages", "New notification",
             "Content hidden", "Unlock to view message", "New\u200B message", "Tap to read", "1 unread message"))

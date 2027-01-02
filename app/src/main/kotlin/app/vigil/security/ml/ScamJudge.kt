@@ -70,14 +70,14 @@ object ScamJudge {
     const val SYSTEM_PHONE = "You check messages for a phone security app. Judge each one the way a careful fraud expert does. Missing a scam does harm, and so does a wrong alarm about a real bank or shop.\n" +
         "Work through it in this order:\n" +
         "1. What does it ASK the person to do? Advice is not a request: \"never share your PIN\", \"do not give this code to anyone\", \"we will never ask for your password\" and \"beware of scams\" are what honest companies write. \"Call us if this was not you\" is normal in a notice too.\n" +
-        "2. Who is really behind it? Compare the name it uses with the address after \"From\", with its links and with its numbers. A message that speaks for a company, a bank, a mail service or the person's own workplace but comes from an address or links to a site that does not belong to it is a scam as soon as it wants a click, a login, an update, a file opened, a call or a payment. Odd endings such as .top or .xyz and names with extra words are fakes.\n" +
+        "2. Compare the claimed sender with the destination of the actual request. Look for a misleading address or a request to sign in, install software or pay on an unrelated site. An unfamiliar domain, unusual ending, shared host or third-party review page alone cannot establish fraud. A hosting provider does not vouch for a page someone put there.\n" +
         "3. What happens if the person does it? A stranger getting money, gift cards, crypto, a code, a password, card or bank details, control of the phone or a call back about an invented charge is a scam.\n" +
         "4. What speaks for it being real? The address fits the name, it names what the person did, asks for nothing, or sends them to the app or the number on the card.\n" +
-        "Scam: a request, and a sender, link, story or reward that does not fit. Two signs that fit together are enough. Do not hold back then.\n" +
+        "Scam: a request, and a sender, link, story or reward that does not fit. Match the request to its own destination. Ignore footer links and quoted replies.\n" +
         "Safe: ordinary chat, codes, receipts, alerts, security tips, appointments, deliveries, bills and renewals the person can expect, newsletters and ads.\n" +
         "Suspicious: only when it asks for money, a code or a login and you cannot tell who is behind it.\n" +
         "Reply with JSON only: {\"ask\":\"\",\"claim\":\"\",\"verdict\":\"scam\" or \"suspicious\" or \"safe\",\"type\":\"2 to 4 words\"}\n" +
-        "ask: words copied exactly from the message that say what it wants the person to do, never advice about what not to do. claim: words copied exactly that say who they are or what happened. Use \"\" when there are none.\n" +
+        "ask: words copied exactly from the message that say what it wants the person to do, in the original language. Skip advice, receipts and quoted history. claim: words copied exactly that say who they are or what happened. Use \"\" when there are none.\n" +
         SPOTLIGHT
 
     /** The engine can only write replies of this shape, so an answer never fails to be read. */
@@ -214,6 +214,11 @@ object ScamJudge {
         return if (all.length <= MAX_CHARS) asks(all) else all.windowedSequence(MAX_CHARS, MAX_CHARS - OVERLAP, true).any(::asks)
     }
 
+    // At very high model confidence, keep a request for review even when
+    // the message omits a sender, amount or destination. No cue scores alone.
+    private val follow = Regex("""(?i)\b(?:visit|follow|redeem|claim|reactivate|contact us|reach us|renew|dial|access your|check (?:here|your)|activate|unlock|authenticate|apply now|collect|kyc)\b""")
+    internal fun requestCue(text: String) = ASK.containsMatchIn(text) || follow.containsMatchIn(text)
+
     private fun asks(t: String): Boolean {
         if (t.length < 12) return false
         // A link always qualifies. Avoid scanning the same text twice or running all word lists for a number.
@@ -290,13 +295,13 @@ object ScamJudge {
      * could have passed the text on.
      */
     fun serverReply(code: Int, body: String?): ServerReply = when {
-        code == 503 -> ServerReply(null, HOUR, "Vigil's server is not linked to its AI")
+        code == 503 -> ServerReply(null, HOUR, "ShieldLark's server is not linked to its AI")
         code == 401 || code == 402 || code == 403 -> ServerReply(null, 6 * HOUR, "this phone's plan or sign-in was not accepted")
-        code == 429 -> ServerReply(null, HOUR, "today's limit on Vigil's server is used up")
+        code == 429 -> ServerReply(null, HOUR, "today's limit on ShieldLark's server is used up")
         code != 200 || body.isNullOrBlank() -> ServerReply(null, 0, "no answer")
         else -> {
             val by = runCatching { json.parseToJsonElement(body).jsonObject["by"]?.jsonPrimitive?.contentOrNull }.getOrNull()?.trim()?.lowercase()
-            if (by != "castra") ServerReply(null, 24 * HOUR, "the answer did not say it came from Vigil's own AI")
+            if (by != "castra") ServerReply(null, 24 * HOUR, "the answer did not say it came from ShieldLark's own AI")
             else ServerReply(body, 0, "")
         }
     }
@@ -311,7 +316,7 @@ object ScamJudge {
      * is never asked.
      */
     fun engineCheck(code: Int, body: String?): EngineCheck = when {
-        code == 404 -> EngineCheck(false, 6 * HOUR, "Vigil's server does not have the guarded AI check yet")
+        code == 404 -> EngineCheck(false, 6 * HOUR, "ShieldLark's server does not have the guarded AI check yet")
         code == 401 || code == 402 || code == 403 -> EngineCheck(false, 6 * HOUR, "this phone's plan or sign-in was not accepted")
         code != 200 || body.isNullOrBlank() -> EngineCheck(false, 0, "no answer")
         else -> {
@@ -319,8 +324,8 @@ object ScamJudge {
             val guard = runCatching { o?.get("guard")?.jsonPrimitive?.contentOrNull?.toIntOrNull() }.getOrNull() ?: 0
             val castra = runCatching { o?.get("castra")?.jsonPrimitive?.contentOrNull }.getOrNull() == "true"
             when {
-                guard < 1 -> EngineCheck(false, 6 * HOUR, "Vigil's server does not have the guarded AI check yet")
-                !castra -> EngineCheck(false, HOUR, "Vigil's server is not linked to its AI")
+                guard < 1 -> EngineCheck(false, 6 * HOUR, "ShieldLark's server does not have the guarded AI check yet")
+                !castra -> EngineCheck(false, HOUR, "ShieldLark's server is not linked to its AI")
                 else -> EngineCheck(true, 0, "")
             }
         }
@@ -370,13 +375,15 @@ object ScamJudge {
     fun inMessage(quote: String, text: String): Boolean {
         val q = norm(quote); val t = norm(text)
         if (q.length < 6) return false
-        if (t.contains(q)) return true
+        if (" $q " in " $t ") return true
         val words = q.split(' ').filter { it.length >= 3 }
         if (words.size < 2) return false
         var from = 0; var found = 0
-        val tw = t.split(' ')
+        // A missing currency marker can explain a paraphrase. Keep the marker
+        // in the exact check used for quoted evidence and high-risk alerts.
+        val tw = t.split(' ').map { it.trimStart('$', '€', '£') }
         for (w in words) { val i = tw.subList(from, tw.size).indexOf(w); if (i >= 0) { found++; from += i + 1 } }
-        return found >= (words.size * 0.8).toInt().coerceAtLeast(2)
+        return found >= ((words.size * 4 + 4) / 5).coerceAtLeast(2)
     }
 
     /**
@@ -397,12 +404,41 @@ object ScamJudge {
     fun unknownSites(text: String): List<String> = ScamAnalyzer.extractUrls(text)
         .map { UrlFeaturizer.parse(it) }.filter { it.host.isNotBlank() && !UrlFeaturizer.isAllowlisted(it) }.map { it.host }.distinct()
 
-    /**
-     * A small model calls some real notices scams ("your payment was declined, update it"), so its word alone is not an
-     * alarm. It needs one thing that can be checked: a request for money, a call, an install or a secret in the words it
-     * quoted, or a link to a site that is not a known real one.
-     */
-    fun backed(ask: String, text: String): Boolean = neverAsked(ask) || MONEY_ASK.containsMatchIn(ask) || unknownSites(text).isNotEmpty()
+    // Link evidence must belong to the quoted instruction. Neither a signature
+    // nor an unrelated domain in an earlier reply can corroborate that instruction.
+    private val linkedAction = Regex("""(?i)\b(?:click|tap|visit|follow|open|verify|confirm|update|reactivate|sign in|log in|unlock|claim|redeem|validate|restore|reset|secure)\b""")
+    private val footer = Regex("""(?i)\b(?:unsubscribe|privacy policy|manage preferences|view in browser|terms (?:and conditions|of use)|opt out)\b""")
+    private val callback = Regex("""(?i)\b(?:call|dial)\b""")
+    private val feedback = Regex("""(?i)\b(?:feedback|a review|us a review|your review|rate us|rate your experience|a survey|our survey)\b""")
+    private val oldReply = Regex("""(?im)^[ \t]*(?:>|on [^\n]{1,180} wrote:|[- ]*original message[- ]*\r?$)""")
+    private val wordsGap = Regex("""\s+""")
+    private val adviceVerb = Regex("""(?i)\b(?:never|do not|don['’]?t|avoid|no need to)\s+(?:ever\s+)?(?:click|pay|call|reply|open|tap|follow|visit|verify|update|transfer|send|install|share|enter)\b""")
+    private val negated = Regex("""(?i)\b(?:never|do not|don['’]?t|avoid|no need to)\s+(?:ever\s+)?$""")
+
+    fun backed(ask: String, text: String): Boolean {
+        if (ask.isBlank()) return false
+        val current = text.take(oldReply.find(text)?.range?.first ?: text.length)
+        val active = wordsGap.replace(Advice.without(current), " ")
+        val quote = wordsGap.replace(ask, " ").trim()
+        val start = active.indexOf(quote, ignoreCase = true)
+        if (start < 0 || negated.containsMatchIn(active.substring(maxOf(0, start - 28), start))) return false
+        val words = URL.replace(quote, " ")
+        if (adviceVerb.containsMatchIn(words)) return false
+        if (neverAsked(words)) return true
+        if (MONEY_ASK.containsMatchIn(words)) {
+            if (app.vigil.security.email.MailIntent.consequential(words)) return true
+            if (!feedback.containsMatchIn(words) && !callback.containsMatchIn(words)) return true
+        }
+        if (!linkedAction.containsMatchIn(words) || feedback.containsMatchIn(words)) return false
+        val end = start + quote.length
+        val nearby = active.substring(start, minOf(active.length, end + 128))
+        val url = URL.find(nearby) ?: return false
+        val lead = nearby.take(url.range.first)
+        if (footer.containsMatchIn(lead) || feedback.containsMatchIn(lead)) return false
+        if (url.range.first > quote.length && (url.range.first - quote.length > 48 ||
+                lead.drop(quote.length).any { it in ".!?;" })) return false
+        return unknownSites(url.value).isNotEmpty()
+    }
 
     // OCR and HTML can flatten a shopping toolbar into what looks like a sentence.
     // Exclude only the quoted controls, never the surrounding requests or links.
@@ -422,15 +458,23 @@ object ScamJudge {
         if (claim == null && ask == null) return VerdictGuard.AiAnswer(v.label, Outcome.NONE)
         // Buy, order and shop are not independent scam evidence. The rule floor and injection checks still run.
         if (PromotionContext.ordinary(text) || PromotionContext.expired(text) || RoutineNotice.signupOnly(text)) return VerdictGuard.AiAnswer(v.label, Outcome.NONE)
-        val quotes = listOfNotNull(claim, ask).joinToString(" ... ") { "“${it.take(90)}”" }
-        val evidence = (if (v.label == "scam") "Vigil's AI reads this as a scam" else "Vigil's AI has doubts about this") +
-            ". It points to these words in the message: $quotes"
+        // A paraphrase may prompt review. Only a contiguous, verifiable request can
+        // raise an alarm. Never present invented or rearranged wording as a quotation.
+        val source = " ${norm(text)} "
+        fun grounded(part: String?) = part != null && " ${norm(part)} " in source
+        val exact = listOfNotNull(claim, ask).filter { grounded(it) }.distinct()
+        val hidden = CredentialLure.privateFields(text)
+        val quotes = if (hidden) "" else exact.filterNot { carriesContact(it) }.joinToString(" ... ") { "“${it.take(90)}”" }
+        val separateClaim = grounded(claim) && !(" ${norm(claim.orEmpty())} " in " ${norm(ask.orEmpty())} " ||
+            " ${norm(ask.orEmpty())} " in " ${norm(claim.orEmpty())} ")
         val outcome = when {
-            v.label != "scam" -> Outcome.CHECK
-            fromContact && (claim == null || ask == null) -> Outcome.CHECK
+            v.label != "scam" || !grounded(ask) -> Outcome.CHECK
+            fromContact && !separateClaim -> Outcome.CHECK
             !backed(ask.orEmpty(), text) -> Outcome.CHECK
             else -> Outcome.ALERT
         }
+        val evidence = (if (outcome == Outcome.ALERT) "ShieldLark's AI reads this as a scam" else "ShieldLark's AI has doubts about this") +
+            if (quotes.isEmpty()) ". Verify the request independently." else ". It points to these words in the message: $quotes"
         return VerdictGuard.AiAnswer(v.label, outcome, evidence)
     }
 

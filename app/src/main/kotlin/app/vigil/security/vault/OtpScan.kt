@@ -40,7 +40,7 @@ object OtpScan {
 
     private const val WHERE_TO_FIND = "To add a code, open the two-step verification settings of the site you want to protect and scan the QR code it shows."
 
-    const val COUNTER_BASED_MESSAGE = "This is a counter-based code (HOTP). Counter-based codes are not supported: Vigil makes time-based codes only. " +
+    const val COUNTER_BASED_MESSAGE = "This is a counter-based code (HOTP). Counter-based codes are not supported: ShieldLark makes time-based codes only. " +
         "Check whether the site offers an \"authenticator app\" or time-based (TOTP) option and scan that QR code instead."
 
     fun read(raw: String?): Result {
@@ -72,7 +72,7 @@ object OtpScan {
         OtpUri.Problem.COUNTER_BASED -> Result.Refused(Kind.COUNTER_BASED, COUNTER_BASED_MESSAGE)
         OtpUri.Problem.UNSUPPORTED_TYPE -> Result.Refused(
             Kind.UNSUPPORTED,
-            "This setup code is of a kind Vigil does not support" + named(bad.detail) + ". Vigil makes time-based (TOTP) codes."
+            "This setup code is of a kind ShieldLark does not support" + named(bad.detail) + ". ShieldLark makes time-based (TOTP) codes."
         )
         OtpUri.Problem.NO_SECRET -> Result.Refused(
             Kind.DAMAGED,
@@ -84,11 +84,11 @@ object OtpScan {
         )
         OtpUri.Problem.UNSUPPORTED_ALGORITHM -> Result.Refused(
             Kind.UNSUPPORTED,
-            "This setup code uses a method Vigil does not support" + named(bad.detail) + ". Vigil supports SHA-1, SHA-256 and SHA-512."
+            "This setup code uses a method ShieldLark does not support" + named(bad.detail) + ". ShieldLark supports SHA-1, SHA-256 and SHA-512."
         )
         OtpUri.Problem.BAD_DIGITS -> Result.Refused(
             Kind.UNSUPPORTED,
-            "This setup code asks for a code length Vigil does not support" + named(bad.detail) + ". Vigil makes codes of 6, 7 or 8 digits."
+            "This setup code asks for a code length ShieldLark does not support" + named(bad.detail) + ". ShieldLark makes codes of 6, 7 or 8 digits."
         )
         OtpUri.Problem.BAD_PERIOD -> Result.Refused(
             Kind.DAMAGED,
@@ -103,11 +103,11 @@ object OtpScan {
         return when {
             t.startsWith("http://", true) || t.startsWith("https://", true) || t.startsWith("www.", true) -> Result.Refused(
                 Kind.WEB_LINK,
-                "This QR code is a web link, not an authenticator setup code. Vigil did not open it. $WHERE_TO_FIND"
+                "This QR code is a web link, not an authenticator setup code. ShieldLark did not open it. $WHERE_TO_FIND"
             )
             t.startsWith("WIFI:", true) -> Result.Refused(
                 Kind.WIFI,
-                "This QR code is for joining a Wi-Fi network, not an authenticator setup code. Vigil did not use it. $WHERE_TO_FIND"
+                "This QR code is for joining a Wi-Fi network, not an authenticator setup code. ShieldLark did not use it. $WHERE_TO_FIND"
             )
             else -> Result.Refused(Kind.NOT_A_SETUP_CODE, "This is not an authenticator setup code. $WHERE_TO_FIND")
         }

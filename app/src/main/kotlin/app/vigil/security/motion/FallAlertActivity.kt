@@ -49,6 +49,18 @@ fun FallCountdownOverlay(onGone: () -> Unit = {}) {
     val left by MotionWatchService.countdown.collectAsState()
     LaunchedEffect(left) { if (left == null) onGone() }
     val seconds = left ?: return
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) MotionWatchService.visiblePrompts.incrementAndGet()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) MotionWatchService.visiblePrompts.decrementAndGet()
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose {
+            owner.lifecycle.removeObserver(observer)
+            if (owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) MotionWatchService.visiblePrompts.decrementAndGet()
+        }
+    }
     val ctx = LocalContext.current
     fun send(action: String) { runCatching { ctx.startService(Intent(ctx, MotionWatchService::class.java).setAction(action)) } }
     val problem = MotionWording.fallProblem(SosManager.hasPermissions(ctx), Prefs.sosContacts.size, canShow = true)

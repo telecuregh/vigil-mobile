@@ -378,9 +378,9 @@ object Texts {
             )
             Facet.VPN -> when (item.key) {
                 Policy.VPN_LOCKDOWN -> if (why == Policy.WHY_LOCKDOWN_OWN) Words(
-                    "\"Block connections without VPN\" was turned on for Vigil's VPN",
-                    "Android now blocks all traffic that does not go through the always-on VPN, and Vigil's own VPN is the one in use.",
-                    "This is the kill switch Vigil's VPN screen recommends: nothing leaves the phone outside the VPN.",
+                    "\"Block connections without VPN\" was turned on for ShieldLark's VPN",
+                    "Android now blocks all traffic that does not go through the always-on VPN, and ShieldLark's own VPN is the one in use.",
+                    "This is the kill switch ShieldLark's VPN screen recommends: nothing leaves the phone outside the VPN.",
                     "Nothing to do. If you did not set this up yourself, check Settings > Network & internet > VPN.",
                 ) else if (item.attr(Attr.VALUE) == "on") Words(
                     "\"Block connections without VPN\" was turned on",
@@ -490,7 +490,7 @@ object Texts {
         }
         return Words(
             title,
-            "This is what it was before the change Vigil flagged. That change was undone.",
+            "This is what it was before the change ShieldLark flagged. That change was undone.",
             "Going back to what was normal on this phone gives no one new access.",
             "Nothing to do.",
         )
@@ -592,7 +592,7 @@ object Texts {
     fun memberNote(facet: Facet, change: Change, why: String): String = when {
         change == Change.REMOVED -> "removed"
         why == Policy.WHY_REVERTED -> "back to how it was"
-        why == Policy.WHY_LOCKDOWN_OWN -> "for Vigil's own VPN"
+        why == Policy.WHY_LOCKDOWN_OWN -> "for ShieldLark's own VPN"
         why == "apps.sideload" -> "from outside an app store"
         why == "apps.remote_tool" -> "remote-control app"
         why == "apps.store" -> "installed from a store"
@@ -619,9 +619,9 @@ object Texts {
         val w = words(facet, change, rating.why, old, item, changed)
         val lines = ArrayList<String>()
         val before = when (change) {
-            Change.ADDED -> "It was not there when Vigil checked before that"
-            Change.CHANGED -> "It was different when Vigil checked before that"
-            Change.REMOVED -> "It was still there when Vigil checked before that"
+            Change.ADDED -> "It was not there when ShieldLark checked before that"
+            Change.CHANGED -> "It was different when ShieldLark checked before that"
+            Change.REMOVED -> "It was still there when ShieldLark checked before that"
         }
         lines += "Noticed ${timeText(at)}." + if (since > 0) " $before (${timeText(since)})." else ""
         val installed = item.attr(Attr.INSTALLED_AT).toLongOrNull() ?: 0L
@@ -639,10 +639,10 @@ object Texts {
             val advice = "If the caller asked you to do this, do not follow their instructions."
             val minutes = (at - callEndedAt) / 60_000
             when {
-                trigger == Trigger.CALL_ENDED -> lines += "Vigil found this in the check it runs when a phone call ends. $advice"
+                trigger == Trigger.CALL_ENDED -> lines += "ShieldLark found this in the check it runs when a phone call ends. $advice"
                 callEndedAt > 0 && at >= callEndedAt && at - callEndedAt <= Policy.AFTER_CALL_WINDOW_MS ->
-                    lines += "Vigil found this ${if (minutes < 1) "less than a minute" else if (minutes == 1L) "1 minute" else "$minutes minutes"} after a phone call ended (${timeText(callEndedAt)}). $advice"
-                trigger == Trigger.AFTER_CALL -> lines += "Vigil found this a few minutes after a phone call ended. $advice"
+                    lines += "ShieldLark found this ${if (minutes < 1) "less than a minute" else if (minutes == 1L) "1 minute" else "$minutes minutes"} after a phone call ended (${timeText(callEndedAt)}). $advice"
+                trigger == Trigger.AFTER_CALL -> lines += "ShieldLark found this a few minutes after a phone call ended. $advice"
             }
         }
         if (item.pkg.isNotEmpty()) lines += "App ID: ${item.pkg}"
@@ -663,7 +663,7 @@ object Texts {
 
     fun groupDetail(facet: Facet, members: List<Member>, more: Int, review: Boolean, at: Long, since: Long, timeText: (Long) -> String): String {
         val lines = ArrayList<String>()
-        lines += "Noticed ${timeText(at)}." + if (since > 0) " Vigil's check before that was ${timeText(since)}." else ""
+        lines += "Noticed ${timeText(at)}." + if (since > 0) " ShieldLark's check before that was ${timeText(since)}." else ""
         val added = members.count { it.change == Change.ADDED }
         val removed = members.count { it.change == Change.REMOVED }
         val changed = members.count { it.change == Change.CHANGED }

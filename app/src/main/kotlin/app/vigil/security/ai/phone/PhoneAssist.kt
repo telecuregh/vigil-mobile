@@ -70,7 +70,7 @@ internal object PhoneAssist {
         }
     } catch (e: Exception) {
         CrashReporter.recordCaught("PhoneAssist", e)
-        say(PHONE, tr("Vigil could not do that on this phone."))
+        say(PHONE, tr("ShieldLark could not do that on this phone."))
     }
 
     private fun line(name: String, value: String) = tr(name) + ": " + value
@@ -88,7 +88,7 @@ internal object PhoneAssist {
     }
 
     private fun protect(c: PhoneCommand.Protect, tainted: Boolean): Answer {
-        val p = Protection.of(c.key) ?: return say(PHONE, tr("Vigil has no protection called that."))
+        val p = Protection.of(c.key) ?: return say(PHONE, tr("ShieldLark has no protection called that."))
         val name = tr(p.label)
         if (!c.on) return say(PHONE, tr("Turning protection off takes your own tap. Nothing was changed."),
             PhoneAction(ActionKind.OWN_TAP, tr("Open protection settings"), app = "guardian"), spoken = tr("Turning protection off takes your own tap on the screen. Nothing was changed."))
@@ -142,10 +142,10 @@ internal object PhoneAssist {
     }
 
     private fun unseen(ctx: Context) = buildString {
-        append(tr("Vigil cannot see:")).append(' ')
+        append(tr("ShieldLark cannot see:")).append(' ')
         append(tr("messages that never showed a notification, muted or already open chats, what you sent, and apps that are not texting or chat apps."))
         if (!ShownMessages.allowed(ctx)) append(' ').append(tr("Notification access is off, so it sees no chat apps at all."))
-        else append(' ').append(tr("Chat messages are kept only until Android closes Vigil."))
+        else append(' ').append(tr("Chat messages are kept only until Android closes ShieldLark."))
     }
 
     private fun messages(ctx: Context, c: PhoneCommand.ReadMessages): Answer {
@@ -157,10 +157,10 @@ internal object PhoneAssist {
         val all = inbox + shown
         val note = StringBuilder()
         if (!Edition.FULL) note.append(tr("This edition from Google Play cannot read stored texts.")).append(' ')
-        else if (!stored) note.append(tr("Vigil has no permission to read stored texts. Allow SMS in Android settings.")).append(' ')
+        else if (!stored) note.append(tr("ShieldLark has no permission to read stored texts. Allow SMS in Android settings.")).append(' ')
         if (!chat) note.append(tr("Chat apps need a plan with chat app alerts.")).append(' ')
         note.append(unseen(ctx))
-        val button = if (Edition.FULL && !stored) PhoneAction(ActionKind.APP_SETTINGS, tr("Open Android settings for Vigil")) else null
+        val button = if (Edition.FULL && !stored) PhoneAction(ActionKind.APP_SETTINGS, tr("Open Android settings for ShieldLark")) else null
         val found = Matching.filter(all, c.from, c.about, false, if (c.today) startOfToday() else 0L)
         if (found.isEmpty()) return say(TEXTS, tr("No matching message found.") + "\n\n" + note, button)
         val count = tr("Messages found:") + " " + found.size + (if (found.size > SHOWN) ". " + tr("Showing the newest 8 by category.") else "")
@@ -215,7 +215,7 @@ internal object PhoneAssist {
 
     private fun noContact(ctx: Context, name: String) = say(PHONE,
         if (PhoneSources.has(ctx, Manifest.permission.READ_CONTACTS)) tr("No contact found for:") + " " + name
-        else tr("Vigil has no permission to read contacts. Say the number or email address, or allow Contacts in Android settings."))
+        else tr("ShieldLark has no permission to read contacts. Say the number or email address, or allow Contacts in Android settings."))
 
     private fun dial(ctx: Context, c: PhoneCommand.Dial, tainted: Boolean): Answer = when (val w = who(ctx, c.who, false)) {
         is Who.Stop -> w.answer
@@ -297,7 +297,7 @@ internal object PhoneAssist {
         !ok -> tr("That did not work. Nothing was confirmed.")
         a.kind == ActionKind.SMS_SEND -> when (sent?.state) {
             null -> tr("You already sent these words to this number, so I did not send them again. Ask once more if you want to.")
-            SendState.QUEUED -> tr("No signal right now, so it is not sent yet. It goes once when the line is back, within two hours. You can cancel it under Texts Vigil sent.")
+            SendState.QUEUED -> tr("No signal right now, so it is not sent yet. It goes once when the line is back, within two hours. You can cancel it under Texts ShieldLark sent.")
             else -> tr("Handed to Android to send. I will tell you if it fails.")
         }
         a.kind == ActionKind.CALL -> tr("Calling.")

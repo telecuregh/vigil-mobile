@@ -34,7 +34,7 @@ class LinkTextTest {
     }
     @Test fun `honest detours stay quiet`() {
         assertEquals(SAME, judge(brand, "https://paypal.com/activity"))
-        assertEquals("a sender Vigil knows", SAME, judge(brand, "https://click.mailer-service.com/t?url=https://www.paypal.com/", clean = true, vouched = true))
+        assertEquals("a sender ShieldLark knows", SAME, judge(brand, "https://click.mailer-service.com/t?url=https://www.paypal.com/", clean = true, vouched = true))
         assertEquals("a company mail filter rewrote the link", SAME, judge(brand, "https://nam01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fwww.paypal.com%2Factivity&data=05"))
         assertEquals(SAME, judge(brand, "https://urldefense.com/v3/__https://www.paypal.com/activity__;!!a!b\$"))
         assertEquals("a small site's newsletter", DETOUR, judge("riverside-library.org", "https://click.mailer-service.com/t?url=https://riverside-library.org/news"))

@@ -1,5 +1,7 @@
 package app.vigil.security.ai.phone
 
+import app.vigil.security.traffic.openObservedConnection
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -99,7 +101,7 @@ internal object PhoneSources {
     }
 
     private fun get(url: String, token: String): JsonObject {
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = URL(url).openObservedConnection("Mail check") as HttpURLConnection
         try {
             c.setRequestProperty("Authorization", "Bearer $token")
             c.connectTimeout = 15_000

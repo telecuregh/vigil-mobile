@@ -105,8 +105,8 @@ object SpyAdvice {
      * The notification names nothing. Whoever installed the app may be looking at the screen, and the app itself may be
      * able to read notifications.
      */
-    const val NOTICE_TITLE = "Vigil has something to show you"
-    const val NOTICE_TEXT = "Open Vigil when you have a private moment."
+    const val NOTICE_TITLE = "ShieldLark has something to show you"
+    const val NOTICE_TEXT = "Open ShieldLark when you have a private moment."
 
     /** On log entries that may only be read in full inside Vigil. A watch or a notice shows [NOTICE_TITLE] for them instead. */
     const val TAG_PRIVATE = "private"

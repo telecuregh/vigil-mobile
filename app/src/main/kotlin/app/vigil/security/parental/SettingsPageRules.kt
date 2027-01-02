@@ -7,10 +7,10 @@ data class ScreenText(val text: String, val viewId: String = "", val editable: B
 data class ScreenPage(val pkg: String, val activity: String, val title: String?, val texts: List<ScreenText>)
 
 enum class VigilPage(val what: String) {
-    SETTINGS("Vigil's page in Android settings"),
-    DEVICE_ADMIN("the page that turns off Vigil's device admin"),
-    VPN("the box that disconnects Vigil's VPN"),
-    UNINSTALL("the box that uninstalls Vigil"),
+    SETTINGS("ShieldLark's page in Android settings"),
+    DEVICE_ADMIN("the page that turns off ShieldLark's device admin"),
+    VPN("the box that disconnects ShieldLark's VPN"),
+    UNINSTALL("the box that uninstalls ShieldLark"),
 }
 
 /**

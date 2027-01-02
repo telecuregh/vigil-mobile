@@ -88,4 +88,22 @@ class PersonalAiTest {
         assertFalse(summary.contains("secret"))
         assertNull(FeatureGuide.alertSummary("vpn",events,now))
     }
+
+    @Test fun routineUpdatesAreShortAndNeverInventWork() {
+        assertNull(BriefingWorker.brief(0, 0, 0, 0, 0, 0))
+        assertEquals("log", BriefingWorker.brief(0, 3, 0, 0, 0, 0)?.route)
+        assertEquals("protect", BriefingWorker.brief(0, 0, 2, 0, 0, 0)?.route)
+        assertEquals("subscriptions", BriefingWorker.brief(0, 0, 0, 0, 0, 1)?.route)
+        assertEquals("subscriptions", BriefingWorker.brief(0, 0, 0, 0, 2, 0)?.route)
+        val summary = requireNotNull(BriefingWorker.brief(0, 3, 4, 2, 3, 2))
+        assertEquals("home", summary.route)
+        assertEquals(listOf("New warnings · 3", "Subscription dates today · 2"), summary.text.lines())
+    }
+
+    @Test fun aLostProtectionPrecedesTheDigest() {
+        val alert = requireNotNull(BriefingWorker.brief(1, 8, 2, 1, 3, 4))
+        assertEquals("protect", alert.route)
+        assertEquals("Protection changed", alert.title)
+        assertFalse(alert.text.contains("Subscription"))
+    }
 }

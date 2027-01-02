@@ -1,8 +1,11 @@
 package app.vigil.security.callerid
 
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import app.vigil.security.BuildConfig
-import app.vigil.security.core.Prefs
+import app.vigil.security.screening.NumberIntel
+import app.vigil.security.screening.NumberVerdict
 import app.vigil.security.enterprise.EnterpriseClient
 import app.vigil.security.license.Licensing
 import kotlinx.coroutines.Dispatchers
@@ -25,30 +28,36 @@ data class CallerInfo(
     val category: String?,
     /** Complaints filed with the FCC about this number as an unwanted/robocall caller. */
     val fccComplaints: Int = 0,
+    val autoRejectEligible: Boolean = false,
 ) {
     val isSpam get() = spamLevel == "spam"
     val isSuspicious get() = spamLevel == "suspicious"
-    fun headline(): String = when {
-        verified -> "Verified business: ${name ?: number}"
-        name != null && isSpam -> "$name — reported as spam"
-        name != null -> name
+    fun headline() = name ?: when {
         isSpam -> "Likely spam"
-        isSuspicious -> "Possibly spam"
-        else -> localHint?.let { "Unknown · $it" } ?: "Unknown caller"
+        isSuspicious -> "Possible spam"
+        else -> "Unknown caller"
     }
-    /** Offline hint for numbers nobody has reported yet: place and line type, e.g. "Atlanta, GA · Mobile". */
-    val localHint: String? get() = CallerId.localHint(number)
-    fun detail(): String = buildList {
-        if (verified) add("Verified by Vigil" + (businessCategory?.let { " · $it" } ?: ""))
-        else if (nameSource == "community") add("Name suggested by Vigil users")
-        else if (nameSource == "carrier") add("Name from the phone network (caller ID)")
-        else if (nameSource == "contacts") add("Saved in your contacts")
-        else if (nameSource == "directory") add("Name from public business listings")
-        if (fccComplaints > 0) add("$fccComplaints FCC robocall complaint${if (fccComplaints == 1) "" else "s"}")
-        if (!verified && name == null) localHint?.let { add(it) }
+
+    fun sourceLabel(): String? = when {
+        verified -> "Verified listing"
+        nameSource == "contacts" -> "Saved contact"
+        nameSource == "carrier" -> "Carrier name"
+        nameSource == "directory" -> "Business listing"
+        nameSource == "community" -> "Community name"
+        else -> null
+    }
+
+    fun reportSummary(): String = buildList {
+        if (fccComplaints > 0) add("$fccComplaints historical FCC unwanted-call complaint${if (fccComplaints == 1) "" else "s"}")
         if (spamReports > 0) add("$spamReports spam report${if (spamReports == 1) "" else "s"}" + (category?.let { " ($it)" } ?: ""))
     }.joinToString(" · ")
+
+    fun detail(): String = listOfNotNull(businessCategory, reportSummary()).filter { it.isNotBlank() }.joinToString(" · ")
+
 }
+
+/** Keep the on-device verdict separate so directory failures and names cannot erase risk. */
+internal data class NumberReview(val info: CallerInfo, val local: NumberVerdict, val hint: String?)
 
 /**
  * Crowd-sourced caller ID. Only the number being looked up is sent — never contacts, never call history.
@@ -65,9 +74,29 @@ object CallerId {
         if (!util.isValidNumber(parsed)) "" else util.format(parsed, com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164)
     }.getOrDefault("")
 
+    // Use the SIM/network region for numbers delivered by Android, even if the UI language is different.
+    internal fun canonical(raw: String): String = norm(NumberIntel.normalize(raw)).ifBlank { norm(raw) }
+
     fun localContact(ctx: Context, raw: String): CallerInfo? {
         val name = contactName(ctx, raw) ?: return null
-        return CallerInfo(norm(raw).ifBlank { raw }, name, "contacts", false, null, "unknown", 0, null)
+        return CallerNames.resolve(canonical(raw).ifBlank { raw }, name, null, null, false)
+    }
+
+    /** No network, including when opening recent calls or answering Ask Vigil. */
+    fun known(ctx: Context, raw: String): CallerInfo? {
+        localContact(ctx, raw)?.let { return it }
+        if (!Licensing.has(Licensing.Feature.CALLER_ID)) return null
+        val number = canonical(raw)
+        return cache[number]?.takeIf { System.currentTimeMillis() - it.first in 0 until TTL_MS }?.second
+    }
+
+    internal fun review(ctx: Context, input: String): NumberReview? {
+        if (input.any { !it.isDigit() && it !in "+ ()-.\t" } || input.count { it == '+' } > 1 ||
+            ('+' in input && !input.trimStart().startsWith('+'))) return null
+        val n = canonical(input).takeIf { it.isNotEmpty() } ?: return null
+        val local = NumberIntel.assessCall(ctx, n)
+        val info = known(ctx, n) ?: CallerInfo(n, null, null, false, null, "unknown", 0, null)
+        return NumberReview(info, local, localHint(n))
     }
 
     /** Region and line type from the number itself (libphonenumber metadata bundled in the app; nothing is sent anywhere). */
@@ -102,9 +131,9 @@ object CallerId {
     private fun callRaw(path: String, body: JsonObject, ctx: Context?, timeoutMs: Int): JsonObject {
         val url = EnterpriseClient.baseUrl() + path
         require(url.startsWith("https://")) { "server URL must use https://" }
-        val c = (java.net.URL(url).openConnection() as HttpsURLConnection).apply {
+        val c = (java.net.URL(url).openObservedConnection("Caller ID") as HttpsURLConnection).apply {
             requestMethod = "POST"; connectTimeout = timeoutMs; readTimeout = timeoutMs; doOutput = true
-            setRequestProperty("Content-Type", "application/json"); setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("Content-Type", "application/json"); setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}")
             if (ctx != null) EnterpriseClient.authHeaders(ctx).forEach { (k, v) -> setRequestProperty(k, v) }
             if (path == "/api/callerid/report" && ctx != null) app.vigil.security.integrity.PlayIntegrity.headers(ctx).forEach { (k, v) -> setRequestProperty(k, v) }
         }
@@ -139,78 +168,83 @@ object CallerId {
         val okVerified = claimedVerified && verifiedStatementOk(number, o["name"]?.jsonPrimitive?.contentOrNull, biz!!)
         return CallerInfo(
             number = number,
-            name = if (claimedVerified && !okVerified) null else o["name"]?.jsonPrimitive?.contentOrNull,
+            name = if (claimedVerified && !okVerified) null else CallerNames.clean(o["name"]?.jsonPrimitive?.contentOrNull),
             nameSource = if (claimedVerified && !okVerified) null else o["nameSource"]?.jsonPrimitive?.contentOrNull,
             verified = okVerified,
             businessCategory = biz?.get("category")?.takeIf { it !is JsonNull }?.jsonPrimitive?.contentOrNull,
             spamLevel = spam?.get("level")?.jsonPrimitive?.contentOrNull ?: "unknown",
             spamReports = spam?.get("reports")?.jsonPrimitive?.intOrNull ?: 0,
             category = spam?.get("category")?.jsonPrimitive?.contentOrNull,
-            fccComplaints = spam?.get("fcc")?.jsonPrimitive?.intOrNull ?: 0,
+            fccComplaints = spam?.get("fccHistorical")?.jsonPrimitive?.intOrNull ?: spam?.get("fcc")?.jsonPrimitive?.intOrNull ?: 0,
+            autoRejectEligible = spam?.get("autoRejectEligible")?.jsonPrimitive?.booleanOrNull == true,
         )
     }
 
-    /** Looks up several numbers in one request. Cached for 6 hours; returns what it could (empty on any network failure). */
     /** True when the phone has a working internet connection (Android has checked it), so a lookup can't stall. */
     fun online(ctx: Context): Boolean = runCatching {
         val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
         cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     }.getOrDefault(false)
 
-    /** [fast] is for a ringing phone: Android gives call screening only a few seconds, so with no working internet the
-     *  lookup is skipped and the on-phone verdict is used, and otherwise it gives up after about 3 seconds. */
-    fun lookupBlocking(ctx: Context, numbers: List<String>, fast: Boolean = false): Map<String, CallerInfo> {
-        val wanted = numbers.map { norm(it) }.filter { it.length >= 7 }.distinct()
-        val out = HashMap<String, CallerInfo>()
-        val missing = ArrayList<String>()
+    /** Single-number lookup. Never call the directory for a saved number, even if its contact lacks a name. */
+    internal fun lookupBlocking(ctx: Context, number: String, fast: Boolean = false): CallerInfo? {
+        val n = canonical(number)
+        localContact(ctx, number)?.let { return it }
+        if (n.isBlank() || !Licensing.has(Licensing.Feature.CALLER_ID)) return null
+        if (NumberIntel.inContacts(ctx, n) || (n != number && NumberIntel.inContacts(ctx, number))) {
+            return CallerInfo(n, null, "contacts", false, null, "unknown", 0, null)
+        }
         val now = System.currentTimeMillis()
-        for (n in wanted) {
-            if (contactName(ctx, n) != null) continue   // a saved contact is never sent to the server
-            val hit = cache[n]; if (hit != null && now - hit.first < TTL_MS) out[n] = hit.second else missing += n
+        if (fast) {
+            cache[n]?.takeIf { now - it.first in 0 until TTL_MS }?.let { return it.second }
+            if (!online(ctx)) return null
         }
-        // Caller name lookups are a paid service (the carrier databases charge per lookup); Free uses your contacts and on-phone rules.
-        if (missing.isNotEmpty() && Licensing.has(Licensing.Feature.CALLER_ID) && (!fast || online(ctx))) runCatching {
-            val r = call("/api/callerid/lookup", buildJsonObject { put("numbers", JsonArray(missing.take(20).map { JsonPrimitive(it) })) }, ctx, if (fast) 1500 else 4000)
-            for (e in r["results"]?.jsonArray.orEmpty()) { val info = parse(e.jsonObject); if (info.number in missing) { cache[info.number] = now to info; out[info.number] = info } }
-        }
-        // Your own contacts win for the name (read on this phone only, never uploaded). Spam warnings still show.
-        for (n in wanted) {
-            val cname = contactName(ctx, n) ?: continue
-            val base = out[n] ?: CallerInfo(n, null, null, false, null, "unknown", 0, null)
-            if (!base.verified) out[n] = base.copy(name = cname, nameSource = "contacts")
-        }
-        return out
+        val response = call("/api/callerid/lookup", buildJsonObject {
+            put("numbers", JsonArray(listOf(JsonPrimitive(n))))
+        }, ctx, if (fast) 3000 else 4000)
+        val info = response["results"]?.jsonArray?.firstOrNull { it.jsonObject["number"]?.jsonPrimitive?.contentOrNull == n }
+            ?.let { parse(it.jsonObject) } ?: return null
+        if (cache.size >= 256) cache.clear()
+        if (info.name != null || info.isSpam || info.isSuspicious) cache[n] = now to info else cache.remove(n)
+        return info
     }
 
-    /** Name of this number in the phone's own contacts (needs Contacts permission). Never leaves the phone. */
+    /** Query formatted and international forms. A number-only display label isn't a person's name. */
     fun contactName(ctx: Context, number: String): String? {
-        if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return null
-        val uri = android.net.Uri.withAppendedPath(android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI, android.net.Uri.encode(number))
-        return runCatching {
-            ctx.contentResolver.query(uri, arrayOf(android.provider.ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null
+        if (number.isBlank() || androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return null
+        val normalized = NumberIntel.normalize(number)
+        for (value in listOf(normalized, number).distinct().filter { it.isNotBlank() }) {
+            val uri = android.net.Uri.withAppendedPath(android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI, android.net.Uri.encode(value))
+            runCatching {
+                val columns = arrayOf(android.provider.ContactsContract.PhoneLookup.DISPLAY_NAME, android.provider.ContactsContract.PhoneLookup.NUMBER)
+                ctx.contentResolver.query(uri, columns, null, null, null)?.use { c ->
+                    while (c.moveToNext()) {
+                        // Some Android providers return suffix matches from another country.
+                        if (NumberIntel.normalize(c.getString(1)) != normalized) continue
+                        CallerNames.clean(c.getString(0), true)?.let { return it }
+                    }
+                }
             }
-        }.getOrNull()
+        }
+        return null
     }
-
-    fun lookupBlocking(ctx: Context, number: String, fast: Boolean = false): CallerInfo? = lookupBlocking(ctx, listOf(number), fast)[norm(number)]
 
     suspend fun lookup(ctx: Context, number: String): Result<CallerInfo> = withContext(Dispatchers.IO) {
         runCatching {
             localContact(ctx, number)?.let { return@runCatching it }
-            require(norm(number).isNotBlank()) { "Enter a valid phone number including country code." }
+            require(canonical(number).isNotBlank()) { "Check the number and country code." }
             check(Licensing.has(Licensing.Feature.CALLER_ID)) { "Online caller identification requires an active eligible subscription." }
-            check(online(ctx)) { "No validated internet connection." }
-            cache.remove(norm(number))
-            lookupBlocking(ctx, number) ?: throw IllegalStateException("Could not reach the Vigil server. Check your connection.")
+            if (!online(ctx)) return@runCatching known(ctx, number) ?: error("Offline. Try again when connected.")
+            runCatching { lookupBlocking(ctx, number) }.getOrNull() ?: error("Lookup unavailable. Try again.")
         }
     }
 
     /** verdict = "spam" | "safe". A name is only accepted together with "safe" (people name numbers they actually know). */
     suspend fun report(ctx: Context, number: String, verdict: String, name: String? = null, category: String? = null): Result<CallerInfo> = withContext(Dispatchers.IO) {
         runCatching {
-            if (!Licensing.has(Licensing.Feature.CALLER_ID)) throw IllegalStateException("Sharing reports with other Vigil users is part of Vigil Premium.")
-            val n = norm(number)
+            if (!Licensing.has(Licensing.Feature.CALLER_ID)) throw IllegalStateException("Sharing reports with other ShieldLark users is part of ShieldLark Premium.")
+            val n = canonical(number)
+            require(n.isNotBlank()) { "Check the number and country code." }
             val r = call("/api/callerid/report", buildJsonObject {
                 put("number", n); put("verdict", verdict)
                 name?.takeIf { it.isNotBlank() }?.let { put("name", it.trim()) }; category?.let { put("category", it) }

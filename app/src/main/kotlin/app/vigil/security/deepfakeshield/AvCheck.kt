@@ -62,7 +62,8 @@ object AudioDecode {
             codec = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME)!!)
             codec.configure(fmt, null, null, 0); codec.start()
 
-            val limit = maxSeconds.toLong() * rate
+            require(rate in 4000..192000 && ch in 1..32 && targetRate in 4000..192000 && maxSeconds in 1..120)
+            var limit = maxSeconds * rate
             var buf = FloatArray(rate * 10); var n = 0
             val info = MediaCodec.BufferInfo()
             var inDone = false; var outDone = false; var idle = 0
@@ -84,12 +85,12 @@ object AudioDecode {
                     ob.order(ByteOrder.nativeOrder())
                     val frames: Int
                     if (floatPcm) {
-                        val fbuf = ob.asFloatBuffer(); frames = fbuf.remaining() / ch
-                        if (n + frames > buf.size) buf = buf.copyOf(maxOf(buf.size * 2, n + frames))
+                        val fbuf = ob.asFloatBuffer(); frames = minOf(fbuf.remaining() / ch, limit - n)
+                        if (n + frames > buf.size) buf = buf.copyOf(minOf(limit, maxOf(buf.size * 2, n + frames)))
                         for (f in 0 until frames) { var s = 0f; for (c in 0 until ch) s += fbuf.get(); buf[n++] = s / ch }
                     } else {
-                        val sbuf = ob.asShortBuffer(); frames = sbuf.remaining() / ch
-                        if (n + frames > buf.size) buf = buf.copyOf(maxOf(buf.size * 2, n + frames))
+                        val sbuf = ob.asShortBuffer(); frames = minOf(sbuf.remaining() / ch, limit - n)
+                        if (n + frames > buf.size) buf = buf.copyOf(minOf(limit, maxOf(buf.size * 2, n + frames)))
                         for (f in 0 until frames) { var s = 0f; for (c in 0 until ch) s += sbuf.get(); buf[n++] = s / ch / 32768f }
                     }
                     codec.releaseOutputBuffer(oi, false)
@@ -98,6 +99,8 @@ object AudioDecode {
                     val nf = codec.outputFormat
                     rate = nf.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                     ch = nf.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+                    require(rate in 4000..192000 && ch in 1..32)
+                    limit = maxSeconds * rate
                     floatPcm = nf.containsKey(MediaFormat.KEY_PCM_ENCODING) && nf.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
                 } else idle++
             }
@@ -361,32 +364,51 @@ object AudioSpoofModel {
         return ok
     }
 
-    fun check(ctx: Context, uri: Uri, hasAudio: Boolean?): AvOutcome {
-        if (hasAudio == false) return AvOutcome.NoAudio
+    internal fun review(ctx: Context, uri: Uri, hasAudio: Boolean?): VoiceEvidence {
+        if (hasAudio == false || uri.scheme != "content") return VoiceEvidence(AvOutcome.NoAudio)
+        val pcm = AudioDecode.decodeMono(ctx, uri, 16000, 120) ?: return VoiceEvidence(AvOutcome.NoAudio)
+        val listener = RequestListener()
+        try {
+            // A failed model must not suppress an independently detected coercive request.
+            val request = listener.inspect(ctx, pcm)
+            val audio = runCatching { classify(ctx, pcm) }.getOrElse { AvOutcome.Failed("Voice analysis unavailable.") }
+            return VoiceEvidence(audio, listener.heard, request)
+        } finally { listener.clear(); pcm.fill(0f) }
+    }
+
+    private fun classify(ctx: Context, samples: FloatArray): AvOutcome {
         if (!AvStore.installed(ctx, NAME)) return runCatching {
-            val pcm = AudioDecode.decodeMono(ctx, uri, 16000, 120) ?: return AvOutcome.NoAudio
+            val pcm = samples
             val span = minOf(64000, pcm.size)
             val count = (pcm.size / 64000).coerceIn(1, MAX_WINDOWS)
+            val seen = HashSet<Int>()
             val windows = (0 until count).mapNotNull { i ->
                 val start = i * (pcm.size - span) / maxOf(count - 1, 1)
-                val score = BundledMedia.speech(ctx, pcm.copyOfRange(start, start + span)) ?: return@mapNotNull null
+                val part = pcm.copyOfRange(start, start + span)
+                val score = try {
+                    if (!VoiceQuality.usable(part) || !seen.add(part.contentHashCode())) return@mapNotNull null
+                    BundledMedia.speech(ctx, part)?.takeIf { it in 0f..1f } ?: return@mapNotNull null
+                } finally { part.fill(0f) }
                 AvWindow((start + span / 2) / 16L, score)
             }
             if (windows.isEmpty()) AvOutcome.Failed("Insufficient audible speech.") else AvOutcome.Done(windows)
         }.getOrElse { AvOutcome.Failed("Voice analysis unavailable on this device.") }
         val b = bundle(ctx) ?: return AvOutcome.Failed("The installed audio model could not be loaded. It needs one audio input ([1,N] or [1,F,M]) and no video input.")
-        if (hasAudio == false) return AvOutcome.NoAudio
         return runCatching {
             val rate = b.i("sample_rate", 16000)
-            val pcm = AudioDecode.decodeMono(ctx, uri, rate, 120) ?: return AvOutcome.NoAudio
+            require(rate in 8000..48000)
+            val pcm = if (rate == 16000) samples else AudioDecode.resample(samples, samples.size, 16000, rate)
             val span = AvStore.audioSpan(b).coerceAtLeast(rate / 2)
+            if (span > pcm.size) return AvOutcome.Failed("This recording is too short for the installed model.")
+            val seen = HashSet<Int>()
             val count = (pcm.size / span).coerceIn(1, MAX_WINDOWS)
             val stride = if (count <= 1) 0 else (pcm.size - span).coerceAtLeast(0) / (count - 1)
             val fakeIndex = b.i("fake_index", 1); val output = b.s("output", "fake_prob")
             val windows = ArrayList<AvWindow>()
             for (w in 0 until count) {
                 val start = w * stride
-                if (rms(pcm, start, span) < 0.003f) continue                 // silence says nothing about a voice
+                val part = pcm.copyOfRange(start, start + span)
+                if (!seen.add(part.contentHashCode()) || !VoiceQuality.usable(AudioDecode.resample(part, span, rate, 16000))) continue
                 val audio = AvStore.audioInput(b, pcm, start) ?: continue
                 val out = Array(1) { FloatArray(b.interp.getOutputTensor(0).shape().last()) }
                 synchronized(b.interp) { b.interp.run(audio, out) }
@@ -396,9 +418,4 @@ object AudioSpoofModel {
         }.getOrElse { AvOutcome.Failed("The audio check stopped: ${it.message ?: it.javaClass.simpleName}") }
     }
 
-    private fun rms(x: FloatArray, off: Int, len: Int): Float {
-        var s = 0.0; val end = minOf(x.size, off + len)
-        for (i in off until end) s += x[i] * x[i]
-        return kotlin.math.sqrt(s / maxOf(1, end - off)).toFloat()
-    }
 }

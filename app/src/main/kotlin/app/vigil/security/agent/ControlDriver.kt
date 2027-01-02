@@ -89,10 +89,10 @@ class ControlDriver(context: Context) : ScreenDriver {
     fun tapOnly(step: AgentStep, state: ScreenState?): Boolean = ControlRules.tapOnly(step, state)
 
     override suspend fun perform(step: AgentStep, state: ScreenState?): StepResult = withContext(Dispatchers.Default) {
-        if (!Edition.FULL) return@withContext StepResult(false, "This edition of Vigil cannot control the phone.")
-        if (!ready()) return@withContext StepResult(false, "Phone control is off. Turn it on in Vigil first.")
+        if (!Edition.FULL) return@withContext StepResult(false, "This edition of ShieldLark cannot control the phone.")
+        if (!ready()) return@withContext StepResult(false, "Phone control is off. Turn it on in ShieldLark first.")
         one.withLock {
-            val service = VigilAccessibilityService.current() ?: return@withLock StepResult(false, "Phone control is off. Turn it on in Vigil first.")
+            val service = VigilAccessibilityService.current() ?: return@withLock StepResult(false, "Phone control is off. Turn it on in ShieldLark first.")
             session.step(locked())?.let { why -> finish(app, why, why); return@withLock StepResult(false, why) }
             val task = session.number
             val result = runCatching { run(service, step, state, task) }.getOrElse {
@@ -127,7 +127,7 @@ class ControlDriver(context: Context) : ScreenDriver {
         val closed = now != null && sensitive(now.screen)
         // On a sensitive screen nothing touches it. Leaving it, and the phone's own switches, do not act on it.
         val inPlace = step is AgentStep.Tap || step is AgentStep.Type || step is AgentStep.Scroll || step is AgentStep.Back
-        if (inPlace && now == null) return StepResult(false, "Vigil cannot see the screen right now, so it did nothing.")
+        if (inPlace && now == null) return StepResult(false, "ShieldLark cannot see the screen right now, so it did nothing.")
         if (inPlace && closed) return StepResult(false, SensitiveRules.message(why ?: SensitiveRules.Why.MONEY_OR_SECRET_APP))
         ControlRules.refusal(step, last?.screen?.takeIf { step is AgentStep.Tap || step is AgentStep.Type } ?: now?.screen, app.packageName)?.let { return StepResult(false, it) }
         if (!going()) return StepResult(false, ControlSession.STOPPED)
@@ -178,7 +178,7 @@ class ControlDriver(context: Context) : ScreenDriver {
     }
 
     private suspend fun tap(service: AccessibilityService, step: AgentStep.Tap, state: ScreenState?, now: Snapshot, going: () -> Boolean): StepResult {
-        val node = target(step.id, state, now) ?: return StepResult(false, "The screen changed, so Vigil did not tap. Read it again.")
+        val node = target(step.id, state, now) ?: return StepResult(false, "The screen changed, so ShieldLark did not tap. Read it again.")
         val label = last?.screen?.nodes?.getOrNull(step.id)?.label.orEmpty().take(60)
         val before = DriverScreen.signature(now)
         if (!going()) return StepResult(false, ControlSession.STOPPED)
@@ -199,10 +199,10 @@ class ControlDriver(context: Context) : ScreenDriver {
     }
 
     private suspend fun type(step: AgentStep.Type, state: ScreenState?, now: Snapshot): StepResult {
-        val node = target(step.id, state, now) ?: return StepResult(false, "The screen changed, so Vigil did not type. Read it again.")
-        if (DriverScreen.secret(node)) return StepResult(false, "Vigil never types passwords, codes or card numbers.")
+        val node = target(step.id, state, now) ?: return StepResult(false, "The screen changed, so ShieldLark did not type. Read it again.")
+        if (DriverScreen.secret(node)) return StepResult(false, "ShieldLark never types passwords, codes or card numbers.")
         val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, step.text) }
-        if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return StepResult(false, "This text box does not let Vigil type in it.")
+        if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return StepResult(false, "This text box does not let ShieldLark type in it.")
         delay(400)
         val there = node.refresh() && node.text?.toString() == step.text
         // A search box or address bar does nothing until Enter is pressed. Never in a box that writes to someone.
@@ -211,7 +211,7 @@ class ControlDriver(context: Context) : ScreenDriver {
             node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
             if (node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)) { delay(1800); return StepResult(true, "Typed the text and pressed search.") }
         }
-        return if (there) StepResult(true, "Typed the text. Nothing was sent.") else StepResult(false, "The text box does not show what Vigil typed. Please check it.")
+        return if (there) StepResult(true, "Typed the text. Nothing was sent.") else StepResult(false, "The text box does not show what ShieldLark typed. Please check it.")
     }
 
     private suspend fun scroll(service: AccessibilityService, down: Boolean, now: Snapshot): StepResult {
@@ -220,7 +220,7 @@ class ControlDriver(context: Context) : ScreenDriver {
             Rect().also { now.live[i].getBoundsInScreen(it) }.let { it.width().toLong() * it.height() }
         }
         val accepted = biggest != null && now.live[biggest].performAction(if (down) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
-        if (!accepted && !swipe(service, down, null)) return StepResult(false, "Vigil could not scroll this screen.")
+        if (!accepted && !swipe(service, down, null)) return StepResult(false, "ShieldLark could not scroll this screen.")
         delay(700)
         return if (DriverScreen.signature(DriverScreen.read(service)) != before) StepResult(true, if (down) "Scrolled down." else "Scrolled up.")
         else StepResult(false, "There is nothing more to scroll.")
@@ -257,18 +257,18 @@ class ControlDriver(context: Context) : ScreenDriver {
         val (label, pkg) = found.single()
         val intent = pm.getLaunchIntentForPackage(pkg) ?: return StepResult(false, "$label cannot be opened.")
         service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        return if (await(service) { it == pkg }) StepResult(true, "$label is open.") else StepResult(false, "Vigil asked for $label but it did not come to the front.")
+        return if (await(service) { it == pkg }) StepResult(true, "$label is open.") else StepResult(false, "ShieldLark asked for $label but it did not come to the front.")
     }
 
     private suspend fun openUrl(service: AccessibilityService, url: String): StepResult {
-        val web = ControlRules.webUrl(url) ?: return StepResult(false, "Vigil only opens web addresses.")
+        val web = ControlRules.webUrl(url) ?: return StepResult(false, "ShieldLark only opens web addresses.")
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(web)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val before = DriverScreen.signature(DriverScreen.read(service))
         if (runCatching { service.startActivity(intent) }.isFailure) return StepResult(false, "No browser could open that address.")
         delay(2500)
         val after = DriverScreen.read(service)
         return if (after != null && DriverScreen.signature(after) != before) StepResult(true, "Opened ${SensitiveRules.host(web)} in ${after.screen.app}.")
-        else StepResult(false, "Vigil could not see the page open.")
+        else StepResult(false, "ShieldLark could not see the page open.")
     }
 
     private suspend fun await(service: AccessibilityService, test: (String) -> Boolean): Boolean {

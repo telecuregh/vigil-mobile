@@ -2,7 +2,8 @@
 
 package app.vigil.security.ui.screens
 
-import androidx.compose.foundation.horizontalScroll
+import app.vigil.security.money.MoneyText
+import app.vigil.security.i18n.raw
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
@@ -53,38 +54,67 @@ internal fun SubscriptionSheet(close: () -> Unit, paste: () -> Unit, reminders: 
     }
     LaunchedEffect(Unit) { update { Subscriptions.load(ctx) } }
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-            item {
-                Text("Subscriptions", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleLarge)
-                Row(modifier = Modifier.toggleRow(detect) { Subscriptions.enable(ctx, it); detect = it }, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Detect new notices", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                    Switch(checked = detect, onCheckedChange = null)
+        var section by remember { mutableIntStateOf(0) }
+        val dated = rows.filter { it.date.isNotBlank() }
+        val undated = rows.filter { it.date.isBlank() }
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
+            Text("Subscriptions", Modifier.asHeading(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            TabRow(section, containerColor = androidx.compose.ui.graphics.Color.Transparent) {
+                listOf("Dates", "Review", "Settings").forEachIndexed { index, label ->
+                    Tab(section == index, { section = index }, text = { Text(label) })
                 }
-                Text("Uses enabled SMS screening, app notifications and connected email on this phone. Stores suggested names and dates locally. Verify notices in the provider’s app.", style = MaterialTheme.typography.bodySmall)
-                if (detect && !Prefs.notifScreening) Text("Notification screening is switched off.", color = MaterialTheme.colorScheme.error)
-                if (detect && !Prefs.smsScreening) Text("SMS screening is switched off.", color = MaterialTheme.colorScheme.error)
-                if (error.isNotEmpty()) Text(error, modifier = Modifier.announced(), color = MaterialTheme.colorScheme.error)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = paste) { Text("Paste notice") }
-                    OutlinedButton({ editing = Subscription("", "", Milestone.END, "Manual") }, enabled = !working) { Text("Add manually") }
-                    OutlinedButton({ close(); app.vigil.security.ui.EventNav.request.value = "subscriptions" }) { Text("Prices and totals") }
-                }
-                TextButton(reminders) {
-                    Text(if (BriefingWorker.enabled(ctx) && BriefingWorker.available(ctx)) "Daily reminders on · Manage" else "Set up daily reminders")
-                }
-                Text("Confirmed dates appear in your briefing during the week before they’re due. Billing and renewal dates do not prove access ends.", style = MaterialTheme.typography.bodySmall)
             }
-            if (rows.isEmpty() && !working) item { Text("No dates saved. Paste a subscription notice or enter a date.") }
-            val ordered = rows.sortedWith(compareBy<Subscription> { it.days(today) < 0 }.thenBy { it.date }.thenBy { it.service })
-            items(ordered, key = { it.id }) { row ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(if (row.confirmed) "Confirmed by you · ${row.source}" else "Review · ${row.source}", style = MaterialTheme.typography.labelMedium)
-                        Text(row.description(today), fontWeight = FontWeight.SemiBold)
-                        FlowRow {
-                            TextButton({ editing = row }, enabled = !working) { Text(if (row.confirmed) "Edit" else "Review") }
-                            TextButton({ deleting = row }, enabled = !working) { Text(if (row.confirmed) "Remove" else "Dismiss") }
+            if (error.isNotEmpty()) Text(error, modifier = Modifier.announced(), color = MaterialTheme.colorScheme.error)
+            key(section) {
+                LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 16.dp)) {
+                    if (section == 2) item {
+                        Row(modifier = Modifier.toggleRow(detect) { Subscriptions.enable(ctx, it); detect = it }, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Detect new notices", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                            Switch(checked = detect, onCheckedChange = null)
+                        }
+                        Text("Uses enabled SMS screening, app notifications and connected email on this phone. Stores suggested names and dates locally. Verify notices in the provider’s app.", style = MaterialTheme.typography.bodySmall)
+                        if (detect && !Prefs.notifScreening) Text("Notification screening is switched off.", color = MaterialTheme.colorScheme.error)
+                        if (detect && !Prefs.smsScreening) Text("SMS screening is switched off.", color = MaterialTheme.colorScheme.error)
+                        TextButton(reminders) {
+                            Text(if (BriefingWorker.enabled(ctx) && BriefingWorker.available(ctx)) "Daily reminders on · Manage" else "Set up daily reminders")
+                        }
+                        Text("Confirmed dates appear in your briefing during the week before they’re due. Billing and renewal dates do not prove access ends.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (section != 2) {
+                        item {
+                            if (section == 0 && undated.isNotEmpty()) {
+                                TextButton({ section = 1 }) { Text("Review missing dates") }
+                            }
+                            if (section == 1) Text("Check dates in the provider’s app.",
+                                style = MaterialTheme.typography.bodyMedium)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Button(onClick = paste) { Text("Paste notice") }
+                                OutlinedButton({ editing = Subscription("", "", Milestone.END, "Manual") }, enabled = !working) { Text("Add manually") }
+                                OutlinedButton({ close(); app.vigil.security.ui.EventNav.request.value = "subscriptions" }) { Text("Prices and totals") }
+                            }
+                        }
+                        val visible = if (section == 0) dated.sortedWith(compareBy<Subscription> { it.days(today) < 0 }.thenBy { it.date })
+                            else undated.sortedByDescending { it.seen }
+                        if (visible.isEmpty() && !working) item {
+                            Text(if (section == 0) "No dates saved yet." else "No undated notices to review.")
+                        }
+                        items(visible, key = { it.id }) { row ->
+                            OutlinedCard(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(raw(row.service), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text(if (row.confirmed) "Confirmed by you · ${row.source}" else "Review · ${row.source}", style = MaterialTheme.typography.labelMedium)
+                                    row.price?.let { Text(raw(MoneyText.format(it, row.currency))) }
+                                    if (row.date.isNotBlank() || row.cancelNotice || row.charged)
+                                        Text(row.description(today).removePrefix(row.service + " · "))
+                                    FlowRow {
+                                        TextButton({ editing = row }, enabled = !working) {
+                                            Text(if (row.date.isEmpty()) "Add date" else if (row.confirmed) "Edit" else "Review")
+                                        }
+                                        TextButton({ deleting = row }, enabled = !working) { Text(if (row.confirmed) "Remove" else "Dismiss") }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

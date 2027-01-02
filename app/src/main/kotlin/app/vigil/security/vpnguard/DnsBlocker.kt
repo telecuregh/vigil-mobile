@@ -154,17 +154,39 @@ object DnsBlocker {
 
     // --- Whitelist management ---
 
-    fun addToWhitelist(domain: String) {
+    @Synchronized fun addToWhitelist(domain: String) {
         whitelist.add(domain.trim().lowercase().trimEnd('.'))
         persistWhitelist()
     }
 
-    fun removeFromWhitelist(domain: String) {
+    @Synchronized fun removeFromWhitelist(domain: String) {
         whitelist.remove(domain.trim().lowercase().trimEnd('.'))
         persistWhitelist()
     }
 
     fun getWhitelist(): Set<String> = whitelist.toSet()
+
+    /** Exact host identification without counting another DNS query or changing the filtering decision. */
+    internal fun adMatch(name: String) = ads?.contains(name) == true
+    internal fun userBlocks(name: String) =
+        !DnsRules.covered(whitelist, name) && DnsRules.covered(customBlocklist, name)
+
+    /** Only a previously identified ad host may be saved here. Never remove a broader allow rule. */
+    @Synchronized internal fun blockObserved(name: String): Boolean {
+        if (!initialized || !adMatch(name) || DnsRules.covered(whitelist - name, name)) return false
+        updateConfirmed(name, true)
+        if (name in whitelist) {
+            val target = File(appContext.filesDir, "dns_whitelist.txt")
+            val tmp = File.createTempFile("dns-", ".tmp", target.parentFile)
+            try {
+                tmp.writeText((whitelist - name).joinToString("\n"))
+                java.nio.file.Files.move(tmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                whitelist.remove(name)
+            } finally { tmp.delete() }
+        }
+        return userBlocks(name)
+    }
 
     // --- Custom blocklist management ---
 

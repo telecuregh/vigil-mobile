@@ -42,16 +42,16 @@ object Conversation {
     const val MAX_QUESTIONS = 200
 
     /** An event that does not belong to the current phase is late news from a step already left behind, and is ignored. */
-    fun step(s: TalkState, e: TalkEvent, goodbye: String = "Goodbye."): Pair<TalkState, TalkAction?> {
+    fun step(s: TalkState, e: TalkEvent, goodbye: String = "Goodbye.", continuous: Boolean = true): Pair<TalkState, TalkAction?> {
         val same = s to null
         val end = TalkState() to TalkAction.End
         return when (e) {
             is TalkEvent.Start -> if (s.phase != Phase.IDLE) same else TalkState(Phase.SPEAKING, e.listenAfter) to TalkAction.Say(e.say)
             TalkEvent.Called -> if (s.phase != Phase.IDLE) same else TalkState(Phase.LISTENING, true) to TalkAction.Listen
-            TalkEvent.Begun -> if (s.phase != Phase.THINKING) same else s.copy(phase = Phase.SPEAKING, listenAfter = s.questions < MAX_QUESTIONS) to null
+            TalkEvent.Begun -> if (s.phase != Phase.THINKING) same else s.copy(phase = Phase.SPEAKING, listenAfter = continuous && s.questions < MAX_QUESTIONS) to null
             TalkEvent.Interrupt -> if (s.phase != Phase.SPEAKING && s.phase != Phase.THINKING) same
                 else s.copy(phase = Phase.LISTENING, listenAfter = true) to TalkAction.Listen
-            is TalkEvent.Resume -> if (s.phase != Phase.LISTENING) same else s.copy(phase = Phase.SPEAKING) to TalkAction.Say(e.say)
+            is TalkEvent.Resume -> if (s.phase != Phase.LISTENING) same else s.copy(phase = Phase.SPEAKING, listenAfter = s.listenAfter && (s.questions == 0 || continuous)) to TalkAction.Say(e.say)
             TalkEvent.Stop -> if (s.phase == Phase.IDLE) same else end
             TalkEvent.Spoken -> when {
                 s.phase != Phase.SPEAKING -> same
@@ -66,7 +66,7 @@ object Conversation {
             }
             TalkEvent.Silence -> if (s.phase != Phase.LISTENING) same else end
             is TalkEvent.Answered -> if (s.phase != Phase.THINKING) same
-                else s.copy(phase = Phase.SPEAKING, listenAfter = s.questions < MAX_QUESTIONS) to TalkAction.Say(e.say)
+                else s.copy(phase = Phase.SPEAKING, listenAfter = continuous && s.questions < MAX_QUESTIONS) to TalkAction.Say(e.say)
         }
     }
 
@@ -74,7 +74,7 @@ object Conversation {
         "stop", "stop listening", "stop talking", "goodbye", "good bye", "bye", "bye bye", "thats all", "that is all", "im done",
         "para", "parar", "detente", "alto", "basta", "deja de escuchar", "adios", "hasta luego", "eso es todo", "terminar", "chao",
     )
-    private val POLITE = setOf("vigil", "please", "ok", "okay", "thanks", "por", "favor", "gracias")
+    private val POLITE = setOf("shieldlark", "vigil", "please", "ok", "okay", "thanks", "por", "favor", "gracias")
 
     /** Only a whole utterance ends the talk: "how do I stop spam calls" is a question. */
     fun isGoodbye(said: String): Boolean {

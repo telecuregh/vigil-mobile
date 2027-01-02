@@ -253,8 +253,18 @@ object UrlFeaturizer {
     /** Combined for backward-compatible KNOWN_GOOD check. */
     val KNOWN_GOOD: Set<String> = TRUSTED_DOMAINS + KNOWN_DOMAINS + EXTRA_TRUSTED
 
-    /** True when the registered domain is allowlisted AND the page is not a user-published subdomain of a shared host. */
-    fun isAllowlisted(p: Parsed): Boolean = (p.reg in KNOWN_GOOD || p.reg in BrandList.sites) && !(p.host in SHARED_HOSTS || (p.reg in SHARED_HOSTS && p.host != p.reg))
+    /** Include nested hosting services even when the provider's own domain is trusted. */
+    private val sharedByLength = SHARED_HOSTS.sortedByDescending { it.length }
+    internal fun hostingSuffix(host: String): String? = sharedByLength.firstOrNull { suffix ->
+        val boundary = host.length - suffix.length - 1
+        host == suffix || (boundary >= 0 && host[boundary] == '.' && host.endsWith(suffix))
+    }
+    fun sharedHost(host: String): Boolean = hostingSuffix(host) != null
+
+    /** Keep tenants separate even while the public suffix list is loading. */
+    fun linkSite(host: String): String = if (sharedHost(host)) host else siteOf(host)
+
+    fun isAllowlisted(p: Parsed): Boolean = (p.reg in KNOWN_GOOD || p.reg in BrandList.sites) && !sharedHost(p.host)
 
     /** Whole-token match for short brand names ("att", "ups", "irs"), substring match for longer ones. */
     fun brandIn(brand: String, text: String): Boolean {
@@ -312,6 +322,7 @@ object UrlFeaturizer {
      * sites ([BrandList.sites]) count here. They never count in [reputationTier], which senders use: anyone can write a bank's address there.
      */
     fun hostReputationTier(host: String): ReputationTier {
+        if (sharedHost(host)) return ReputationTier.UNKNOWN
         val reg = registeredDomain(host)
         val directTier = reputationTier(reg).let { if (it == ReputationTier.UNKNOWN && reg in BrandList.sites) ReputationTier.KNOWN else it }
         if (directTier != ReputationTier.UNKNOWN) return directTier

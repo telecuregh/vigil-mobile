@@ -36,7 +36,7 @@ internal object ScreenAssist {
         }
     } catch (e: Exception) {
         CrashReporter.recordCaught("ScreenAssist", e)
-        Answer(SCREEN, tr("Vigil could not do that on this phone."), verbatim = true)
+        Answer(SCREEN, tr("ShieldLark could not do that on this phone."), verbatim = true)
     }
 
     private fun say(source: String, text: String, action: PhoneAction? = null, spoken: String = text, quoted: Boolean = false, route: String? = null) =
@@ -57,9 +57,9 @@ internal object ScreenAssist {
             app.vigil.security.core.A11y.isEnabled(ctx, VigilAccessibilityService::class.java)
         }.getOrNull()
         val message = when (enabled) {
-            true -> "Android has screen access enabled, but Vigil isn't connected yet. Check Vigil in Accessibility and try again."
-            false -> "Screen access is off. To let me check visible text, open Accessibility, then Installed apps, and choose Vigil."
-            null -> "Screen access isn't connected. Check Vigil in Android Accessibility settings."
+            true -> "Android has screen access enabled, but ShieldLark isn't connected yet. Check ShieldLark in Accessibility and try again."
+            false -> "Screen access is off. To let me check visible text, open Accessibility, then Installed apps, and choose ShieldLark."
+            null -> "Screen access isn't connected. Check ShieldLark in Android Accessibility settings."
         }
         return say(SCREEN, tr(message), PhoneAction(ActionKind.A11Y_SETTINGS, tr("Open accessibility settings")))
     }
@@ -69,7 +69,7 @@ internal object ScreenAssist {
         // Status does not arm the next check, pull text or report stale results.
         val message = when (service.rootInActiveWindow?.packageName?.toString()) {
             null -> "Screen access is connected, but Android isn't providing a window right now. Open the app you want to check and try again."
-            service.packageName -> "Screen access is connected. Vigil is in front. Say ‘check my screen’, then switch to the other app within two minutes."
+            service.packageName -> "Screen access is connected. ShieldLark is in front. Say ‘check my screen’, then switch to the other app within two minutes."
             else -> if (ScreenWatch.otherAppInFront(service))
                 "Screen access is connected. Say ‘check my screen’ to check the current app for scams. I can check accessible text and links, not every image or protected screen."
             else "Screen access is connected. Open the app you want checked, then say ‘check my screen’."
@@ -87,10 +87,10 @@ internal object ScreenAssist {
         // Asked while another app is in front, for example by voice: read that one now.
         if (ScreenWatch.otherAppInFront(service)) ScreenWatch.check(service, asked = true)?.let { return report(it, it.app + ".", "") }
         ScreenWatch.arm()
-        val next = tr("To check a screen, open it now. Vigil will check it once, within 2 minutes, and tell you in a notification.") +
-            if (NotificationManagerCompat.from(ctx).areNotificationsEnabled()) "" else " " + tr("Notifications are off for Vigil, so turn them on or ask again afterwards.")
+        val next = tr("To check a screen, open it now. ShieldLark will check it once, within 2 minutes, and tell you in a notification.") +
+            if (NotificationManagerCompat.from(ctx).areNotificationsEnabled()) "" else " " + tr("Notifications are off for ShieldLark, so turn them on or ask again afterwards.")
         val last = ScreenWatch.last.value?.takeIf { System.currentTimeMillis() - it.at < RECENT_MS }
-            ?: return say(SCREEN, tr("Vigil cannot see another app while Vigil is in front.") + " " + next)
+            ?: return say(SCREEN, tr("ShieldLark cannot see another app while ShieldLark is in front.") + " " + next)
         val minutes = ((System.currentTimeMillis() - last.at) / 60_000).toInt()
         val lead = tr("The last screen checked was in") + " " + last.app + ", " +
             (if (minutes < 1) tr("less than a minute ago.") else tr("minutes ago:") + " " + minutes + ".")
@@ -109,7 +109,7 @@ internal object ScreenAssist {
         val logins = saved()
         val suffixes = AutofillContext.suffixes(ctx)
         val site = SignInSites.find(c.what, logins, suffixes, ::installed)
-            ?: return say(SIGN, tr("Vigil does not know the address of that sign-in page. Say the web address, for example: sign in to example.com. Or save the login in the vault with its address.") +
+            ?: return say(SIGN, tr("ShieldLark does not know the address of that sign-in page. Say the web address, for example: sign in to example.com. Or save the login in the vault with its address.") +
                 if (vaultThere && logins == null) " " + tr("Unlock the vault first if you already saved it.") else "",
                 PhoneAction(ActionKind.OPEN_SCREEN, tr("Open the vault"), app = "vault"))
 
@@ -121,22 +121,22 @@ internal object ScreenAssist {
         val autofill = ctx.getSystemService(AutofillManager::class.java)
         val missing = when {
             !Licensing.has(Licensing.Feature.AUTOFILL) -> "This phone's plan does not include password autofill, so type your login yourself."
-            !Prefs.autofillEnabled -> "Type your login yourself this time. To have it filled, turn on autofill in Vigil under More."
-            autofill?.hasEnabledAutofillServices() != true -> "Type your login yourself this time. To have it filled, choose Vigil as your phone's autofill service in Android settings."
-            !AutofillContext.allowed() -> "Vigil does not open the vault for the person holding the phone right now."
-            !vaultThere -> "Type your login yourself this time. To have it filled, set up the vault in Vigil and save your login."
-            logins != null && !SignInSites.hasLogin(logins, site, suffixes) -> "No login is saved for this site. Type it yourself, and save it in Vigil's vault to have it filled next time."
+            !Prefs.autofillEnabled -> "Type your login yourself this time. To have it filled, turn on autofill in ShieldLark under More."
+            autofill?.hasEnabledAutofillServices() != true -> "Type your login yourself this time. To have it filled, choose ShieldLark as your phone's autofill service in Android settings."
+            !AutofillContext.allowed() -> "ShieldLark does not open the vault for the person holding the phone right now."
+            !vaultThere -> "Type your login yourself this time. To have it filled, set up the vault in ShieldLark and save your login."
+            logins != null && !SignInSites.hasLogin(logins, site, suffixes) -> "No login is saved for this site. Type it yourself, and save it in ShieldLark's vault to have it filled next time."
             else -> null
         }
         if (missing != null) return act(PhoneAction(ActionKind.SIGN_IN_PAGE, tr("Open the sign-in page"), details = site.url, target = site.url),
             tr("Opening the sign-in page for") + " " + site.name + ". " + tr(missing), tainted)
 
         val words = StringBuilder(tr("Opening the sign-in page for") + " " + site.name + ". " +
-            tr("Tap the user name or password box, choose your login from Vigil and unlock with your fingerprint or screen lock if asked. Check it, then tap Sign in yourself."))
+            tr("Tap the user name or password box, choose your login from ShieldLark and unlock with your fingerprint or screen lock if asked. Check it, then tap Sign in yourself."))
         val browser = pm.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org/")), 0)?.activityInfo?.packageName
         if (browser != null && browser != "android") {
             if (!AutofillContext.browsers(ctx).trusts(browser, AutofillContext.certs(ctx, browser)))
-                words.append(' ').append(tr("Vigil does not fill in your default browser. Use Chrome or another well-known browser."))
+                words.append(' ').append(tr("ShieldLark does not fill in your default browser. Use Chrome or another well-known browser."))
             else if ("chrome" in browser)
                 words.append(' ').append(tr("If Chrome offers nothing, open Chrome settings, Autofill services, and choose Autofill using another service."))
         }

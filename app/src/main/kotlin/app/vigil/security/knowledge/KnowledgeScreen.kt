@@ -166,8 +166,8 @@ fun KnowledgeScreen(onBack: () -> Unit = {}) {
                 Text(if (status.version > 0) "Version ${status.version}" else "Built-in knowledge", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 val issued = AnswerCards.date(status.issuedAt)
                 Text(when {
-                    status.version > 0 && issued.isNotEmpty() -> "Signed by Vigil and issued $issued."
-                    status.version > 0 -> "Signed by Vigil."
+                    status.version > 0 && issued.isNotEmpty() -> "Signed by ShieldLark and issued $issued."
+                    status.version > 0 -> "Signed by ShieldLark."
                     issued.isNotEmpty() -> "This came with the app and is dated $issued. No newer update has been downloaded yet."
                     else -> "This came with the app. No newer update has been downloaded yet."
                 }, style = MaterialTheme.typography.bodyMedium)
@@ -175,7 +175,7 @@ fun KnowledgeScreen(onBack: () -> Unit = {}) {
                     { StatusTile("Playbooks", true, status.playbooks.toString(), it) },
                     { StatusTile("Wording patterns", true, status.patterns.toString(), it) },
                     { StatusTile("Indicators", true, status.indicators.toString(), it) }))
-                Text("Playbooks are what Ask Vigil answers from. Wording patterns help spot new scam texts. Indicators are known bad sites, links, files and numbers.",
+                Text("Playbooks are what Ask ShieldLark answers from. Wording patterns help spot new scam texts. Indicators are known bad sites, links, files and numbers.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (status.quietPatterns > 0) Text("${status.quietPatterns} of the wording patterns are still on trial: they are counted but never shown.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -186,7 +186,7 @@ fun KnowledgeScreen(onBack: () -> Unit = {}) {
         }
 
         SectionCard("Updates") {
-            Text(if (status.lastCheck > 0) "Last checked ${whenText(status.lastCheck)}" else "Vigil has not checked for an update yet.", style = MaterialTheme.typography.bodyMedium)
+            Text(if (status.lastCheck > 0) "Last checked ${whenText(status.lastCheck)}" else "ShieldLark has not checked for an update yet.", style = MaterialTheme.typography.bodyMedium)
             if (status.lastFailure.isNotEmpty()) Text(status.lastFailure, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             else if (status.lastResult.isNotEmpty()) Text(status.lastResult, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (status.lastFailure.isNotEmpty() && status.lastSuccess > 0) Text("Last successful check ${whenText(status.lastSuccess)}.",
@@ -198,7 +198,7 @@ fun KnowledgeScreen(onBack: () -> Unit = {}) {
                     Button(onClick = { KnowledgeHub.checkNow(ctx) }, enabled = !status.checking) { Text(if (status.checking) "Checking…" else "Check now") }
                     if (status.checking) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 }
-                Text("Vigil checks about once a day. An update is used only if Vigil signed it, it is newer than what the phone has and it arrives unchanged. " +
+                Text("ShieldLark checks about once a day. An update is used only if ShieldLark signed it, it is newer than what the phone has and it arrives unchanged. " +
                     "An update can add knowledge and detections; it cannot switch a protection off or mark anything safe.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FeatureToggleRow(Icons.Filled.SignalCellularAlt, "Also update on mobile data", "Off: the daily check waits for Wi-Fi.",
@@ -211,7 +211,7 @@ fun KnowledgeScreen(onBack: () -> Unit = {}) {
         SectionCard("Help improve detection") {
             FeatureToggleRow(Icons.Filled.BarChart, "Share pattern counts", "Off unless you turn it on.",
                 checked = status.improveDetection, onCheckedChange = { KnowledgeHub.setImproveDetection(ctx, it) }, enabled = status.updatesAllowed)
-            Text("When this is on, Vigil tells its server how many messages matched each wording pattern and how many of those you marked \"not a scam\". " +
+            Text("When this is on, ShieldLark tells its server how many messages matched each wording pattern and how many of those you marked \"not a scam\". " +
                 "That is all: a pattern name and two numbers. No message text, sender, contact or location is sent. It helps new patterns get tested before they are allowed to warn anyone. " +
                 "Turning it off deletes the counts kept on this phone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

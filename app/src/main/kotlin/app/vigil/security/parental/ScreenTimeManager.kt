@@ -26,6 +26,9 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.Calendar
 
+private const val EXTENSION_MINUTES = 5
+internal fun extensionExpiry(now: Long, current: Long?) = maxOf(now, current ?: 0L) + EXTENSION_MINUTES * 60_000L
+
 /**
  * Full screen-time engine: tracks per-app usage via UsageStatsManager, enforces
  * daily per-app / per-category / total limits, bedtime & downtime schedules,
@@ -132,11 +135,11 @@ object ScreenTimeManager {
     private const val STORE = "screentime"
     private const val KEY_CONFIG = "config"
     private const val KEY_EXTENSIONS = "extensions_today"
+    private const val KEY_EXTENSIONS_UNTIL = "extensions_until"
     private const val KEY_EXTENSIONS_DAY = "extensions_day"
     private const val KEY_BONUS = "bonus_minutes"
     private const val KEY_BONUS_DAY = "bonus_day"
     private const val POLL_INTERVAL = 10_000L // 10 seconds
-    private const val EXTENSION_MINUTES = 5
     private const val BLOCK_NOTE_COOLDOWN = 30_000L
 
     /* ── Init ── */
@@ -286,10 +289,15 @@ object ScreenTimeManager {
             extensionsUsed.clear(); activeExtensions.clear(); bonusMinutesToday = 0
             SecureKv.putString(c, STORE, KEY_EXTENSIONS_DAY, today)
             SecureKv.putString(c, STORE, KEY_EXTENSIONS, "{}")
+            SecureKv.putString(c, STORE, KEY_EXTENSIONS_UNTIL, "{}")
         } else {
             val raw = SecureKv.getString(c, STORE, KEY_EXTENSIONS) ?: "{}"
             runCatching { json.decodeFromString<Map<String, Int>>(raw) }.getOrDefault(emptyMap())
                 .forEach { (k, v) -> extensionsUsed[k] = v }
+            val until = SecureKv.getString(c, STORE, KEY_EXTENSIONS_UNTIL) ?: "{}"
+            val now = ParentalClock.now()
+            runCatching { json.decodeFromString<Map<String, Long>>(until) }.getOrDefault(emptyMap())
+                .filterValues { it > now }.forEach { (k, v) -> activeExtensions[k] = v }
         }
         bonusMinutesToday = if (SecureKv.getString(c, STORE, KEY_BONUS_DAY) == today)
             SecureKv.getString(c, STORE, KEY_BONUS)?.toIntOrNull() ?: 0 else 0
@@ -298,10 +306,13 @@ object ScreenTimeManager {
     @Synchronized
     fun requestExtension(pkg: String): Boolean {
         val c = ensure()
+        resetDayIfNeeded()
+        if (config.pauseAllApps) return false
         val used = extensionsUsed.getOrDefault(pkg, 0)
         if (used >= config.maxExtensionsPerDay) return false
         extensionsUsed[pkg] = used + 1
-        activeExtensions[pkg] = ParentalClock.now() + EXTENSION_MINUTES * 60_000L
+        activeExtensions[pkg] = extensionExpiry(ParentalClock.now(), activeExtensions[pkg])
+        SecureKv.putString(c, STORE, KEY_EXTENSIONS_UNTIL, json.encodeToString(activeExtensions.toMap()))
         SecureKv.putString(c, STORE, KEY_EXTENSIONS_DAY, todayKey())
         SecureKv.putString(c, STORE, KEY_EXTENSIONS, json.encodeToString(extensionsUsed.toMap()))
         EventLog.add(EventKind.PARENTAL, Severity.INFO, "Extension granted",
@@ -523,6 +534,8 @@ object ScreenTimeManager {
             return "This app needs parental approval"
         if (!config.enabled) return null
 
+        resetDayIfNeeded()
+        if (config.pauseAllApps) return "All apps are paused"
         // Check active extension
         val ext = activeExtensions[pkg]
         if (ext != null && ParentalClock.now() < ext) return null

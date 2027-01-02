@@ -113,20 +113,5 @@ fun Filament(modifier: Modifier, pulse: Pulse = Pulse.Idle) {
 
 @Composable
 fun BrandMark() {
-    val accent = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.size(36.dp).decorative()) {
-        scaleLogo(size.width/36,accent)
-    }
-}
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.scaleLogo(u:Float,color:Color) {
-    fun stripe(vararg xy:Int) {
-        val p=Path()
-        p.moveTo(xy[0]*u,xy[1]*u)
-        for(i in 2 until xy.size step 2) p.lineTo(xy[i]*u,xy[i+1]*u)
-        p.close()
-        drawPath(p,Brush.verticalGradient(listOf(color,Color(0xFF10BBA1))))   // a11y-ok: decoration
-    }
-    stripe(0,5,10,5,18,17,8,17)
-    stripe(10,20,20,20,24,25,18,34)
-    stripe(21,14,27,5,36,5,26,21)
+    VigilShield(Modifier.size(32.dp), detailed = false)
 }

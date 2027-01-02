@@ -35,11 +35,11 @@ object Quiet {
 
     enum class Ask { OFF, ON, WHAT }
 
-    private const val POLITE = "(?:(?:hey|ok|okay|vigil|please|can you|could you|will you|i want you to) )*"
-    private const val THING = "(?:(?:the|that|this|your|all|vigil|vigils|its|any|of|those|these) )*(?:(?:notification|alert|listening|warning|beeping|app|message|annoying) )?(?:sounds?|noises?|beeps?|beeping|dings?|dinging|chimes?|tones?|pings?)"
-    private val OFF = Regex("^$POLITE(?:(?:turn|switch|shut) off|disable|stop|silence|mute|kill|remove|get rid of|quit)(?: making)? $THING(?: off)?(?: (?:please|vigil|now|when .*|while .*|in the app|from vigil))*$|" +
+    private const val POLITE = "(?:(?:hey|ok|okay|(?:shield ?lark|vigil)|please|can you|could you|will you|i want you to) )*"
+    private const val THING = "(?:(?:the|that|this|your|all|(?:shield ?lark|vigil)|vigils|its|any|of|those|these) )*(?:(?:notification|alert|listening|warning|beeping|app|message|annoying) )?(?:sounds?|noises?|beeps?|beeping|dings?|dinging|chimes?|tones?|pings?)"
+    private val OFF = Regex("^$POLITE(?:(?:turn|switch|shut) off|disable|stop|silence|mute|kill|remove|get rid of|quit)(?: making)? $THING(?: off)?(?: (?:please|(?:shield ?lark|vigil)|now|when .*|while .*|in the app|from (?:shield ?lark|vigil)))*$|" +
         "^$POLITE(?:turn|switch|shut) $THING off(?: (?:please|vigil|now))*$|^${POLITE}stop (?:beeping|dinging|making (?:that )?noise|making sounds?)(?: (?:please|vigil|now))*$")
-    private val ON = Regex("^$POLITE(?:turn|switch) (?:on|back on) $THING(?: back on| again)?(?: (?:please|vigil))*$|^$POLITE(?:enable|unmute) $THING(?: (?:please|vigil|again))*$|^$POLITE(?:turn|switch) $THING (?:back )?on(?: (?:please|vigil))*$")
+    private val ON = Regex("^$POLITE(?:turn|switch) (?:on|back on) $THING(?: back on| again)?(?: (?:please|(?:shield ?lark|vigil)))*$|^$POLITE(?:enable|unmute) $THING(?: (?:please|(?:shield ?lark|vigil)|again))*$|^$POLITE(?:turn|switch) $THING (?:back )?on(?: (?:please|(?:shield ?lark|vigil)))*$")
     private val WHAT = Regex("^${POLITE}what(?:s| is| was| are| were| made| makes| is making) (?:that|this|the|those|these)(?: (?:notification|alert|beeping|weird|little))? (?:sounds?|noises?|beeps?|beeping|dings?|chimes?|tones?)$|^${POLITE}why (?:are|do) you (?:keep )?(?:beep|beeping|making (?:that |this |a )?(?:noise|sound)).*$")
 
     /** "Turn off the notification sound", in the person's own words. "Turn off the alarm sound on my ringtone" and other apps' sounds are not this. */
@@ -50,7 +50,7 @@ object Quiet {
 
     fun answer(ctx: Context, a: Ask): String = when (a) {
         Ask.OFF -> { setWhileOpen(ctx, true); setAlways(ctx, true); "Done. My notifications are silent now, scam warnings too: they still show, without a sound. Only emergencies still ring. Say turn on the notification sound to undo it." }
-        Ask.ON -> { setAlways(ctx, false); "Done. My notifications make a sound again, except while Vigil is open." }
+        Ask.ON -> { setAlways(ctx, false); "Done. My notifications make a sound again, except while ShieldLark is open." }
         Ask.WHAT -> last?.let { (at, what) -> val m = (SystemClock.elapsedRealtime() - at) / 60_000; if (m < 30) "The last sound I made was a notification, ${if (m < 1) "just now" else "$m minutes ago"}: $what" else null }
             ?: "I have not made a notification sound in the last half hour, so that was probably another app."
     }

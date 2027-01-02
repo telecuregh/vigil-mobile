@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -103,7 +104,7 @@ private suspend fun readConf(ctx: android.content.Context, uri: android.net.Uri)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VpnScreen(onBack: (() -> Unit)? = null) {
+fun VpnScreen(onBack: (() -> Unit)? = null, setup: Boolean = false) {
     val scope = rememberCoroutineScope()
     val gate = app.vigil.security.guardian.rememberProtectionGate()
     val disclosure = app.vigil.security.edition.rememberVpnDisclosure()
@@ -118,12 +119,12 @@ fun VpnScreen(onBack: (() -> Unit)? = null) {
     // Vigil VPN switched off by Vigil (admin console): its saved profile is hidden and can't be picked.
     val vigilVpnOn by app.vigil.security.core.ServiceFlags.vigilVpn.collectAsState()
     LaunchedEffect(Unit) { app.vigil.security.enterprise.EnterpriseClient.refreshServices() }
-    val servers = if (vigilVpnOn) allServers else allServers.filter { it.name != "Vigil VPN" }
+    val servers = if (vigilVpnOn) allServers else allServers.filter { it.name != "ShieldLark VPN" }
     val activeId by VpnConfigStore.activeServerIdFlow.collectAsState()
     val selectedServer = servers.firstOrNull { it.id == activeId } ?: servers.firstOrNull()
     // With Vigil VPN hidden, a saved Vigil profile can't stay the one Connect uses: switch to the server shown instead.
     LaunchedEffect(vigilVpnOn, selectedServer?.id) {
-        if (!vigilVpnOn && selectedServer != null && VpnConfigStore.getActiveServer()?.name == "Vigil VPN") VpnConfigStore.setActiveServer(selectedServer.id)
+        if (!vigilVpnOn && selectedServer != null && VpnConfigStore.getActiveServer()?.name == "ShieldLark VPN") VpnConfigStore.setActiveServer(selectedServer.id)
     }
     val vpnState by VigilVpnService.connectionState.collectAsState()
     val connectedSince by VigilVpnService.connectedSince.collectAsState()
@@ -165,7 +166,7 @@ fun VpnScreen(onBack: (() -> Unit)? = null) {
 
     fun connect() {
         if (servers.isEmpty()) {
-            toast(if (vigilVpnOn) "Tap Get Vigil VPN, or import a WireGuard config (folder icon, top right). Network Guard below works without one."
+            toast(if (vigilVpnOn) "Tap Get ShieldLark VPN, or import a WireGuard config (folder icon, top right). Network Guard below works without one."
                   else "Import a WireGuard config (folder icon, top right) to connect. Network Guard below works without one.")
             return
         }
@@ -215,7 +216,6 @@ fun VpnScreen(onBack: (() -> Unit)? = null) {
             qrScanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Scan a WireGuard QR code").setBeepEnabled(false).setOrientationLocked(false))
         } catch (e: Exception) { toast("QR scanner unavailable: ${e.message}") }
     }
-    var showImportMenu by remember { mutableStateOf(false) }
 
     // ── Delete confirmation ──
     var deleteTarget by remember { mutableStateOf<ServerProfile?>(null) }
@@ -333,16 +333,12 @@ fun VpnScreen(onBack: (() -> Unit)? = null) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (!setup) TopAppBar(
+                colors = app.vigil.security.ui.securityBarColors(),
                 title = { Text("VPN Guard", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = goBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") } },
                 actions = {
-                    IconButton(onClick = { showImportMenu = true }) { Icon(Icons.Filled.FileOpen, contentDescription = "Import config") }
-                    DropdownMenu(showImportMenu, { showImportMenu = false }) {
-                        DropdownMenuItem(text = { Text("From .conf file") }, leadingIcon = { Icon(Icons.Filled.FileOpen, null) }, onClick = { showImportMenu = false; launchFilePicker() })
-                        DropdownMenuItem(text = { Text("Paste config") }, leadingIcon = { Icon(Icons.Filled.ContentPaste, null) }, onClick = { showImportMenu = false; showPaste = true })
-                        DropdownMenuItem(text = { Text("Scan QR code") }, leadingIcon = { Icon(Icons.Filled.QrCodeScanner, null) }, onClick = { showImportMenu = false; launchQr() })
-                    }
+                    IconButton(FeatureSetup.NETWORK::open) { Icon(androidx.compose.material.icons.Icons.Outlined.Settings, "Settings") }
                 },
             )
         }
@@ -352,307 +348,315 @@ fun VpnScreen(onBack: (() -> Unit)? = null) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(bottom = 32.dp),
         ) {
-            // ── NETWORK GUARD (works with no server) ──
-            item {
-                Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(modifier = Modifier.toggleRow(guard.on) { on ->
-                                    if (on) {
-                                        if (connectionState != "disconnected") { toast("Disconnect the VPN first: it already screens DNS while connected"); return@toggleRow }
-                                        val perm = try { android.net.VpnService.prepare(context) } catch (e: Exception) { toast("VPN unavailable: ${e.message}"); return@toggleRow }
-                                        disclosure.before(app.vigil.security.edition.VpnDisclosure.Kind.GUARD) { if (perm != null) guardPermLauncher.launch(perm) else startGuard() }
-                                    } else {
-                                        gate.turnOff(app.vigil.security.guardian.GateItem.NETWORK) {
-                                            Prefs.vpnGuardEnabled = false
-                                            runCatching { context.startService(android.content.Intent(context, LocalVpnService::class.java).setAction(LocalVpnService.ACTION_STOP)) }
+            if (!setup) {
+                // ── NETWORK GUARD (works with no server) ──
+                item {
+                    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Column(Modifier.padding(16.dp)) {
+                            Row(modifier = Modifier.toggleRow(guard.on) { on ->
+                                        if (on) {
+                                            if (connectionState != "disconnected") { toast("Disconnect the VPN first: it already screens DNS while connected"); return@toggleRow }
+                                            val perm = try { android.net.VpnService.prepare(context) } catch (e: Exception) { toast("VPN unavailable: ${e.message}"); return@toggleRow }
+                                            disclosure.before(app.vigil.security.edition.VpnDisclosure.Kind.GUARD) { if (perm != null) guardPermLauncher.launch(perm) else startGuard() }
+                                        } else {
+                                            gate.turnOff(app.vigil.security.guardian.GateItem.NETWORK) {
+                                                Prefs.vpnGuardEnabled = false
+                                                runCatching { context.startService(android.content.Intent(context, LocalVpnService::class.java).setAction(LocalVpnService.ACTION_STOP)) }
+                                            }
                                         }
-                                    }
-                                }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(Icons.Filled.Shield, null, tint = if (guard.active) VpnGreen else if (guard.on) VpnOrange else MaterialTheme.colorScheme.onSurfaceVariant)
-                            Column(Modifier.weight(1f)) {
-                                Text("Network Guard", fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    if (guard.on) guard.line + if (guard.active) ". $guardBlocked blocked" else ""
-                                    else "Blocks malicious sites, ads and trackers in every app by checking site lookups. No server needed.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                    }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(Icons.Filled.Shield, null, tint = if (guard.active) VpnGreen else if (guard.on) VpnOrange else MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(Modifier.weight(1f)) {
+                                    Text("Network Guard", fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        if (guard.on) guard.line + if (guard.active) ". $guardBlocked blocked" else ""
+                                        else "Blocks malicious sites, ads and trackers in every app by checking site lookups. No server needed.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(checked = guard.on, onCheckedChange = null)
                             }
-                            Switch(checked = guard.on, onCheckedChange = null)
+                            if (guard.detail.isNotBlank()) Text(guard.detail, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                            if (guard.state == GuardState.PRIVATE_DNS) {
+                                Text("To use Network Guard, open Android Settings, search for \"Private DNS\" and choose Automatic. Or keep your Private DNS: then its provider decides what is blocked, not ShieldLark.",
+                                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                                TextButton({
+                                    if (!context.safeStart(android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS), android.content.Intent(android.provider.Settings.ACTION_SETTINGS))) toast("Could not open settings")
+                                }) { Text("Open network settings") }
+                            }
+                            if (guard.state == GuardState.LOCKDOWN) TextButton({
+                                if (!context.safeStart(android.content.Intent("android.net.vpn.SETTINGS"), android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS))) toast("Could not open VPN settings")
+                            }) { Text("Open Android VPN settings") }
+                            if (guard.state == GuardState.PAUSED || guard.state == GuardState.LOCKDOWN) TextButton({
+                                runCatching { context.startService(android.content.Intent(context, LocalVpnService::class.java).setAction(LocalVpnService.ACTION_CHECK)) }
+                            }) { Text("Try again now") }
+                            if (guard.active) Text("A browser with its own \"secure DNS\" setting turned on goes around the guard.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                            if (guardError.isNotBlank() && !guard.on) Text(guardError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp).announced())
                         }
-                        if (guard.detail.isNotBlank()) Text(guard.detail, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-                        if (guard.state == GuardState.PRIVATE_DNS) {
-                            Text("To use Network Guard, open Android Settings, search for \"Private DNS\" and choose Automatic. Or keep your Private DNS: then its provider decides what is blocked, not Vigil.",
-                                style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-                            TextButton({
-                                if (!context.safeStart(android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS), android.content.Intent(android.provider.Settings.ACTION_SETTINGS))) toast("Could not open settings")
-                            }) { Text("Open network settings") }
-                        }
-                        if (guard.state == GuardState.LOCKDOWN) TextButton({
-                            if (!context.safeStart(android.content.Intent("android.net.vpn.SETTINGS"), android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS))) toast("Could not open VPN settings")
-                        }) { Text("Open Android VPN settings") }
-                        if (guard.state == GuardState.PAUSED || guard.state == GuardState.LOCKDOWN) TextButton({
-                            runCatching { context.startService(android.content.Intent(context, LocalVpnService::class.java).setAction(LocalVpnService.ACTION_CHECK)) }
-                        }) { Text("Try again now") }
-                        if (guard.active) Text("A browser with its own \"secure DNS\" setting turned on goes around the guard.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-                        if (guardError.isNotBlank() && !guard.on) Text(guardError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp).announced())
                     }
                 }
-            }
 
-            item { BlockingCard(dnsBlocking, lock) { on -> val set = { dnsBlocking = on; VpnConfigStore.dnsBlockingEnabled = on }; if (on) set() else lock.run("stop blocking malicious sites", set) } }
+                item { BlockingCard(dnsBlocking, lock) { on -> val set = { dnsBlocking = on; VpnConfigStore.dnsBlockingEnabled = on }; if (on) set() else lock.run("stop blocking malicious sites", set) } }
 
-            // ── CONNECT BUTTON ──
-            item {
-                Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                    if (connectionState == "connected") {
-                        val ring = VpnGreen
-                        Canvas(Modifier.size((160 * pulseScale).dp)) {   // a11y-ok: decoration, the button says the state
-                            drawCircle(ring.copy(alpha = pulseAlpha), size.minDimension / 2, style = Stroke(4.dp.toPx()))
+                // ── CONNECT BUTTON ──
+                item {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+                        if (connectionState == "connected") {
+                            val ring = VpnGreen
+                            Canvas(Modifier.size((160 * pulseScale).dp)) {   // a11y-ok: decoration, the button says the state
+                                drawCircle(ring.copy(alpha = pulseAlpha), size.minDimension / 2, style = Stroke(4.dp.toPx()))
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier.sizeIn(minWidth = 140.dp, minHeight = 140.dp).clip(CircleShape).clickable(role = Role.Button) {
+                                when (connectionState) {
+                                    "disconnected" -> connect()
+                                    "connected" -> lock.run("disconnect the VPN") { VigilVpnService.stopVpn(context) }
+                                    else -> lock.run("stop the VPN") { VigilVpnService.stopVpn(context) }   // tap while connecting cancels the attempt
+                                }
+                            },
+                            shape = CircleShape, color = buttonColor, tonalElevation = 8.dp, shadowElevation = 12.dp,
+                        ) {
+                            val onButton = buttonColor.onFill()
+                            Box(contentAlignment = Alignment.Center) {
+                                if (connectionState == "connecting") CircularProgressIndicator(Modifier.size(120.dp).clearAndSetSemantics { }, color = onButton.copy(alpha = 0.5f), strokeWidth = 3.dp)
+                                Column(Modifier.padding(18.dp).semantics { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        when (connectionState) { "connected" -> Icons.Filled.Lock; "connecting" -> Icons.Filled.Sync; else -> Icons.Filled.PowerSettingsNew },
+                                        null, Modifier.size(36.dp), tint = onButton,
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        when {
+                                            reconnecting -> "RECONNECTING\nTAP TO CANCEL"
+                                            connectionState == "connected" -> "CONNECTED\nTAP TO STOP"
+                                            connectionState == "connecting" -> "CONNECTING...\nTAP TO CANCEL"
+                                            else -> "TAP TO\nCONNECT"
+                                        },
+                                        color = onButton, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 16.sp,
+                                    )
+                                }
+                            }
                         }
                     }
-                    Surface(
-                        modifier = Modifier.sizeIn(minWidth = 140.dp, minHeight = 140.dp).clip(CircleShape).clickable(role = Role.Button) {
-                            when (connectionState) {
-                                "disconnected" -> connect()
-                                "connected" -> lock.run("disconnect the VPN") { VigilVpnService.stopVpn(context) }
-                                else -> lock.run("stop the VPN") { VigilVpnService.stopVpn(context) }   // tap while connecting cancels the attempt
+                }
+
+                if (connectionState == "disconnected" && vpnError.isNotBlank()) {
+                    item {
+                        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(Icons.Filled.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
+                                Column {
+                                    Text("Could not connect", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onErrorContainer)
+                                    Text(vpnError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                                }
                             }
-                        },
-                        shape = CircleShape, color = buttonColor, tonalElevation = 8.dp, shadowElevation = 12.dp,
+                        }
+                    }
+                }
+
+                if (connectionState == "connected") {
+                    item {
+                        Text(
+                            "%02d:%02d:%02d".format(elapsedSeconds / 3600, (elapsedSeconds % 3600) / 60, elapsedSeconds % 60),
+                            style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = VpnGreen,
+                        )
+                    }
+                }
+
+                // ── SELECTED SERVER ──
+                item {
+                    Card(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        colors = CardDefaults.cardColors(containerColor = if (connectionState == "connected") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
                     ) {
-                        val onButton = buttonColor.onFill()
-                        Box(contentAlignment = Alignment.Center) {
-                            if (connectionState == "connecting") CircularProgressIndicator(Modifier.size(120.dp).clearAndSetSemantics { }, color = onButton.copy(alpha = 0.5f), strokeWidth = 3.dp)
-                            Column(Modifier.padding(18.dp).semantics { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    when (connectionState) { "connected" -> Icons.Filled.Lock; "connecting" -> Icons.Filled.Sync; else -> Icons.Filled.PowerSettingsNew },
-                                    null, Modifier.size(36.dp), tint = onButton,
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    when {
-                                        reconnecting -> "RECONNECTING\nTAP TO CANCEL"
-                                        connectionState == "connected" -> "CONNECTED\nTAP TO STOP"
-                                        connectionState == "connecting" -> "CONNECTING...\nTAP TO CANCEL"
-                                        else -> "TAP TO\nCONNECT"
-                                    },
-                                    color = onButton, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 16.sp,
-                                )
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(Icons.Outlined.Dns, null, Modifier.size(28.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(selectedServer?.name ?: "No server", fontWeight = FontWeight.Bold)
+                                Text(selectedServer?.endpoint ?: "Import a WireGuard config to connect", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (connectionState == "connected" && handshakeAt > 0) {
+                                Column(horizontalAlignment = Alignment.End) {
+                                    if (handshakeRtt >= 0) Text("handshake $handshakeRtt ms", style = MaterialTheme.typography.bodySmall)
+                                    Text("keys ${((now - handshakeAt) / 1000).coerceAtLeast(0)} s old", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            if (connectionState == "disconnected" && vpnError.isNotBlank()) {
+                // ── SPEED GRAPH ──
+                if (connectionState == "connected") {
+                    item {
+                        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text("Speed Monitor", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                Spacer(Modifier.height(8.dp))
+                                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(8.dp).background(DownloadGreen, CircleShape)); Spacer(Modifier.width(4.dp))
+                                        Text("Down ${formatSpeed(downloadSpeeds.last())}", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(8.dp).background(UploadBlue, CircleShape)); Spacer(Modifier.width(4.dp))
+                                        Text("Up ${formatSpeed(uploadSpeeds.last())}", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                // Scale to the observed peak so the graph is meaningful at any speed
+                                val peak = maxOf(downloadSpeeds.max(), uploadSpeeds.max(), 1024f) * 1.15f
+                                val downColor = DownloadGreen; val upColor = UploadBlue
+                                Canvas(Modifier.fillMaxWidth().height(150.dp).semantics {
+                                    role = Role.Image
+                                    contentDescription = tr("Speed over the last 30 seconds. Down ${formatSpeed(downloadSpeeds.last())}, up ${formatSpeed(uploadSpeeds.last())}, peak ${formatSpeed(peak / 1.15f)}.")
+                                }) {
+                                    val w = size.width; val h = size.height; val stepX = w / 29f
+                                    fun line(data: List<Float>, color: Color) {
+                                        val path = Path().apply { data.forEachIndexed { i, v -> val x = i * stepX; val y = h - (v / peak * h); if (i == 0) moveTo(x, y) else lineTo(x, y) } }
+                                        val fill = Path().apply { addPath(path); lineTo(w, h); lineTo(0f, h); close() }
+                                        drawPath(fill, color.copy(alpha = 0.15f), style = Fill)
+                                        drawPath(path, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                                    }
+                                    line(downloadSpeeds, downColor); line(uploadSpeeds, upColor)
+                                }
+                                FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("30s ago", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("peak ${formatSpeed(peak / 1.15f)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Now", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── STATS ──
                 item {
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(Icons.Filled.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
-                            Column {
-                                Text("Could not connect", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onErrorContainer)
-                                Text(vpnError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
-                            }
-                        }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        VpnStatCard(Modifier.weight(1f), "Data Up", formatBytes(bytesUp), Icons.Filled.ArrowUpward, UploadBlue)
+                        VpnStatCard(Modifier.weight(1f), "Data Down", formatBytes(bytesDown), Icons.Filled.ArrowDownward, DownloadGreen)
+                        VpnStatCard(Modifier.weight(1f), "DNS Blocked", "$dnsBlocked", Icons.Filled.Block, VpnRed)
                     }
                 }
-            }
 
-            if (connectionState == "connected") {
                 item {
-                    Text(
-                        "%02d:%02d:%02d".format(elapsedSeconds / 3600, (elapsedSeconds % 3600) / 60, elapsedSeconds % 60),
-                        style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = VpnGreen,
-                    )
+                    OutlinedButton(FeatureSetup.NETWORK::open, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        Text("Servers & VPN settings")
+                    }
                 }
-            }
-
-            // ── SELECTED SERVER ──
-            item {
-                Card(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    colors = CardDefaults.cardColors(containerColor = if (connectionState == "connected") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
-                ) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(Icons.Outlined.Dns, null, Modifier.size(28.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(selectedServer?.name ?: "No server", fontWeight = FontWeight.Bold)
-                            Text(selectedServer?.endpoint ?: "Import a WireGuard config to connect", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                // ── SERVER LIST ──
+                item { Text("Servers", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp).asHeading()) }
+                // Vigil VPN's monthly data: each plan has an allowance, counted by the console.
+                if (servers.any { it.name == "ShieldLark VPN" }) item {
+                    val usage by app.vigil.security.enterprise.EnterpriseClient.vpnUsage.collectAsState()
+                    LaunchedEffect(Unit) { app.vigil.security.enterprise.EnterpriseClient.vigilVpnUsage() }
+                    usage?.let { u ->
+                        val gb: (Long) -> String = { app.vigil.security.enterprise.EnterpriseClient.VpnUsage.gb(it) }
+                        val line = when {
+                            u.capped -> u.message ?: "This month's ShieldLark VPN data is used up. It comes back on ${u.resetsLabel}."
+                            u.capBytes == null -> "ShieldLark VPN this month: ${gb(u.usedBytes)} (no limit)"
+                            else -> "ShieldLark VPN this month: ${gb(u.usedBytes)} of ${gb(u.capBytes)}. Starts over on ${u.resetsLabel}."
                         }
-                        if (connectionState == "connected" && handshakeAt > 0) {
-                            Column(horizontalAlignment = Alignment.End) {
-                                if (handshakeRtt >= 0) Text("handshake $handshakeRtt ms", style = MaterialTheme.typography.bodySmall)
-                                Text("keys ${((now - handshakeAt) / 1000).coerceAtLeast(0)} s old", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(line, style = MaterialTheme.typography.bodySmall, color = if (u.capped) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                    }
+                }
+
+                if (servers.isEmpty()) {
+                    item {
+                        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Outlined.CloudOff, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.height(8.dp))
+                                Text("No VPN servers configured", fontWeight = FontWeight.Medium)
+                                Text("Import a WireGuard .conf file, paste one, or scan its QR code", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                                Spacer(Modifier.height(12.dp))
+                                if (vigilVpnOn) Button(onClick = {
+                                    if (getting) return@Button
+                                    getting = true
+                                    scope.launch {
+                                        app.vigil.security.enterprise.EnterpriseClient.getVigilVpn(context)
+                                            .onSuccess { toast("ShieldLark VPN added — tap Connect") }
+                                            .onFailure { toast(it.message ?: "Could not get ShieldLark VPN") }
+                                        getting = false
+                                    }
+                                }, enabled = !getting) { Text(if (getting) "Getting your VPN…" else "Get ShieldLark VPN (included with your license)") }
                             }
                         }
                     }
                 }
-            }
+                items(servers, key = { it.id }) { server ->
+                    val isSelected = server.id == selectedServer?.id
+                    Card(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).choiceRow(isSelected) { if (!isSelected) reconnectTo(server.id) },
+                        colors = CardDefaults.cardColors(containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface),
+                        border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                    ) {
+                        Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(if (isSelected) Icons.Filled.CheckCircle else Icons.Outlined.Dns, null, tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(raw(server.name), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, maxLines = roomyLines(1), overflow = TextOverflow.Ellipsis)
+                                Text(raw(server.endpoint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = roomyLines(1), overflow = TextOverflow.Ellipsis)
+                                val last = buildString {
+                                    if (server.lastConnected > 0) append("Last connected " + android.text.format.DateUtils.getRelativeTimeSpanString(server.lastConnected, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS))
+                                    if (server.lastLatencyMs >= 0) { if (isNotEmpty()) append(" · "); append("handshake ${server.lastLatencyMs} ms") }
+                                }
+                                if (last.isNotEmpty()) Text(last, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            IconButton({ deleteTarget = server }) { Icon(Icons.Outlined.Delete, contentDescription = "Delete ${server.name}") }
+                        }
+                    }
+                }
 
-            // ── SPEED GRAPH ──
-            if (connectionState == "connected") {
+                // ── SETTINGS ──
+                item { Text("VPN Settings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).asHeading()) }
                 item {
                     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text("Speed Monitor", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                            Spacer(Modifier.height(8.dp))
-                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(8.dp).background(DownloadGreen, CircleShape)); Spacer(Modifier.width(4.dp))
-                                    Text("Down ${formatSpeed(downloadSpeeds.last())}", style = MaterialTheme.typography.labelSmall)
+                        Column {
+                            VpnSettingToggle(Icons.Filled.LinkOff, "Kill Switch",
+                                "Keep traffic blocked while the tunnel reconnects. Off: a tunnel that stays down for 45 s is dropped so you are not left offline.",
+                                killSwitch) { on -> val set = { killSwitch = on; VpnConfigStore.killSwitchEnabled = on; if (connectionState != "disconnected") toast("Applies the next time you connect") }; if (on) set() else lock.run("turn off the kill switch", set) }
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { showSplit = true }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(Icons.Filled.CallSplit, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Split Tunneling", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(if (splitApps.isEmpty()) "No apps excluded. Tap to choose apps that bypass the VPN." else "${splitApps.size} app(s) bypass the VPN. Tap to edit.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(8.dp).background(UploadBlue, CircleShape)); Spacer(Modifier.width(4.dp))
-                                    Text("Up ${formatSpeed(uploadSpeeds.last())}", style = MaterialTheme.typography.labelSmall)
-                                }
+                                Icon(Icons.Filled.ChevronRight, null)
                             }
-                            Spacer(Modifier.height(8.dp))
-                            // Scale to the observed peak so the graph is meaningful at any speed
-                            val peak = maxOf(downloadSpeeds.max(), uploadSpeeds.max(), 1024f) * 1.15f
-                            val downColor = DownloadGreen; val upColor = UploadBlue
-                            Canvas(Modifier.fillMaxWidth().height(150.dp).semantics {
-                                role = Role.Image
-                                contentDescription = tr("Speed over the last 30 seconds. Down ${formatSpeed(downloadSpeeds.last())}, up ${formatSpeed(uploadSpeeds.last())}, peak ${formatSpeed(peak / 1.15f)}.")
-                            }) {
-                                val w = size.width; val h = size.height; val stepX = w / 29f
-                                fun line(data: List<Float>, color: Color) {
-                                    val path = Path().apply { data.forEachIndexed { i, v -> val x = i * stepX; val y = h - (v / peak * h); if (i == 0) moveTo(x, y) else lineTo(x, y) } }
-                                    val fill = Path().apply { addPath(path); lineTo(w, h); lineTo(0f, h); close() }
-                                    drawPath(fill, color.copy(alpha = 0.15f), style = Fill)
-                                    drawPath(path, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                                if (!context.safeStart(android.content.Intent("android.net.vpn.SETTINGS"), android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS))) toast("Could not open VPN settings")
+                            }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(Icons.Filled.Settings, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Android VPN settings", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                    Text("Turn on Always-on VPN and \"Block connections without VPN\" for a system-level kill switch. Only with the VPN above: with Network Guard alone, that setting cuts off your internet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                line(downloadSpeeds, downColor); line(uploadSpeeds, upColor)
-                            }
-                            FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("30s ago", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("peak ${formatSpeed(peak / 1.15f)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("Now", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(Icons.Filled.ChevronRight, null)
                             }
                         }
                     }
                 }
-            }
 
-            // ── STATS ──
-            item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VpnStatCard(Modifier.weight(1f), "Data Up", formatBytes(bytesUp), Icons.Filled.ArrowUpward, UploadBlue)
-                    VpnStatCard(Modifier.weight(1f), "Data Down", formatBytes(bytesDown), Icons.Filled.ArrowDownward, DownloadGreen)
-                    VpnStatCard(Modifier.weight(1f), "DNS Blocked", "$dnsBlocked", Icons.Filled.Block, VpnRed)
-                }
-            }
+                // ── BLOCKED AND ALLOWED SITES ──
+                item { DnsListsCard() }
 
-            // ── SERVER LIST ──
-            item { Text("Servers", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp).asHeading()) }
-            // Vigil VPN's monthly data: each plan has an allowance, counted by the console.
-            if (servers.any { it.name == "Vigil VPN" }) item {
-                val usage by app.vigil.security.enterprise.EnterpriseClient.vpnUsage.collectAsState()
-                LaunchedEffect(Unit) { app.vigil.security.enterprise.EnterpriseClient.vigilVpnUsage() }
-                usage?.let { u ->
-                    val gb: (Long) -> String = { app.vigil.security.enterprise.EnterpriseClient.VpnUsage.gb(it) }
-                    val line = when {
-                        u.capped -> u.message ?: "This month's Vigil VPN data is used up. It comes back on ${u.resetsLabel}."
-                        u.capBytes == null -> "Vigil VPN this month: ${gb(u.usedBytes)} (no limit)"
-                        else -> "Vigil VPN this month: ${gb(u.usedBytes)} of ${gb(u.capBytes)}. Starts over on ${u.resetsLabel}."
-                    }
-                    Text(line, style = MaterialTheme.typography.bodySmall, color = if (u.capped) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                }
-            }
-
-            if (servers.isEmpty()) {
+                // ── IMPORT ──
                 item {
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                        Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Outlined.CloudOff, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.height(8.dp))
-                            Text("No VPN servers configured", fontWeight = FontWeight.Medium)
-                            Text("Import a WireGuard .conf file, paste one, or scan its QR code", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                            Spacer(Modifier.height(12.dp))
-                            if (vigilVpnOn) Button(onClick = {
-                                if (getting) return@Button
-                                getting = true
-                                scope.launch {
-                                    app.vigil.security.enterprise.EnterpriseClient.getVigilVpn(context)
-                                        .onSuccess { toast("Vigil VPN added — tap Connect") }
-                                        .onFailure { toast(it.message ?: "Could not get Vigil VPN") }
-                                    getting = false
-                                }
-                            }, enabled = !getting) { Text(if (getting) "Getting your VPN…" else "Get Vigil VPN (included with your license)") }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton({ launchFilePicker() }, Modifier.fillMaxWidth()) {
+                            Icon(Icons.Filled.FileOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Import WireGuard config file")
                         }
-                    }
-                }
-            }
-            items(servers, key = { it.id }) { server ->
-                val isSelected = server.id == selectedServer?.id
-                Card(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).choiceRow(isSelected) { if (!isSelected) reconnectTo(server.id) },
-                    colors = CardDefaults.cardColors(containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface),
-                    border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
-                ) {
-                    Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(if (isSelected) Icons.Filled.CheckCircle else Icons.Outlined.Dns, null, tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(raw(server.name), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, maxLines = roomyLines(1), overflow = TextOverflow.Ellipsis)
-                            Text(raw(server.endpoint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = roomyLines(1), overflow = TextOverflow.Ellipsis)
-                            val last = buildString {
-                                if (server.lastConnected > 0) append("Last connected " + android.text.format.DateUtils.getRelativeTimeSpanString(server.lastConnected, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS))
-                                if (server.lastLatencyMs >= 0) { if (isNotEmpty()) append(" · "); append("handshake ${server.lastLatencyMs} ms") }
-                            }
-                            if (last.isNotEmpty()) Text(last, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            OutlinedButton({ showPaste = true }, Modifier.weight(1f)) { Icon(Icons.Filled.ContentPaste, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Paste") }
+                            OutlinedButton({ launchQr() }, Modifier.weight(1f)) { Icon(Icons.Filled.QrCodeScanner, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Scan QR") }
                         }
-                        IconButton({ deleteTarget = server }) { Icon(Icons.Outlined.Delete, contentDescription = "Delete ${server.name}") }
-                    }
-                }
-            }
-
-            // ── SETTINGS ──
-            item { Text("VPN Settings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).asHeading()) }
-            item {
-                Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    Column {
-                        VpnSettingToggle(Icons.Filled.LinkOff, "Kill Switch",
-                            "Keep traffic blocked while the tunnel reconnects. Off: a tunnel that stays down for 45 s is dropped so you are not left offline.",
-                            killSwitch) { on -> val set = { killSwitch = on; VpnConfigStore.killSwitchEnabled = on; if (connectionState != "disconnected") toast("Applies the next time you connect") }; if (on) set() else lock.run("turn off the kill switch", set) }
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { showSplit = true }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(Icons.Filled.CallSplit, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("Split Tunneling", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                Text(if (splitApps.isEmpty()) "No apps excluded. Tap to choose apps that bypass the VPN." else "${splitApps.size} app(s) bypass the VPN. Tap to edit.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Icon(Icons.Filled.ChevronRight, null)
-                        }
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) {
-                            if (!context.safeStart(android.content.Intent("android.net.vpn.SETTINGS"), android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS))) toast("Could not open VPN settings")
-                        }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(Icons.Filled.Settings, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("Android VPN settings", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                Text("Turn on Always-on VPN and \"Block connections without VPN\" for a system-level kill switch. Only with the VPN above: with Network Guard alone, that setting cuts off your internet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Icon(Icons.Filled.ChevronRight, null)
-                        }
-                    }
-                }
-            }
-
-            // ── BLOCKED AND ALLOWED SITES ──
-            item { DnsListsCard() }
-
-            // ── IMPORT ──
-            item {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ launchFilePicker() }, Modifier.fillMaxWidth()) {
-                        Icon(Icons.Filled.FileOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Import WireGuard config file")
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutlinedButton({ showPaste = true }, Modifier.weight(1f)) { Icon(Icons.Filled.ContentPaste, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Paste") }
-                        OutlinedButton({ launchQr() }, Modifier.weight(1f)) { Icon(Icons.Filled.QrCodeScanner, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Scan QR") }
                     }
                 }
             }
@@ -732,7 +736,7 @@ private fun BlockingCard(malicious: Boolean, lock: app.vigil.security.parental.P
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Column {
             VpnSettingToggle(Icons.Filled.GppBad, "Block malicious sites",
-                "Sites on the live phishing list and Vigil's signed threat list. $list", malicious, onMalicious)
+                "Sites on the live phishing list and ShieldLark's signed threat list. $list", malicious, onMalicious)
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             VpnSettingToggle(Icons.Filled.Block, "Block ads and trackers",
                 (if (DnsBlocker.adListSize > 0) "%,d sites from the AdAway list, dated ${DnsBlocker.adListDate} (CC BY 3.0). ".format(java.util.Locale.US, DnsBlocker.adListSize) else "") +

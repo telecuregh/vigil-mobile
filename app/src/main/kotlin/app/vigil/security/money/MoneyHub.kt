@@ -119,16 +119,18 @@ object MoneyHub {
         }
 
         val notices = rows.filter { it.cancelNotice }.sortedBy { it.seen }
-        val proof = notices.lastOrNull { it.confirmed || sameSender(k, it, rows) }
+        // An earlier cancellation cannot complete a later request for the renewed service.
+        val started = mark?.cancelAsked.orEmpty()
+        val proof = notices.lastOrNull { it.seen >= started && (it.confirmed || sameSender(k, it, rows)) }
         val since = listOfNotNull(proof?.seen, mark?.sawConfirmation).filter { it.isNotEmpty() }.maxOrNull()
         val after = since?.let { s -> (charges.map { it.date } + rows.filter { it.charged && !it.cancelNotice }.map { it.seen }).filter { it > s }.maxOrNull() }
         val (status, note) = when {
             mark?.ignored == true -> Status.IGNORED to "You hid this"
             after != null -> Status.NOT_CONFIRMED to "Charged on $after, after the cancellation on $since"
             proof != null -> Status.CANCELLED to "Cancellation message from ${proof.sender.ifEmpty { proof.source }}" + if (proof.seen.isEmpty()) "" else ", ${proof.seen}"
-            !mark?.sawConfirmation.isNullOrEmpty() -> Status.CANCELLED to "You saw the confirmation on ${mark!!.sawConfirmation}"
-            notices.isNotEmpty() -> Status.NOT_CONFIRMED to "A message says it is cancelled, but the sender could not be matched"
+            !mark?.sawConfirmation.isNullOrEmpty() && mark!!.sawConfirmation >= started -> Status.CANCELLED to "You saw the confirmation on ${mark!!.sawConfirmation}"
             !mark?.cancelAsked.isNullOrEmpty() -> Status.NOT_CONFIRMED to "Cancellation started ${mark!!.cancelAsked}. No confirmation seen yet"
+            notices.isNotEmpty() -> Status.NOT_CONFIRMED to "A message says it is cancelled, but the sender could not be matched"
             trial != null -> Status.TRIAL to ""
             ending != null && billing == null -> Status.ENDING to ""
             else -> Status.ACTIVE to ""
@@ -262,7 +264,7 @@ object MoneyHub {
                 t.byCurrency.forEach { appendLine("About ${MoneyText.format(it.monthly, it.currency)} a month, ${MoneyText.format(it.yearly, it.currency)} a year.") }
                 if (t.unknown > 0) appendLine("Not counted, price or cycle unknown: ${t.unknown}.")
             }
-            append("This is only what Vigil could read on this phone and your entries. Check with the provider.")
+            append("This is only what ShieldLark could read on this phone and your entries. Check with the provider.")
         }
     }
 }

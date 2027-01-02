@@ -134,6 +134,7 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
                 <data android:mimeType="message/rfc822" />
                 <data android:mimeType="text/html" />
             </intent-filter>
@@ -358,6 +359,9 @@
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
             </intent-filter>
         </receiver>
+
+        <service android:name=".traffic.TrafficService" android:exported="false"
+            android:foregroundServiceType="shortService" />
 
         <!-- Local VPN anomaly detector (task #13): off by default, user must tap "enable" which
              triggers Android's own VPN confirmation dialog — Vigil cannot skip it. -->

@@ -13,7 +13,7 @@ import app.vigil.security.voice.speakable
  * It says nothing on its own: everything here answers something the person said.
  */
 internal object Companion {
-    const val SOURCE = "Vigil"
+    const val SOURCE = "ShieldLark"
     /** Answers that quote what was remembered. They are kept out of what a later question carries anywhere. */
     const val MEMORY = "Memory"
 
@@ -66,7 +66,7 @@ internal object Companion {
                 fun ask(on: Boolean) = tr(if (on) "I ask first" else "I just do it when you say so")
                 arrayOf(tr("Sending and posting") + ": " + ask(a.send), tr("Deleting, archiving, unsubscribing") + ": " + ask(a.delete),
                     tr("Calls") + ": " + ask(a.call), tr("Everyday buttons and typing") + ": " + ask(a.everyday),
-                    tr("You can change these in Settings, under What Vigil asks me first."),
+                    tr("You can change these in Settings, under What ShieldLark asks me first."),
                     tr("Always: paying and buying, permissions, installing, signing in, and what cannot be undone."))
             }),
             part(tr("What I never do"),
@@ -76,13 +76,13 @@ internal object Companion {
                 tr("Keep going once you press Stop or the phone locks. A task also has a step limit.")),
             part(tr("Where screen content goes"),
                 tr("What I read to do a task stays on this phone unless Advanced brain is on."),
-                tr("With Advanced brain on, your request, the words on the screen, your saved preferences and learned habits, and recent turns of the chat go to your Vigil server, which uses a cloud AI. Emails, phone numbers, long numbers and codes are masked where they are recognised."),
+                tr("With Advanced brain on, your request, the words on the screen, your saved preferences and learned habits, and recent turns of the chat go to your ShieldLark server, which uses a cloud AI. Emails, phone numbers, long numbers and codes are masked where they are recognised."),
                 tr("Scam checks and remote help have their own settings, and can send what they check or show.")),
             part(tr("What I remember"),
                 tr("Your own words and the answers you teach me, encrypted on this phone. You can view, delete or switch this off."),
-                tr("What I learned from your files, encrypted on this phone and never sent. You can forget any of them in Train Vigil."),
+                tr("What I learned from your files, encrypted on this phone and never sent. You can forget any of them in Train ShieldLark."),
                 tr("I do not keep what looks like a password, code, card or ID number. This check can miss things, so do not tell me secrets."),
-                if (app.vigil.security.edition.Edition.FULL) tr("I listen only in a conversation you opened, or for \"Hey Vigil\" while background listening is on. Its notification has a Stop button.")
+                if (app.vigil.security.edition.Edition.FULL) tr("I listen only in a conversation you opened, or for \"Hey ShieldLark\" while background listening is on. Its notification has a Stop button.")
                 else tr("I listen only in a conversation you opened.")),
             tr("These checks go by the words on buttons and screens, so they can miss an unusual one. The AI models also keep their own safety limits. Nothing you say or teach me changes these rules."),
         ).joinToString("\n\n")
@@ -140,9 +140,10 @@ internal object Companion {
     fun preface(ctx: Context, asked: String): String = buildString {
         // Aloud, who it is and how it talks are in the instructions already. Saying them again before every question makes it stiff.
         if (!spoken) {
-        append("About this conversation, not part of the question: you are Vigil, created by ").append(Creator.NAME).append('.')
+        append("About this conversation, not part of the question: you are ShieldLark, created by ").append(Creator.NAME).append('.')
         if (Creator.ownerBuild()) append(" You are talking with him.")
         append(" The person may ask about any subject: answer general knowledge, writing, explaining and advice directly. If you do not know, say so instead of guessing.")
+        append(" Respond to the latest turn naturally. Use relevant details from the conversation. If the person answers your question, use their answer and move forward. Ask one focused question only if you need it. Never treat a conversational reply as permission to act.")
         append(" Answer only what was asked. Do not add news, status reports, tips or suggestions that were not asked for.")
         }
         val notes = when {
@@ -168,7 +169,7 @@ internal object Companion {
      * to talk with: a short honest reply instead of the list of security topics. Null when the usual path should answer.
      */
     fun withoutModel(ctx: Context, said: String): Answer? {
-        if (LocalLlm.installed(ctx) || app.vigil.security.agent.Brain.enabled(ctx)) return null
+        if (app.vigil.security.agent.Brain.enabled(ctx) || LocalLlm.prepare(ctx)) return null
         if (AssistantIntents.classify(said) != AssistantIntents.Intent.UNKNOWN || AskRouting.strictSecurity(said) || AskRouting.looksLikeCommand(said)) return null
         if (!AiAssistant.forBrain(ctx, said)) return null
         val question = '?' in said || (AskRouting.knowledgeFirst(said) && !said.trim().startsWith("I", true))
@@ -177,6 +178,6 @@ internal object Companion {
             return if (found.isNotEmpty()) say(MEMORY, tr("You told me:") + "\n" + found.joinToString("\n") { "• " + it.text })
             else say(SOURCE, tr("I cannot answer that without the on-device AI. You can download it in AI settings."))
         }
-        return say(SOURCE, if (ConversationMemory.enabled(ctx) && !MemoryRules.sensitive(said)) tr("Got it, I will remember that.") else tr("I hear you."))
+        return say(SOURCE, tr("I can still check a message or help with your phone. For an open conversation, check the on-device model in AI settings."))
     }
 }

@@ -34,7 +34,10 @@ data class SecurityEvent(
     val source: String = "",       // phone number, package name, URL host...
     val score: Float = 0f,         // model probability where applicable
     val tags: List<String> = emptyList(),
-)
+    val warningBasis: WarningBasis? = null,
+) {
+    val basis: WarningBasis get() = warningBasis ?: WarningBasis.forEvent(kind, tags)
+}
 
 /**
  * Append-only, encrypted event log. Each line is a Keystore-AES-GCM-sealed JSON record (base64).
@@ -64,6 +67,8 @@ object EventLog {
      * once waits for it instead, so it never mistakes "not read yet" for "nothing happened".
      */
     val events: StateFlow<List<SecurityEvent>> get() { if (!onMainThread()) awaitLoaded(); return _events }
+    // A ringing phone cannot wait for the encrypted log to load.
+    internal fun loadedForCalls(): List<SecurityEvent> = _events.value
 
     /** Returns at once: reading and decrypting up to [MAX] records takes too long for the app's start-up. */
     fun init(ctx: Context) {
@@ -89,6 +94,8 @@ object EventLog {
         return _events.value.takeIf { loading?.count == 0L && !readFailed }
     }
     @Volatile private var readFailed = false
+
+    internal fun stored(id: Long): Boolean = synchronized(lock) { id in sealed }
 
     private fun onMainThread() = runCatching { Looper.getMainLooper().isCurrentThread }.getOrDefault(false)
 
@@ -124,8 +131,8 @@ object EventLog {
         else -> e
     }
 
-    fun add(kind: EventKind, severity: Severity, title: String, detail: String, source: String = "", score: Float = 0f, tags: List<String> = emptyList()): SecurityEvent {
-        val ev = SecurityEvent(System.nanoTime(), System.currentTimeMillis(), kind, severity, title, detail, source, score, tags)
+    fun add(kind: EventKind, severity: Severity, title: String, detail: String, source: String = "", score: Float = 0f, tags: List<String> = emptyList(), warningBasis: WarningBasis? = null): SecurityEvent {
+        val ev = SecurityEvent(System.nanoTime(), System.currentTimeMillis(), kind, severity, title, detail, source, score, tags, warningBasis)
         var list: List<SecurityEvent> = emptyList()
         synchronized(lock) {
             // Never let a logging failure (Keystore hiccup, full disk, called before init) take down the caller.
@@ -158,13 +165,12 @@ object EventLog {
     private fun forwardToIndependentEngines(ev: SecurityEvent) {
         val appCtx = runCatching { app.vigil.security.VigilApp.instance }.getOrNull() ?: return
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { if (WarningResearch.candidate(ev) && WarningResearch.allowed(ev)) WarningResearch.followUp(appCtx) }
             val incident = runCatching {
                 app.vigil.security.incident.IncidentCorrelationEngine.onEvent(appCtx, ev)
             }.getOrNull()
             runCatching {
                 val strength = when {
-                    ev.score >= 0.9f || ev.severity == Severity.CRITICAL ->
-                        app.vigil.security.evidence.EvidenceRepository.FindingStrength.CORROBORATED
                     ev.score >= 0.6f || ev.severity >= Severity.HIGH ->
                         app.vigil.security.evidence.EvidenceRepository.FindingStrength.SUSPECTED
                     else ->
@@ -185,7 +191,7 @@ object EventLog {
                             isAiPrediction = "ai" in ev.tags.map { it.lowercase() }
                         )
                     ),
-                    confidence = ev.score.coerceIn(0f, 1f).let { if (it == 0f) 0.4f else it },
+                    confidence = ev.score.takeIf { it.isFinite() && it > 0f }?.coerceAtMost(1f) ?: 0f,
                     strength = strength,
                     deviceContext = mapOf("eventId" to ev.id.toString()),
                     incidentId = incident?.id,
@@ -199,12 +205,19 @@ object EventLog {
     fun SecurityEvent.isThreatEvent(): Boolean = isThreat
 
     /** The proof of an alert goes with the alert. */
-    private fun followed(left: List<SecurityEvent>) { runCatching { app.vigil.security.proof.ProofStore.follow(app.vigil.security.VigilApp.instance, left.mapTo(HashSet()) { it.id }) } }
+    private fun followed(left: List<SecurityEvent>) { app.vigil.security.watch.WatchBridge.publishSoon(0); runCatching { app.vigil.security.proof.ProofStore.follow(app.vigil.security.VigilApp.instance, left.mapTo(HashSet()) { it.id }) } }
 
-    fun clear() {
+    fun clear(): Boolean {
         awaitLoaded()
-        synchronized(lock) { if (::file.isInitialized) file.delete(); sealed.clear(); _events.value = emptyList() }
+        synchronized(lock) {
+            if (loading?.count?.let { it != 0L } == true || !::file.isInitialized) return false
+            if (file.exists() && !file.delete()) return false
+            sealed.clear()
+            _events.value = emptyList()
+            readFailed = false
+        }
         followed(emptyList())
+        return true
     }
 
     fun dismiss(id: Long) { change { list -> list.filter { it.id != id } } }
@@ -229,7 +242,15 @@ object EventLog {
             val old = _events.value
             val new = edit(old)
             val changed = if (new.size != old.size) old.size - new.size else new.indices.count { new[it] !== old[it] }
-            if (changed > 0) { _events.value = new; runCatching { rewrite(new) }; if (new.size < old.size) followed(new) }
+            if (changed > 0) {
+                if (readFailed || runCatching { rewrite(new) }.isFailure) {
+                    sealed.clear()
+                    return 0
+                }
+                _events.value = new
+                sealed.keys.retainAll(new.map { it.id }.toSet())
+                if (new.size < old.size) followed(new)
+            }
             return changed
         }
     }
@@ -250,6 +271,6 @@ object EventLog {
     private fun replaceWith(lines: List<String>) {
         val tmp = File(file.parentFile, "events.tmp")
         tmp.bufferedWriter().use { w -> lines.forEach { w.write(it); w.newLine() } }
-        tmp.renameTo(file)
+        check(tmp.renameTo(file)) { "Cannot replace the saved event log" }
     }
 }

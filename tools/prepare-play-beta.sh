@@ -10,7 +10,7 @@ cert=$(printf '%s' "${VIGIL_PLAY_CERT_SHA256:-}" | tr -d ':[:space:]' | tr A-F a
 export PATH="$HOME/.local/bin:$PATH"
 git lfs fsck --objects
 python3 tools/audit-accessibility.py
-./gradlew :app:testDebugUnitTest :app:bundlePlay -PownerBuild=false -PplayLinks=false "-PplayCert=$cert"
+./gradlew :app:testDebugUnitTest :app:testPlayUnitTest :app:bundlePlay -PownerBuild=false -PplayLinks=false "-PplayCert=$cert"
 aab=app/build/outputs/bundle/play/app-play.aab
 java -jar "$BUNDLETOOL_JAR" validate --bundle="$aab"
 manifest=$(mktemp)
@@ -19,8 +19,19 @@ java -jar "$BUNDLETOOL_JAR" dump manifest --module=base --bundle="$aab" > "$mani
 python3 tools/audit-play.py --built --manifest "$manifest" --bundle "$aab"
 jarsigner -J-Duser.language=en -verify "$aab" | grep 'jar verified'
 version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
+code=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
+[[ -n "$version" && "$code" =~ ^[1-9][0-9]*$ ]]
+grep -Fq "android:versionCode=\"$code\"" "$manifest"
+grep -Fq "android:versionName=\"$version\"" "$manifest"
+grep -Fq 'package="app.vigil.security"' "$manifest"
 mkdir -p store
-dest="store/Vigil-$version-play.aab"
+brand=ShieldLark
+if ((code < 210)); then brand=Vigil; fi
+dest="store/$brand-$version-$code-play-internal.aab"
+if [[ -e "$dest" ]] && ! cmp -s "$aab" "$dest"; then
+    echo "A different candidate already exists for this build. Check the version code."
+    exit 1
+fi
 cp "$aab" "$dest"
 sha256sum "$dest" > "$dest.sha256"
 printf 'Local candidate only: %s\n' "$dest"

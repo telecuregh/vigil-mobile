@@ -1,7 +1,5 @@
 package app.vigil.security.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,15 +9,16 @@ import androidx.compose.material3.*
 import app.vigil.security.i18n.Icon
 import app.vigil.security.i18n.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.vigil.security.BuildConfig
 import app.vigil.security.license.Licensing
 import app.vigil.security.license.Tier
-import app.vigil.security.ui.Bullet
+import app.vigil.security.ui.asHeading
+import app.vigil.security.ui.expands
 import app.vigil.security.ui.SectionCard
 import androidx.activity.compose.rememberLauncherForActivityResult
 import com.journeyapps.barcodescanner.ScanContract
@@ -34,7 +33,38 @@ import app.vigil.security.ui.announced
 @Composable
 fun Gated(feature: Licensing.Feature, content: @Composable () -> Unit) {
     val lic by Licensing.current.collectAsState()
-    if (Licensing.has(feature)) content() else Paywall(feature)
+    when {
+        Licensing.has(feature) -> content()
+        app.vigil.security.core.IntegrityGuard.tampered -> SectionCard("App verification failed") {
+            Text("Install the official ShieldLark app to activate this plan.")
+        }
+        feature == Licensing.Feature.VAULT && app.vigil.security.vault.VaultStore.exists() -> {
+            // Existing local data remains recoverable with the normal vault unlock checks.
+            VaultRecovery()
+        }
+        lic != null && !lic!!.expired && lic!!.tier.rank >= feature.plan.rank -> {
+            val ctx = LocalContext.current
+            val scope = rememberCoroutineScope()
+            var busy by remember { mutableStateOf(false) }
+            var failed by remember { mutableStateOf(false) }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                SectionCard("Restore paid access") {
+                    Text("Connect to the internet to activate your plan.")
+                    Button({
+                        busy = true
+                        scope.launch {
+                            try {
+                                EnterpriseClient.revalidateLicense(ctx)
+                                failed = !Licensing.has(feature)
+                            } finally { busy = false }
+                        }
+                    }, enabled = !busy) { Text(if (busy) "Working…" else "Try again") }
+                    if (failed) Text("Could not confirm access for this phone. Please try again.", Modifier.announced())
+                }
+            }
+        }
+        else -> Paywall(feature)
+    }
 }
 
 // Legacy Privacy licenses remain valid, but Premium is the first current offer for these features.
@@ -44,23 +74,28 @@ private val Licensing.Feature.offeredPlan: Tier
 fun planPrefix(f: Licensing.Feature): String = if (Licensing.has(f)) "" else "${f.offeredPlan.label} plan — "
 
 @Composable
-fun Paywall(feature: Licensing.Feature) {
+fun Paywall(feature: Licensing.Feature, embedded: Boolean = false) {
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }; var msg by remember { mutableStateOf<String?>(null) }
-    val canBuy = !BuildConfig.PLAY_BUILD || BuildConfig.PLAY_PURCHASE_LINKS
-    fun open(url: String) = ctx.safeStart(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(16.dp)); Icon(Icons.Filled.WorkspacePremium, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+    var compare by rememberSaveable(feature) { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(compare) { compare = false }
+    // An embedded prompt uses its parent's scroll range (Family, including a plan change).
+    val layout = if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+    if (compare) {
+        Column(layout.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PlanPicker(Licensing.tier, feature.offeredPlan, onClose = { compare = false })
+        }
+        return
+    }
+    Column(layout.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Filled.WorkspacePremium, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
         val current = Licensing.tier
         val offered = feature.offeredPlan
-        Text(feature.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Included with Vigil ${offered.label} and higher plans", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-        Text(if (current != Tier.FREE) "Your current plan is Vigil ${current.label}."
-            else "Free includes call and text scam screening, the link checker, the spyware scan, the tracker check, Cell Guard alerts and SOS texts. They run on your phone only.",
-            style = MaterialTheme.typography.bodyMedium)
-
+        Text(feature.label, modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Included with ShieldLark ${offered.label} and higher plans", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        if (current != Tier.FREE) Text("Your current plan is ShieldLark ${current.label}.")
         if (!Licensing.paid && offered.rank <= Tier.PREMIUM.rank) SectionCard("Try Premium free for 7 days") {
-            Text("Everything in Premium on this phone. No card, no account. One trial per phone.", style = MaterialTheme.typography.bodyMedium)
+            Text("One trial per phone. No card or account needed. You return to Free after 7 days.", style = MaterialTheme.typography.bodyMedium)
             Button({
                 if (busy) return@Button; busy = true; msg = "Starting your trial…"
                 scope.launch { EnterpriseClient.startTrial(ctx).onSuccess { msg = "Your 7-day trial has started." }.onFailure { msg = it.message ?: "Could not start the trial." }; busy = false }
@@ -68,28 +103,15 @@ fun Paywall(feature: Licensing.Feature) {
             msg?.let { Text(it, modifier = Modifier.announced(), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
         }
 
-        // Every plan from the cheapest one that includes this feature upward; each lists only what it adds.
-        val plans = listOf(Tier.ESSENTIALS, Tier.PREMIUM, Tier.FAMILY).filter { it.rank >= feature.plan.rank && it.rank > current.rank }
-        for (t in plans) {
-            val below = when (t) { Tier.PREMIUM -> Tier.ESSENTIALS; Tier.FAMILY -> Tier.PREMIUM; else -> null }
-            SectionCard("${t.label}${if (t == Tier.FAMILY) " — up to 5 people" else " — one phone"}") {
-                Text(when (t) { Tier.ESSENTIALS -> "Scam Shield and Ask Vigil"; Tier.PREMIUM -> "Adds Internet and Identity Shield; media provenance and comparison"; Tier.FAMILY -> "Adds Family Shield for up to five people"; else -> t.pitch }, style = MaterialTheme.typography.bodySmall)
-                if (below != null && below != Tier.FREE) Bullet("Everything in ${below.label}")
-                if (canBuy) Text("Current price and availability are shown at checkout.", style = MaterialTheme.typography.bodySmall)
-                if (canBuy) {
-                    if (t == offered) Button({ open(BuildConfig.PURCHASE_URL + "?plan=" + t.wire) }, Modifier.fillMaxWidth()) { Text("Get ${t.label}") }
-                    else OutlinedButton({ open(BuildConfig.PURCHASE_URL + "?plan=" + t.wire) }, Modifier.fillMaxWidth()) { Text("Get ${t.label}") }
-                }
-            }
+        var activate by remember { mutableStateOf(false) }
+        OutlinedButton({ activate = !activate }, Modifier.fillMaxWidth().expands(activate)) {
+            Text(if (activate) "Hide activation" else "Already have a license or QR code?")
         }
-        SectionCard("Business and Enterprise") {
-            Bullet("Seat-based licenses for teams and organizations"); if (app.vigil.security.edition.Edition.FULL) Bullet("Central console: policy, audit log, admin two-factor sign-in")
-            Bullet("Verified business caller ID for your company's calls"); Bullet("Priority onboarding and support")
-            if (canBuy) OutlinedButton({ open(BuildConfig.WEBSITE_URL + "/contact-sales") }, Modifier.fillMaxWidth()) { Text("Talk to sales") }
+        if (activate) {
+            Text("Connect to the internet to activate your plan.", style = MaterialTheme.typography.bodySmall)
+            LicenseEntry()
         }
-
-        Text("Have a code or QR? Scan or type it below. Activating needs the internet once; after that your plan works offline. No account needed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LicenseEntry()
+        TextButton({ compare = true }, Modifier.fillMaxWidth()) { Text("Compare plans") }
     }
 }
 
@@ -106,7 +128,7 @@ fun LicenseEntry() {
     val lock = app.vigil.security.parental.rememberParentalLock()
     var busy by remember { mutableStateOf(false) }
     // Activation goes through the console: it enrolls this device there and enforces one-device-per-license.
-    // A short code (VIGIL-XXXX-XXXX-XXXX) is first swapped for its full key.
+    // A short code (SHIELDLARK-XXXX-XXXX-XXXX) is first swapped for its full key.
     fun activate(input: String) {
         val k = input.trim()
         if (busy || k.isBlank()) return
@@ -140,16 +162,18 @@ fun LicenseEntry() {
     SectionCard("License") {
         lic?.let { l ->
             Text("${l.tier.label}${if (l.seats > 1) " · ${l.seats} devices" else ""}${if (l.name.isNotBlank()) " · ${l.name}" else ""}", fontWeight = FontWeight.SemiBold)
-            Text(if (l.expiryDay == 0) "Lifetime" else (if (l.expired) "Expired " else "Valid until ") + DateFormat.getDateInstance().format(Date(l.expiryMillis)), style = MaterialTheme.typography.bodySmall, color = if (l.expired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Paid tools need online verification at least every 30 days, including perpetual plans. Existing vault data remains available for recovery.")
+            Licensing.recheckBy()?.let { Text("Verify online by "+DateFormat.getDateInstance().format(Date(it))) }
+            Text(if (l.perpetual) "No expiry date" else (if (l.expired) "Expired " else "Valid until ") + DateFormat.getDateInstance().format(Date(l.expiryMillis)), style = MaterialTheme.typography.bodySmall, color = if (l.expired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             Text("ID ${l.id}", style = MaterialTheme.typography.labelSmall)
-            if (l.name == "Vigil trial" && !l.expired) Text("Free trial: ${((l.expiryMillis - System.currentTimeMillis()) / 86_400_000L + 1).coerceAtLeast(0)} day(s) left. Your phone returns to the free plan afterward.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+            if (l.name == "ShieldLark trial" && !l.expired) Text("Free trial: ${((l.expiryMillis - System.currentTimeMillis()) / 86_400_000L + 1).coerceAtLeast(0)} day(s) left. Your phone returns to the free plan afterward.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             OutlinedButton({ lock.run("remove the license") { Licensing.deactivate(); app.vigil.security.parental.ParentalWatch.checkSoon(); msg = "License removed" } }) { Text("Remove license") }
         }
         Button(
-            onClick = { try { scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Scan the Vigil license QR code").setBeepEnabled(false).setOrientationLocked(false)) } catch (e: Exception) { msg = "QR scanner unavailable: ${e.message}" } },
+            onClick = { try { scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Scan the ShieldLark license QR code").setBeepEnabled(false).setOrientationLocked(false)) } catch (e: Exception) { msg = "QR scanner unavailable: ${e.message}" } },
             enabled = !busy, modifier = Modifier.fillMaxWidth()
         ) { Text("Scan license QR") }
-        OutlinedTextField(key, { key = it; msg = null }, Modifier.fillMaxWidth(), label = { Text("Code or license key") }, placeholder = { Text("VIGIL-XXXX-XXXX-XXXX") }, minLines = 1, maxLines = 4)
+        OutlinedTextField(key, { key = it; msg = null }, Modifier.fillMaxWidth(), label = { Text("Code or license key") }, placeholder = { Text("SHIELDLARK-XXXX-XXXX-XXXX") }, minLines = 1, maxLines = 4)
         OutlinedButton(
             onClick = { activate(key) },
             enabled = key.isNotBlank() && !busy,
@@ -165,12 +189,12 @@ fun LicenseEntry() {
                 Text("Request sent. Full access turns on by itself as soon as it's approved: keep this open, or come back later.", style = MaterialTheme.typography.bodySmall)
             }
             else -> {
-                Text("Ask the Vigil team for access. This phone appears on their list; once they approve it, your plan turns on here by itself.", style = MaterialTheme.typography.bodySmall)
+                Text("Ask the ShieldLark team for access. This phone appears on their list; once they approve it, your plan turns on here by itself.", style = MaterialTheme.typography.bodySmall)
                 when (access) {
                     "declined" -> Text("Your last request wasn't approved. You can ask again, or use a code.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     "revoked" -> Text("Access for this phone was turned off. Contact support if you think that's a mistake.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     "expired" -> Text("The access you were given has ended. You can ask again.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    "banned" -> Text("This phone has been blocked from Vigil plans. Contact support if you think that's a mistake.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    "banned" -> Text("This phone has been blocked from ShieldLark plans. Contact support if you think that's a mistake.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
                 if (access != "banned") OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text("Your name (optional)") }, singleLine = true)
                 if (access != "banned") OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("Your email (optional)") }, singleLine = true)

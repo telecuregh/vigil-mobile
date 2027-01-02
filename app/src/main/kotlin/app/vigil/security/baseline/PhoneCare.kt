@@ -77,7 +77,7 @@ internal object PhoneCare {
             add(r.battery?.let { "Battery $it%." } ?: "Battery unavailable.")
             add(r.freeMB?.let { "${gb(it)} of storage free." } ?: "Storage unavailable.")
             if (r.availableMB!=null) add("${gb(r.availableMB)} of memory available.")
-            if (r.lowMemory==true) add("Android reports low memory. You can release Vigil's idle AI model.")
+            if (r.lowMemory==true) add("Android reports low memory. You can release ShieldLark's idle AI model.")
             if (r.freeMB!=null && (r.freeMB<2000 || (r.totalMB ?: 0)>0 && r.freeMB < r.totalMB!!/20))
                 add("Storage is running low. Review large files in Settings.")
             if (r.plugged==false && (r.battery ?: 101)<=20) add("Consider Battery Saver.")

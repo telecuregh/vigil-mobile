@@ -35,7 +35,7 @@ internal object PhoneTools {
         ToolBox.ALERTS -> alerts()
         ToolBox.PROTECTION -> protection(PersonalAi.health(ctx), arg)
         ToolBox.FEATURE -> app.vigil.security.ai.features.FeatureBrain.forModel(ctx, arg)
-        ToolBox.CHECK -> check(ctx, arg)
+        ToolBox.CHECK -> check(arg)
         ToolBox.GUIDES -> guides(ctx, arg)
         else -> error("There is no such tool.")
     }
@@ -70,14 +70,14 @@ internal object PhoneTools {
             putJsonArray("latest") {
                 list.take(5).forEach { e -> addJsonObject { put("about", kindName(e.kind)); put("severity", e.severity.name); put("when", PersonalAi.time(e.ts)) } }
             }
-            put("details", "The full alerts are in Vigil's log.")
+            put("details", "The full alerts are in ShieldLark's log.")
         }.toString()
     }
 
     internal fun protection(items: List<FeatureHealth.Item>, name: String): String {
         val wanted = name.lowercase().trim()
         val some = if (wanted.isEmpty()) items else items.filter { it.name.lowercase().let { n -> wanted in n || n in wanted } || it.route.replace('_', ' ') == wanted }
-        if (some.isEmpty()) return error("Vigil has no protection called that.")
+        if (some.isEmpty()) return error("ShieldLark has no protection called that.")
         return buildJsonObject {
             putJsonArray("protections") {
                 some.sortedBy { if (it.state in PersonalAi.gaps) 0 else 1 }.take(if (wanted.isEmpty()) 14 else 4).forEach { addJsonObject { put("name", it.name); put("state", PersonalAi.label(it.state)) } }
@@ -87,16 +87,22 @@ internal object PhoneTools {
     }
 
     private val ADDRESS = Regex("(?i)^(https?://)?([a-z0-9-]+\\.)+[a-z]{2,24}([/?#]\\S*)?$")
-    private fun check(ctx: Context, text: String): String {
+    private fun check(text: String): String {
         val link = ADDRESS.matches(text.trim())
-        val result = PersonalAi.checkText(ctx, if (link) "link" else "message", text)
-        return buildJsonObject { put("checked", if (link) "link" else "message"); put("result", result.text.take(900)); put("note", "Nothing was opened or sent.") }.toString()
+        // Avoid the interactive assistant path. A model lookup must never initiate a second AI or server request.
+        val severity = if (link) app.vigil.security.ml.UrlAnalyzer.analyze(null, text).severity
+            else app.vigil.security.ml.ScamAnalyzer.analyze(null, text).severity
+        return buildJsonObject {
+            put("checked", if (link) "link" else "message")
+            put("result", "Local rating · " + severity.name + ". This cannot establish identity or safety.")
+            put("note", "Nothing was opened or sent.")
+        }.toString()
     }
 
     private fun guides(ctx: Context, topic: String): String {
         KnowledgeHub.init(ctx)
         val found = KnowledgeHub.candidates(topic, KnowledgeHub.country(ctx), 2)
-        if (found.isEmpty()) return error("Vigil has no checked guide on that.")
+        if (found.isEmpty()) return error("ShieldLark has no checked guide on that.")
         return buildJsonObject {
             putJsonArray("guides") {
                 found.forEach { p -> addJsonObject { put("title", p.title); put("summary", p.summary.take(400)); putJsonArray("steps") { p.steps.take(6).forEach { add(JsonPrimitive(it)) } } } }

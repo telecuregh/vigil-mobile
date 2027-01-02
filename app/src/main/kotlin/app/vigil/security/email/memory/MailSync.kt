@@ -15,6 +15,8 @@ import app.vigil.security.edition.Edition
 import app.vigil.security.license.Licensing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlin.concurrent.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -76,20 +78,50 @@ internal object MailSync {
         app.vigil.security.email.FamiliarSenders.learn(ctx, seen)
     }
 
+    private val cleanup = Executors.newSingleThreadExecutor()
+    /** Outlive the settings screen and purge only once an outstanding read has released its lock. */
+    fun forget(ctx: Context, account: String) {
+        val app = ctx.applicationContext
+        cleanup.execute {
+            CrashReporter.guard("MailSync.forget") {
+                locks.getOrPut(account.lowercase()) { ReentrantLock() }.withLock {
+                    MailStore.get(app).forget(account)
+                    failed.update { it - account }
+                    changed.value++
+                }
+            }
+        }
+    }
+
     private fun account(ctx: Context, account: String, olderMs: Long) {
         val lock = locks.getOrPut(account.lowercase()) { ReentrantLock() }
         if (!lock.tryLock(if (olderMs == 0L) 5 else 60, TimeUnit.SECONDS)) return
         try {
+            fun connected() = allowed(ctx) && MailBoxes.accounts(ctx).any { it.equals(account, true) }
+            if (!connected()) return
             val boxes = MailBoxes.open(ctx, account)
             try {
                 val store = MailStore.get(ctx)
-                for (b in boxes) newest(store, b)
+                val available = boxes.filter { b ->
+                    if (!connected()) return
+                    try {
+                        newest(store, b)
+                        true
+                    } catch (e: MissingArchive) {
+                        // Some accounts have no archive. If one disappeared, retain it as stale.
+                        if (store.place(b.box) != null) throw e
+                        false
+                    }
+                }
                 val end = System.currentTimeMillis() + olderMs
-                if (olderMs > 0) for (b in boxes) while (System.currentTimeMillis() < end && store.count() < MailStore.MAX) if (!older(store, b)) break
+                if (olderMs > 0) for (b in available) while (System.currentTimeMillis() < end && store.count() < MailStore.MAX) {
+                    if (!connected()) return
+                    if (!older(store, b)) break
+                }
             } finally { boxes.forEach { runCatching { it.close() } } }
-            failed.value = failed.value - account
+            failed.update { it - account }
         } catch (t: Throwable) {
-            failed.value = failed.value + (account to (t.message ?: t.javaClass.simpleName))
+            failed.update { it + (account to (t.message ?: t.javaClass.simpleName)) }
             if (t !is java.io.IOException && t !is javax.mail.MessagingException && t !is IllegalStateException) CrashReporter.recordCaught("MailSync", t)
         } finally { lock.unlock(); changed.value++ }
     }

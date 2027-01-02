@@ -51,7 +51,7 @@ internal object PhoneActivity {
         }
         val notifications = when {
             !Prefs.notifScreening -> "Notification screening is off."
-            !OverlayGuard.isNotificationListenerEnabled(ctx) -> "Vigil needs notification access."
+            !OverlayGuard.isNotificationListenerEnabled(ctx) -> "ShieldLark needs notification access."
             else -> "Notification screening is enabled."
         }
         val details = events.orEmpty().filter { it.ts in (now-3_600_000L)..now && it.severity >= Severity.MEDIUM }
@@ -59,7 +59,7 @@ internal object PhoneActivity {
                 val from = if (EventLog.TAG_READ_ON_SCREEN in it.tags) " on screen" else ""
                 "• ${PersonalAi.time(it.ts)} · ${it.kind.name}$from · ${it.severity.name}"
             }
-        val text = listOf(words, details, "$screen $notifications", "I can only review activity available to Vigil.").filter { it.isNotBlank() }.joinToString("\n\n")
+        val text = listOf(words, details, "$screen $notifications", "I can only review activity available to ShieldLark.").filter { it.isNotBlank() }.joinToString("\n\n")
         return Answer("Phone activity",text,route="log",spoken="$words $screen")
     }
 }

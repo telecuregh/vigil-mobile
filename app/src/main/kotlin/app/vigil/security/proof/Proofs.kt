@@ -1,9 +1,12 @@
 package app.vigil.security.proof
 
+import app.vigil.security.core.WarningBasis
+
 import android.content.Context
 import app.vigil.security.core.Severity
 import app.vigil.security.email.EmailAlertPolicy
 import app.vigil.security.email.EmailReport
+import app.vigil.security.email.attachmentRows
 import app.vigil.security.email.EmailScanner
 import app.vigil.security.email.SenderCheck
 import app.vigil.security.ml.BrandList
@@ -25,6 +28,22 @@ internal object Proofs {
     const val BEFORE = "Something else suspicious happened shortly before"
     private const val QUOTE_MARKS = "\"([^\"\\n]{3,120})\"|“([^”\\n]{3,160})”"
 
+    internal fun linkBasis(bad: List<UrlVerdict>): WarningBasis = when {
+        bad.any { it.basis == WarningBasis.LINK_REPORT } -> WarningBasis.LINK_REPORT
+        bad.isNotEmpty() && bad.all { it.basis == bad.first().basis } -> bad.first().basis
+        else -> WarningBasis.LINK
+    }
+
+    internal fun messageBasis(v: TextVerdict, aiOnly: Boolean = false): WarningBasis {
+        val bad = v.urls.filter { it.severity >= Severity.MEDIUM }
+        return when {
+            bad.isNotEmpty() -> linkBasis(bad)
+            aiOnly -> WarningBasis.AI
+            v.proofs.any { it.id in ASKS && it.strong } -> WarningBasis.REQUEST
+            else -> WarningBasis.MESSAGE
+        }
+    }
+
     /** A text, a chat message or anything else made of words. [fromContact] and [senderWhy] are what is known about who sent it. */
     fun message(ctx: Context?, text: String, v: TextVerdict, sender: String = "", fromContact: Boolean = false, senderWhy: List<String> = emptyList(), ai: String = "", place: Place = Place.MESSAGE, before: String = "", note: String = ""): CaseFile {
         val body = text.take(MAX_TEXT)
@@ -41,14 +60,14 @@ internal object Proofs {
         }
         val good = buildList {
             if (fromContact) add("It came from a number in your contacts. A number can be faked, so that alone settles nothing.")
-            if (v.urls.isNotEmpty() && v.urls.all { it.reputationTier == "TRUSTED" || it.reputationTier == "KNOWN" }) add("Every link goes to a site Vigil knows.")
+            if (v.urls.isNotEmpty() && v.urls.all { it.reputationTier == "TRUSTED" || it.reputationTier == "KNOWN" }) add("Every link goes to a site ShieldLark knows.")
             if (sure <= Sure.POSSIBLE && v.proofs.none { it.id in ASKS }) add("It does not ask for money, a code or a password.")
         }
         // Large companies text from a short code or under their name. Some do use ordinary numbers.
         val plainNumber = brand != null && sender.none { it.isLetter() } && sender.count { it.isDigit() } >= 10
         val tactics = if (sure == Sure.NONE) emptyList() else Tactics.read(body, v.urls) + (if (plainNumber) listOf(Clue(Place.SENDER, "Sent from an ordinary phone number", "Large companies mostly text from a short number or under their name. Some use ordinary numbers too, so this alone proves nothing.")) else emptyList())
         // Shown whole, even where only the first part was marked.
-        return CaseFile(sure, brand?.label.orEmpty(), realEnd(brand?.owns(bad.firstOrNull()?.host.orEmpty()) == true, bad), text.take(MAX_SHOWN), merge(clues), tactics, senderRows(sender), links, good, check(brand?.label, brand?.domains?.firstOrNull()), note).let { Investigation.text(it, body, v.urls, sender, fromContact, brand) }
+        return CaseFile(sure, brand?.label.orEmpty(), realEnd(brand?.owns(bad.firstOrNull()?.host.orEmpty()) == true, bad), text.take(MAX_SHOWN), merge(clues), tactics, senderRows(sender), links, good, check(brand?.label, brand?.domains?.firstOrNull()), note, smsContext = app.vigil.security.email.ReportComparison.text(body, v.urls), basis = messageBasis(v, ai.isNotBlank() && v.severity < Severity.MEDIUM)).let { Investigation.text(it, body, v.urls, sender, fromContact, brand) }
     }
 
     fun mail(ctx: Context?, r: EmailReport, ai: String = ""): CaseFile {
@@ -66,23 +85,26 @@ internal object Proofs {
         } + wordClues(ctx, body, content, r.links, ReasonContext(s?.senderDomain, s?.senderTrusted == true), { t -> "Subject: " + t.replaceFirst(".\n", "\n") }) + aiClues(body, ai)
         val address = EmailScanner.addrOf(r.from).lowercase(); val domain = address.substringAfter('@', "")
         val brand = BrandList.named(EmailScanner.nameOf(r.from)) ?: BrandList.claimed(body)
-        val verification = app.vigil.security.email.SenderVerification.rows(r)
-        val forged = EmailAlertPolicy.hardProof(r.verdictStage, r.senderCheck, r.findings)
+        val verification = app.vigil.security.email.SenderVerification.rows(r) +
+            listOfNotNull(EmailAlertPolicy.nextRisk(r)?.let { Row("What could happen next", it.watch, note = it.step) })
+        val technicalVerdict = r.verdictStage == "email-technical-evidence"
         val sure = when {
             clues.none { it.place != Place.AI } && ai.isBlank() -> if (verification.first().bad) Sure.POSSIBLE else Sure.NONE
-            r.severity >= Severity.HIGH && (forged || s?.identity == true || r.links.any(::provenLink)) -> Sure.PROVEN
+            r.summary.startsWith("Sender verification failed.") -> Sure.POSSIBLE
+            r.severity >= Severity.HIGH && (technicalVerdict || s?.identity == true || r.links.any(::provenLink)) -> Sure.PROVEN
             r.severity >= Severity.HIGH -> Sure.STRONG
             else -> Sure.POSSIBLE
         }
         // As it was written, so that nobody has to open the email to check.
         val written = s?.written?.takeIf { it.isNotBlank() }?.let { w -> listOf(r.subject, w).filter { it.isNotBlank() }.joinToString("\n\n") }.orEmpty()
         return Layout.move(Investigation.mail(CaseFile(sure, brand?.label.orEmpty().ifBlank { EmailScanner.nameOf(r.from) }, address, body, merge(clues), if (sure == Sure.NONE) emptyList() else Tactics.read(body, r.links, s?.mailbox.orEmpty()), headers(r), r.links.map(::link).sortedByDescending { it.bad }, goodMail(r), check(brand?.label, brand?.domains?.firstOrNull()),
-            if (s != null && s.mailbox.isBlank() && s.sent == 0L) "Vigil read this email from a notification or from what you gave it, so the end may be missing. Connect the mailbox and Vigil shows the whole email." else "", verification = verification), r, body, brand), written)
+            if (s != null && s.mailbox.isBlank() && s.sent == 0L) "ShieldLark read this email from a notification or from what you gave it, so the end may be missing. Connect the mailbox and ShieldLark shows the whole email." else "", verification = verification, basis = if (ai.isNotBlank() && r.severity < Severity.MEDIUM) WarningBasis.AI else r.basis ?: WarningBasis.MAIL), r, body, brand), written)
     }
 
     /** The proof in plain lines, for Vigil's assistant. Quoted words are marked as the sender's. */
     fun told(c: CaseFile): String = buildString {
-        appendLine("Vigil's own findings about one alert. How sure: " + when (c.sure) { Sure.PROVEN -> "proven"; Sure.STRONG -> "strong signs"; Sure.POSSIBLE -> "worth checking, not proven"; Sure.NONE -> "nothing found" })
+        c.basis?.takeIf { c.sure != Sure.NONE }?.let { appendLine(it.label + ". " + it.guidance) }
+        appendLine("ShieldLark's own findings about one alert. How sure: " + when (c.sure) { Sure.PROVEN -> "high-risk evidence"; Sure.STRONG -> "strong signs"; Sure.POSSIBLE -> "worth checking, not proven"; Sure.NONE -> "nothing found" })
         if (c.sure != Sure.NONE) RiskScore.card(c).let { appendLine("Risk: ${it.score} of 100. What they want: ${it.wants} Safe next step: ${it.next}") }
         c.verification.firstOrNull()?.let { appendLine(it.value + " " + it.note) }
         if (c.claims.isNotBlank()) appendLine("Says it is: ${c.claims.take(80)}")
@@ -102,25 +124,31 @@ internal object Proofs {
         val sure = when { v.severity <= Severity.LOW -> Sure.NONE; provenLink(v) -> Sure.PROVEN; v.severity >= Severity.HIGH -> Sure.STRONG; else -> Sure.POSSIBLE }
         val clues = if (sure == Sure.NONE) emptyList() else listed.map { Clue(Place.LINK, it, Why.finding(it), sure >= Sure.STRONG && it == listed.first(), inText(v.url, it)) }
         return CaseFile(sure, if (sure == Sure.NONE) "" else look.like.orEmpty(), look.owner, v.url.take(2_000), clues, links = listOf(link(v)),
-            good = v.reasons.filter { "allowlist" in it || "marked this site as trusted" in it }.map { if ("allowlist" in it) "It is on Vigil's list of real sites." else it }, check = check(look.like, look.realSite)).let { it.copy(steps = listOf(Investigation.link(v, null, "", ""))) }
+            good = v.reasons.filter { "allowlist" in it || "marked this site as trusted" in it }.map { if ("allowlist" in it) "It is on ShieldLark's list of real sites." else it }, check = check(look.like, look.realSite), basis = v.basis).let { it.copy(steps = listOf(Investigation.link(v, null, "", ""))) }
     }
 
     /** Findings that come with their own words and no text to show: a call, a file, a sensor. */
     fun plain(place: Place, why: List<String>, sure: Sure, about: String = "", note: String = "") =
-        CaseFile(sure, really = about, clues = why.filter { it.isNotBlank() }.map { Clue(place, it, Why.finding(it), sure >= Sure.STRONG) }, note = note).let { if (place == Place.CALL) Investigation.call(it, why) else it }
+        CaseFile(sure, really = about, basis = when (place) {
+            Place.FILE -> WarningBasis.FILE
+            Place.CALL -> WarningBasis.CALL
+            Place.AI -> WarningBasis.AI
+            Place.LINK -> WarningBasis.LINK
+            else -> null
+        }, clues = why.filter { it.isNotBlank() }.map { Clue(place, it, Why.finding(it), sure >= Sure.STRONG) }, note = note).let { if (place == Place.CALL) Investigation.call(it, why) else it }
 
     /** Only what Vigil's AI pointed to in [text]. */
     fun ai(text: String, evidence: String, really: String = "", place: Place = Place.AI): CaseFile {
         val body = text.take(MAX_TEXT); val brand = BrandList.claimed(body)
         return CaseFile(Sure.POSSIBLE, brand?.label.orEmpty(), really, body, aiClues(body, evidence), Tactics.read(body, emptyList()), links = ScamAnalyzer.extractUrls(body).distinct().take(8).map { link(UrlAnalyzer.analyze(null, it)) },
-            check = check(brand?.label, brand?.domains?.firstOrNull()))
+            check = check(brand?.label, brand?.domains?.firstOrNull()), basis = WarningBasis.AI)
     }
 
     /** A web page: its address and the words on it. */
     fun page(ctx: Context?, text: String, evidence: String, v: UrlVerdict): CaseFile {
         val words = ScamAnalyzer.analyze(ctx, text.take(MAX_TEXT)); val m = message(ctx, text, words, ai = evidence); val a = site(v)
         val brand = BrandList.claimed(text)
-        return m.copy(sure = maxOf(m.sure, a.sure), claims = m.claims.ifBlank { a.claims }, really = a.really, clues = merge(a.clues.map { it.copy(marks = emptyList()) } + m.clues), links = a.links,
+        return m.copy(sure = maxOf(m.sure, a.sure), basis = if (a.sure >= m.sure) a.basis else m.basis, claims = m.claims.ifBlank { a.claims }, really = a.really, clues = merge(a.clues.map { it.copy(marks = emptyList()) } + m.clues), links = a.links,
             tactics = m.tactics + (if (brand != null && !brand.owns(v.host)) listOf(Clue(Place.LINK, "Speaks for ${brand.label}, but the page is on ${a.really}", "The end of a site's name shows who owns it. This one does not belong to the company.")) else emptyList()),
             check = check(brand?.label ?: a.claims.ifBlank { null }, brand?.domains?.firstOrNull()))
     }
@@ -191,8 +219,10 @@ internal object Proofs {
         val said = when {
             bad && look.like != null && look.realSite != null && v.reasons.any { COPIES.containsMatchIn(it) } -> "Made to look like ${look.like}. It belongs to ${look.owner}. The real site is ${look.realSite}."
             bad -> v.reasons.firstOrNull { !neutral(it) }.orEmpty()
-            v.reputationTier != "UNKNOWN" -> "A site Vigil knows."
-            else -> "It belongs to ${look.owner}. Vigil found nothing wrong in the address itself."
+            v.registrationNote.isNotEmpty() -> v.registrationNote
+            v.government != null -> "U.S. .gov registry · " + v.government.organization + ". This identifies the domain only."
+            v.reputationTier != "UNKNOWN" -> "A site ShieldLark knows."
+            else -> "It belongs to ${look.owner}. ShieldLark found nothing wrong in the address itself."
         }
         return Row(look.owner, v.url.take(300), said, bad, !bad && v.reputationTier != "UNKNOWN", marks.filter { it.end <= minOf(300, v.url.length) })
     }
@@ -230,7 +260,7 @@ internal object Proofs {
             }
             if (s?.providerAuth == true) addAll(app.vigil.security.email.SenderVerification.authRows(r).map { it.copy(good = false) })
             r.domainDays?.let { d -> add(Row("Age of the sender's domain", if (d >= 730) "${d / 365} years" else "$d days", bad = d < 30, good = d >= 730)) }
-            for (a in r.attachments.take(10)) add(Row("Attachment", a, bad = r.findings.any { it == "Risky attachment type: $a" }))
+            for ((file, flagged) in r.attachmentRows(10)) add(Row("Attachment", file, bad = flagged))
         }
     }
 
@@ -238,7 +268,7 @@ internal object Proofs {
         if (r.vouched) add("An aligned check passed for a known domain. Accounts can still be compromised.")
         else if (r.senderCheck == SenderCheck.VERIFIED.name) add("A domain check passed. The identity and intent of the person remain unconfirmed.")
         if ((r.domainDays ?: 0) >= 730) add("The sender's domain is years old. Scam domains are mostly new.")
-        if (r.links.isNotEmpty() && r.links.all { it.reputationTier == "TRUSTED" || it.reputationTier == "KNOWN" }) add("Every link goes to a site Vigil knows.")
+        if (r.links.isNotEmpty() && r.links.all { it.reputationTier == "TRUSTED" || it.reputationTier == "KNOWN" }) add("Every link goes to a site ShieldLark knows.")
     }
 
     private fun check(who: String?, site: String?) = when {

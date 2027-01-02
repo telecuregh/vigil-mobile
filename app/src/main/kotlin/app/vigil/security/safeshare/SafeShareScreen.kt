@@ -68,7 +68,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-private const val MISS = "Vigil can miss things. Check every page before you send it."
+private const val MISS = "ShieldLark can miss things. Check every page before you send it."
 
 /** "Safe to share": finds private details in a photo or PDF, lets the person check them, and makes a new copy without them. All on this phone. */
 @Composable
@@ -85,7 +85,7 @@ fun SafeShareScreen(onBack: () -> Unit, received: List<Uri>? = null) {
     if (leaving) AlertDialog(onDismissRequest = { leaving = false }, title = { Text("Stop and leave?") }, text = { Text("The boxes on these pages are not kept. Your original is not changed.") },
         confirmButton = { TextButton({ leaving = false; m.restart(); onBack() }) { Text("Leave") } }, dismissButton = { TextButton({ leaving = false }) { Text("Stay") } })
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Safe to share", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold) },
+    Scaffold(topBar = { TopAppBar(colors = app.vigil.security.ui.securityBarColors(), title = { Text("Safe to share", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } }) }) { pad ->
         // A new step starts at the top of the screen.
         val scroll = remember(m.step) { androidx.compose.foundation.ScrollState(0) }
@@ -106,16 +106,16 @@ fun SafeShareScreen(onBack: () -> Unit, received: List<Uri>? = null) {
 private fun Start(m: SafeShareModel) {
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(SafeShareModel.MAX_PHOTOS)) { if (it.isNotEmpty()) m.open(it) }
     val pdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) m.open(listOf(it)) }
-    Text("Before you send a photo or PDF, Vigil finds card numbers, IDs, addresses and hidden details in it. You check them, and Vigil makes a new copy where they are gone for good. Your original is not changed.")
-    Text("Everything happens on this phone. The photo or PDF is not sent to Vigil.")
+    Text("Before you send a photo or PDF, ShieldLark finds card numbers, IDs, addresses and hidden details in it. You check them, and ShieldLark makes a new copy where they are gone for good. Your original is not changed.")
+    Text("Everything happens on this phone. The photo or PDF is not sent to ShieldLark.")
     SideBySide(pieces = arrayOf(
         { mod -> Button({ runCatching { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }.onFailure { m.error = "No picture picker is available on this phone." } }, mod) { Text("Choose photos") } },
         { mod -> OutlinedButton({ runCatching { pdf.launch(arrayOf(SafeShareModel.PDF)) }.onFailure { m.error = "No file picker is available on this phone." } }, mod) { Text("Choose a PDF") } },
     ))
     Text("You can also tap Share in another app and pick \"Safe to share\".", style = MaterialTheme.typography.bodyMedium)
-    SectionCard(title = "What Vigil can't find") {
+    SectionCard(title = "What ShieldLark can't find") {
         Bullet("Faces, signatures and handwriting. Cover those by hand.")
-        Bullet("Most names. Vigil finds one only next to a word like \"Name:\", above an address, or on some cards and licenses.")
+        Bullet("Most names. ShieldLark finds one only next to a word like \"Name:\", above an address, or on some cards and licenses.")
         Bullet("Words in letters other than Latin, and words that are blurry or very small.")
     }
 }
@@ -146,7 +146,7 @@ private fun Ready(m: SafeShareModel) {
     } else {
         m.originals.forEachIndexed { i, o ->
             SectionCard(title = if (m.originals.size > 1) "Hidden details in photo ${i + 1}" else "Hidden details in this photo") {
-                if (o.details.isEmpty()) Text("Vigil found none it knows. Anything else hidden in the file is still left out of the new copy.") else o.details.forEach { Bullet(it) }
+                if (o.details.isEmpty()) Text("ShieldLark found none it knows. Anything else hidden in the file is still left out of the new copy.") else o.details.forEach { Bullet(it) }
             }
         }
         Text("Hidden details are removed either way. You can also look for private things you can see in the picture.")
@@ -182,8 +182,8 @@ private fun Review(m: SafeShareModel) {
     if (found.isNotEmpty()) SectionCard(title = "Found on this page") {
         val (sure, unsure) = found.partition { it.sure }
         sure.forEach { MarkRow(it, m) }
-        if (unsure.isNotEmpty()) { Text("Vigil is not sure about these", Modifier.asHeading(), fontWeight = FontWeight.SemiBold); unsure.forEach { MarkRow(it, m) } }
-    } else if (page.problem == null) Text("Vigil found nothing private on this page. That does not mean there is nothing.")
+        if (unsure.isNotEmpty()) { Text("ShieldLark is not sure about these", Modifier.asHeading(), fontWeight = FontWeight.SemiBold); unsure.forEach { MarkRow(it, m) } }
+    } else if (page.problem == null) Text("ShieldLark found nothing private on this page. That does not mean there is nothing.")
     if (mine.isNotEmpty()) SectionCard(title = "Covered by you") { mine.forEach { MarkRow(it, m) } }
     OutlinedButton({ m.cover(Area(0f, 0f, 1f, 1f)) }, Modifier.fillMaxWidth()) { Text("Cover this whole page") }
 
@@ -243,7 +243,7 @@ private fun Picture(at: Int, load: suspend (Int) -> Bitmap?, content: @Composabl
     val b = got.second
     when {
         b != null -> content(b)
-        got.first -> Text("Vigil can't show this page.", Modifier.announced(), color = MaterialTheme.colorScheme.error)
+        got.first -> Text("ShieldLark can't show this page.", Modifier.announced(), color = MaterialTheme.colorScheme.error)
         else -> Box(Modifier.fillMaxWidth().height(240.dp), Alignment.Center) { CircularProgressIndicator() }
     }
 }
@@ -317,11 +317,11 @@ private fun Done(m: SafeShareModel) {
         }
     }
     Text(if (m.plain) "Hidden details are removed" else "Your safe copy is ready", Modifier.asHeading().announced(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    if (m.plain) Text("Vigil opened the new copy again and found no place, date, phone model or other hidden details in it. Vigil did not look at what you can see in it, and covered nothing.")
-    else if (!m.covered) Text("Vigil opened the new copy again and found no hidden details in it. You covered nothing, so everything you see in it can be read.")
+    if (m.plain) Text("ShieldLark opened the new copy again and found no place, date, phone model or other hidden details in it. ShieldLark did not look at what you can see in it, and covered nothing.")
+    else if (!m.covered) Text("ShieldLark opened the new copy again and found no hidden details in it. You covered nothing, so everything you see in it can be read.")
     else {
-        Text("Vigil opened the new copy again. Every box is solid black, and no hidden details were found in the file.")
-        Text("Vigil also read the copy and looked for the covered text in other places. It did not find it written the same way, except where you left it open. It does not search for very short text such as a 3-digit code, for the last digits of a number, or for what was under boxes you drew yourself.")
+        Text("ShieldLark opened the new copy again. Every box is solid black, and no hidden details were found in the file.")
+        Text("ShieldLark also read the copy and looked for the covered text in other places. It did not find it written the same way, except where you left it open. It does not search for very short text such as a 3-digit code, for the last digits of a number, or for what was under boxes you drew yourself.")
     }
     Text(MISS, fontWeight = FontWeight.SemiBold)
 
@@ -337,7 +337,7 @@ private fun Done(m: SafeShareModel) {
     else OutlinedButton({ saveAs(at) }, Modifier.fillMaxWidth()) { Text("Save photo ${at + 1}") }
     if (!m.plain) TextButton({ m.change() }) { Text("Change what is covered") }
     TextButton({ m.restart() }) { Text("Start over") }
-    Text("Vigil deletes its own copies after about ${SafeFiles.KEEP_HOURS} hours. The original on your phone still has everything in it.", style = MaterialTheme.typography.bodySmall)
+    Text("ShieldLark deletes its own copies after about ${SafeFiles.KEEP_HOURS} hours. The original on your phone still has everything in it.", style = MaterialTheme.typography.bodySmall)
 }
 
 /** Save dialog that knows the kind of file. */

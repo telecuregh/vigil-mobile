@@ -25,7 +25,7 @@ internal object ToolBox {
     /** What a look-up is called on the screen. */
     fun said(name: String): String = when (name) {
         SCORE -> "your security score"; ALERTS -> "your recent alerts"; PROTECTION -> "which protections are on"
-        CHECK -> "Vigil's scam checks"; GUIDES -> "Vigil's guides"; FEATURE -> "the feature on this phone"; else -> "this phone"
+        CHECK -> "ShieldLark's scam checks"; GUIDES -> "ShieldLark's guides"; FEATURE -> "the feature on this phone"; else -> "this phone"
     }
 
     private fun spec(name: String, about: String, param: String? = null, what: String = "", required: Boolean = true) = ToolSpec(name, buildJsonObject {
@@ -41,10 +41,10 @@ internal object ToolBox {
     val ALL = listOf(
         spec(SCORE, "This phone's security score from 0 to 100 and what lowers it."),
         spec(ALERTS, "How many security alerts this phone had in the last 7 days, of what kind and how serious."),
-        spec(PROTECTION, "Whether Vigil's protections are on, off or need a permission.", "name", "One protection, such as VPN or call screening. Leave empty for all.", required = false),
-        spec(FEATURE, "One Vigil feature on this phone: what it does, how it stands now, its switches and numbers, and what the person can say to use it.", "name", "The feature, such as honeypot, driving safety or Change Watch."),
-        spec(CHECK, "Check a link or a message with Vigil's own scam rules.", "text", "The link or message, copied exactly as the person typed it."),
-        spec(GUIDES, "Find Vigil's checked safety guides on a topic.", "query", "The topic in a few English words."),
+        spec(PROTECTION, "Whether ShieldLark's protections are on, off or need a permission.", "name", "One protection, such as VPN or call screening. Leave empty for all.", required = false),
+        spec(FEATURE, "One ShieldLark feature on this phone: what it does, how it stands now, its switches and numbers, and what the person can say to use it.", "name", "The feature, such as honeypot, driving safety or Change Watch."),
+        spec(CHECK, "Check a link or a message with ShieldLark's own scam rules.", "text", "The link or message, copied exactly as the person typed it."),
+        spec(GUIDES, "Find ShieldLark's checked safety guides on a topic.", "query", "The topic in a few English words."),
     )
 }
 

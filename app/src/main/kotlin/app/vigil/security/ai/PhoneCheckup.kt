@@ -59,7 +59,7 @@ internal object PhoneCheckup {
         return when {
             warnings == 1 -> Next("I found one warning in the last hour. I’d check that first.", "log")
             warnings != null && warnings > 1 -> Next("I found $warnings warnings in the last hour. I’d review those first.", "log")
-            lapsed != null && lapsed > 0 -> Next("Reconnect your email so Vigil can check new mail.", "email")
+            lapsed != null && lapsed > 0 -> Next("Reconnect your email so ShieldLark can check new mail.", "email")
             first != null -> Next(when (first.state) {
                 FeatureHealth.State.REQUIRES_PERMISSION -> "I’d start by reviewing the permissions for ${first.name}."
                 FeatureHealth.State.BLOCKED -> "${first.name} is blocked. I’d check why first."

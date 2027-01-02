@@ -25,7 +25,7 @@ fun LearningSection() {
     Row(Modifier.fillMaxWidth().toggleRow(on) { LearningStore.setEnabled(ctx, it) }, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Learn from how I use it", fontWeight = FontWeight.SemiBold)
-            Text("Vigil notes switches that worked and what you said was wrong or stopped, only on this phone. It suggests; it never does anything by itself. Say “that was wrong” right after a mistake.",
+            Text("ShieldLark notes switches that worked and what you said was wrong or stopped, only on this phone. It suggests; it never does anything by itself. Say “that was wrong” right after a mistake.",
                 style = MaterialTheme.typography.bodySmall)
         }
         Switch(checked = on, onCheckedChange = null)

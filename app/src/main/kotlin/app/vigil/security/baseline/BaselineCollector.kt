@@ -105,7 +105,7 @@ internal object BaselineCollector {
     /** The reason is shown to the person, so it names what happened without pretending to know more. */
     private fun failed(t: Throwable): Reading = when (t) {
         is SecurityException -> Reading.Unavailable(REFUSED)
-        else -> Reading.Unavailable("Vigil could not read this on this phone (${t.javaClass.simpleName}).")
+        else -> Reading.Unavailable("ShieldLark could not read this on this phone (${t.javaClass.simpleName}).")
     }
 
     /**
@@ -387,8 +387,8 @@ internal object BaselineCollector {
             val ours = NetworkFilter.now().holdsVpn
             notes.add(0, when {
                 !connected -> "No VPN is connected right now."
-                ours -> "Vigil's own VPN is connected right now."
-                else -> "A VPN that is not Vigil's is connected right now. Android does not tell apps which app runs it."
+                ours -> "ShieldLark's own VPN is connected right now."
+                else -> "A VPN that is not ShieldLark's is connected right now. Android does not tell apps which app runs it."
             })
         }
         return Reading.Ok(items, notes.joinToString(" "))

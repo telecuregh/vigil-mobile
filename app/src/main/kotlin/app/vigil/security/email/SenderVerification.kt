@@ -8,6 +8,7 @@ import app.vigil.security.proof.Row
 
 /** A domain result describes the delivery. It cannot authorize a payment or establish personal identity. */
 internal object SenderVerification {
+    internal fun alignedResult(domain: String) = "An aligned check passed for $domain. This does not identify the person."
     private val change = Regex("""(?i)\b(?:(?:new|revised|updated|changed|different) (?:bank(?:ing)?|wire|payment|remittance|beneficiary) (?:account|details|information|instructions|coordinates)|(?:bank(?:ing)?|payment|remittance) (?:account|details|instructions) (?:have |has |were |are )?(?:been )?(?:changed|updated)|(?:send|wire|transfer|pay) (?:the |your )?(?:money|funds|payment|balance|invoice) to (?:a |this |the )?(?:new|different) account)\b""")
     private val secret = Regex("""(?i)\b(?:reply with|send (?:us|me)|share|provide|confirm|enter|tell (?:us|me)) (?:your |the |a )?(?:one[ -]time (?:password|code)|verification code|login code|password|pin|security code|otp|recovery phrase)\b""")
     private val reply = Regex("""(?i)^\s*(?:re|fw|fwd|aw|rv)\s*:""")
@@ -60,15 +61,26 @@ internal object SenderVerification {
         }
     }
 
+    /** Display only destinations the full message check retained. Never include tracking tokens here. */
+    fun flaggedLinks(r: EmailReport): List<Row> = r.links.asSequence()
+        .filter { it.severity >= Severity.MEDIUM && it.host in r.riskySites }
+        .sortedByDescending { it.severity }
+        .distinctBy { it.host to it.basis }
+        .take(3)
+        .map { link ->
+            val host = link.host.takeIf { it.length in 1..253 && it.all { c -> c.isLetterOrDigit() || c in ".-:" } }
+            Row(link.basis.label, host ?: "Destination unavailable", link.basis.guidance, bad = true)
+        }.toList()
+
     fun rows(r: EmailReport): List<Row> = buildList {
         val s = r.source
         val address = MailRow.clean(EmailScanner.addrOf(r.from)).take(254)
         val domain = address.substringAfter('@',"").lowercase()
         val name = MailRow.clean(EmailScanner.nameOf(r.from)).take(100)
-        val brand = BrandList.named(name) ?: BrandList.claimed(s?.text.orEmpty())
+        val brand = BrandMail.named(name) ?: BrandList.claimed(s?.text.orEmpty())
         val replyAddress = MailRow.clean(EmailScanner.addrOf(r.replyTo)).take(254)
         val mismatch = replyAddress.contains('@') && address.contains('@') && !address.equals(replyAddress,true)
-        val brandConflict = brand != null && domain.isNotBlank() && !brand.owns(domain)
+        val brandConflict = brand != null && domain.isNotBlank() && !BrandMail.represents(brand,domain)
         val risky = r.severity >= Severity.MEDIUM || r.request.isNotEmpty() || r.aiTargeting.isNotEmpty() || brandConflict
         add(Row("Assessment", when {
             r.request.isNotEmpty() -> r.request
@@ -77,19 +89,68 @@ internal object SenderVerification {
             risky -> r.summary
             else -> "Identity and intent still need separate checks."
         }, next(r), bad = risky))
+        add(Row("From address", address.takeIf { '@' in it } ?: "Unavailable"))
+        if (r.mailFormat.isNotBlank()) {
+            add(Row("Message format", r.mailFormat, when (r.mailFormat) {
+                "Recurring payment wording", "Receipts", "Renewals" -> "Check the provider directly. This email cannot confirm a charge."
+                "Mailing list or newsletter" -> "A footer does not verify an unsubscribe link."
+                else -> "The format does not verify the sender."
+            }))
+        }
+        val known = BrandMail.find(r.from, address)
+        if (known != null && r.government == null && r.publicContext.isEmpty()) {
+            val status = when {
+                s?.providerAuth != true -> "Domain recognized. Sender authentication is unavailable."
+                r.senderCheck == "VERIFIED" -> "The domain passed authentication. Check the request separately."
+                r.senderCheck == "FORGED" -> "The domain is familiar but authentication failed. Verify separately."
+                else -> "Domain recognized. Sender authentication is unavailable."
+            }
+            add(Row(if (known.source.isEmpty()) "Known brand domain" else "Published sender domain",
+                known.company + " · " + known.domain, status))
+            if (known.source.isNotEmpty()) add(Row("Brand source", known.source))
+        }
+        r.government?.let { entry ->
+            val result = when {
+                s?.providerAuth != true -> "Sender unverified. The registry identifies the domain only."
+                r.senderCheck == "VERIFIED" -> "Domain authentication passed. The individual sender is unverified."
+                r.senderCheck == "FORGED" -> "Domain authentication failed. Verify through a separate channel."
+                else -> "Sender unverified. The registry identifies the domain only."
+            }
+            add(Row(if (entry.contact) "Listed government contact" else "U.S. government domain",
+                entry.organization + " · " + entry.domain, result))
+            add(Row("Registry source", "CISA · 2026-12-31 · github.com/cisagov/dotgov-data"))
+        }
+        r.domainReports.forEach { site ->
+            add(Row("Public phishing report", site, "Phishing.Database lists this domain. This single report is unconfirmed.", bad = true))
+        }
+        r.findings.filter { it.startsWith("Sender domain ·") || it.startsWith("Reply-to domain ·") }.forEach {
+            add(Row("Threat reports", it, "This report concerns a domain. It does not identify the person who sent the message.", bad = it in r.evidence))
+        }
+        r.community.forEach { (site, count) ->
+            add(Row("ShieldLark website reports", site + " · " + count, "Moderator-reviewed site reports. Counts reflect reports, not unique people."))
+        }
+        addAll(r.publicContext)
+        if (r.comparison.isNotEmpty()) add(Row(ReportComparison.LABEL, r.comparison))
         if (r.followUp.isNotBlank()) add(Row("How it fits your history",r.followUp))
         addAll(MailIntent.explain(r).rows())
         add(Row("Displayed name", name.ifBlank { "Unavailable" }))
-        add(Row("From address", address.takeIf { '@' in it } ?: "Unavailable"))
+        r.domainLookups.forEach { (site, days) ->
+            add(Row("Domain registration", site, when {
+                days == null -> "No matching record returned in time. This carries no risk by itself."
+                days < 30 -> "Registered within the past 30 days. Verify separately."
+                else -> "Registration found. This does not verify the sender or the request."
+            }))
+        }
+        addAll(flaggedLinks(r))
         add(Row("Received in", MailRow.clean(s?.mailbox.orEmpty()).ifBlank { "Mailbox unavailable" }))
         if (brand != null && domain.isNotEmpty()) {
-            val match = brand.owns(domain)
+            val match = BrandMail.represents(brand,domain)
             add(Row("Brand comparison · ${brand.label}", if (match) "Listed domain · $domain" else "$domain is outside the known domains",
                 "Known example: ${brand.domains.firstOrNull().orEmpty()}. Third-party mail services can use other domains.",bad = !match))
         }
         add(Row("Domain authentication", when {
             s?.providerAuth != true -> "No trusted provider result. Copied headers cannot verify a sender."
-            r.senderCheck == "VERIFIED" -> "An aligned check passed for $domain. This does not identify the person."
+            r.senderCheck == "VERIFIED" -> alignedResult(domain)
             r.senderCheck == "FORGED" -> "Authentication failed. Check independently."
             else -> "No aligned pass reported for the From domain."
         },bad = s?.providerAuth == true && r.senderCheck == "FORGED"))
@@ -108,10 +169,12 @@ internal object SenderVerification {
             outside.isNotEmpty() -> "Outside ${brand?.label} domains · " + outside.take(3).joinToString()
             links.isEmpty() -> "No web destinations extracted"
             else -> links.take(3).joinToString()
-        },bad = r.links.any { it.severity >= Severity.MEDIUM }))
-        add(Row("Attachments",if (r.attachments.isEmpty()) "No filenames available" else "${r.attachments.size} filenames checked. File contents may still be unsafe.",
+        }))
+        add(Row("Attachments",r.fileInspection.ifBlank {
+            if (r.attachments.isEmpty()) "No filenames available" else "${r.attachments.size} filenames checked. File contents may still be unsafe."
+        },
             bad = r.findings.any { it.startsWith("Risky attachment") || it.startsWith("Locked archive") }))
-        add(Row("QR images",r.qr.ifBlank { "No image available for a local QR check" },bad = r.qr.contains("detected")))
+        add(Row("QR images",r.qr.ifBlank { "No image available for a local QR check" },bad = r.findings.any { it.startsWith("Risky link in QR") || it.startsWith("Link in QR code") }))
         if (r.aiTargeting.isNotEmpty()) add(Row("AI manipulation","Instructions aimed at the assistant were detected.",bad=true))
     }
 }

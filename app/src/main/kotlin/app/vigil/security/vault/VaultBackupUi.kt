@@ -33,7 +33,7 @@ internal fun VaultBackupHost() {
             text = { Text("Your vault may hold attached files, such as scanned documents. A backup made while the vault is locked cannot include them. Unlock the vault first to include them.") },
             confirmButton = { TextButton({ job.cancel(ctx) }) { Text("Cancel") } }, dismissButton = { TextButton({ job.make(ctx, false) }) { Text("Without files") } })
         else AlertDialog(onDismissRequest = { job.cancel(ctx) }, title = { Text("Include attached files?") },
-            text = { Text("Your vault holds attached files, such as scanned documents: ${s.files}, about ${maxOf(1, s.bytes / 1_000_000)} MB. Without them, the backup cannot bring them back. A backup with files needs Vigil 2.40 or newer to restore.") },
+            text = { Text("Your vault holds attached files, such as scanned documents: ${s.files}, about ${maxOf(1, s.bytes / 1_000_000)} MB. Without them, the backup cannot bring them back. A backup with files needs ShieldLark 2.40 or newer to restore.") },
             confirmButton = { TextButton({ job.make(ctx, true) }) { Text("With files") } },
             dismissButton = { Row { TextButton({ job.cancel(ctx) }) { Text("Cancel") }; TextButton({ job.make(ctx, false) }) { Text("Without files") } } })
         is Step.Working -> AlertDialog(onDismissRequest = {}, title = { Text(s.text) }, text = { LinearProgressIndicator(Modifier.fillMaxWidth()) }, confirmButton = {})

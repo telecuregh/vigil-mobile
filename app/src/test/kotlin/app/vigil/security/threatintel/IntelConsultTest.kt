@@ -7,16 +7,16 @@ class IntelConsultTest {
     private val clock = TestClock()
     private fun core() = IntelCore(clock = clock).also {
         it.applyPack(listOf(
-            ind("domain", "proof.example", 95, "URL list", "Vigil reports", why = "Phishing page"),
+            ind("domain", "proof.example", 95, "URL list", "ShieldLark reports", why = "Phishing page"),
             ind("domain", "proof80.example", 80, "URL list"),
             ind("domain", "likely.example", 60, "URL list"),
             ind("domain", "hint.example", 30, "URL list"),
             ind("url", "https://shared.example/docs/evil", 95, "URL list"),
             ind("sha256", SHA_A, 95, "Malware list", why = "Banking trojan"),
             ind("sha256", SHA_B, 60, "Malware list"),
-            ind("phone", "+15551230001", 90, "Vigil reports", "Complaint list", why = "Fake bank call"),
-            ind("phone", "+15551230002", 60, "Vigil reports"),
-            ind("phone", "+15551230003", 20, "Vigil reports"),
+            ind("phone", "+15551230001", 90, "ShieldLark reports", "Complaint list", why = "Fake bank call"),
+            ind("phone", "+15551230002", 60, "ShieldLark reports"),
+            ind("phone", "+15551230003", 20, "ShieldLark reports"),
         ), 5)
     }
     private fun find(c: IntelCore, d: String) = c.findHost(d)!!
@@ -28,7 +28,7 @@ class IntelConsultTest {
         val e = IntelConsult.link(find(c, "proof.example"), 0.1f, userTrusted = false, exactLink = false)
         assertEquals(0.92f, e.score, 0.0001f)
         assertTrue(e.first)
-        assertEquals("This site is listed by 2 threat sources: URL list, Vigil reports. Reported as: Phishing page", e.reason)
+        assertEquals("This site is listed by 2 threat sources: URL list, ShieldLark reports. Reported as: Phishing page", e.reason)
         assertEquals(0.8f, IntelConsult.link(find(c, "proof80.example"), 0.1f, false, false).score, 0.0001f)
     }
 
@@ -65,7 +65,7 @@ class IntelConsultTest {
         val e = IntelConsult.link(find(core(), "proof.example"), 0.05f, userTrusted = true, exactLink = false)
         assertEquals(0.05f, e.score, 0.0001f)
         assertTrue(e.reason.startsWith("This site is listed by 2 threat sources"))
-        assertTrue(e.reason.endsWith("You marked this site as trusted, so Vigil did not change its verdict"))
+        assertTrue(e.reason.endsWith("You marked this site as trusted, so ShieldLark did not change its verdict"))
     }
 
     @Test fun `host matching follows label boundaries and parent domains`() {
@@ -143,7 +143,7 @@ class IntelConsultTest {
         val proof = IntelConsult.phone(c.checkPhone("+15551230001")!!)
         assertTrue(proof.proof)
         assertTrue("0.55 is high risk for a number", proof.risk >= 0.55f)
-        assertEquals("Listed by 2 threat sources: Vigil reports, Complaint list. Reported as: Fake bank call", proof.reason)
+        assertEquals("Listed by 2 threat sources: ShieldLark reports, Complaint list. Reported as: Fake bank call", proof.reason)
         val likely = IntelConsult.phone(c.checkPhone("+15551230002")!!)
         assertFalse(likely.proof)
         assertTrue("0.3 is where a number alerts", likely.risk < 0.3f && likely.risk > 0.1f)

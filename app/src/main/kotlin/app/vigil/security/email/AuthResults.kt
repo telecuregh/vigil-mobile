@@ -55,10 +55,34 @@ internal object AuthResults {
     /** [header] when the mailbox's own server wrote it, otherwise "". [learned]: the name that server uses, see [learn]. */
     fun trusted(header: String, host: String, learned: String = ""): String {
         if (header.isBlank()) return ""
-        val h = unfold(header).substringBefore('\n'); val by = server(h)
+        val h = unfold(header)
+        if ('\r' in h || '\n' in h) return ""
+        val by = server(h)
         val site = if (by.isBlank()) "" else UrlFeaturizer.siteOf(by)
-        val names = PROVIDERS[host.lowercase(Locale.ROOT)]
-        return if (if (names != null) site in names else learned.isNotBlank() && by.isNotBlank() && site == UrlFeaturizer.siteOf(learned)) h else ""
+        val mailbox = host.lowercase(Locale.ROOT).trimEnd('.')
+        val names = PROVIDERS[mailbox]
+        if (by.isBlank()) {
+            // Outlook may start directly with a method. An empty or malformed first clause isn't a method.
+            return if (mailbox == OUTLOOK && method.containsMatchIn(clauses(h).first())) h else ""
+        }
+        if (!hostname.matches(by)) return ""
+        if (names != null) return if (site in names) h else ""
+        // A repeated sender-supplied domain is not enough to establish who operates the mailbox.
+        return if (learned.isNotBlank() && site.isNotBlank() && site == UrlFeaturizer.siteOf(learned) &&
+            site == UrlFeaturizer.siteOf(mailbox)) h else ""
+    }
+
+    private val hostname = Regex("""[a-z0-9-]+(?:\.[a-z0-9-]+)+""")
+    private val method = Regex("""^(?:spf|dkim|dmarc|compauth)=[a-z]+(?:\s|$)""")
+
+    /** Only retain supplemental SPF details when the top trusted result corroborates them. */
+    fun corroboratedSpf(auth: String, received: String): String {
+        if (auth.isBlank() || received.isBlank()) return ""
+        val text = unfold(received)
+        if ('\n' in text || '\r' in text) return ""
+        val status = text.takeWhile { !it.isWhitespace() && it != '(' }.lowercase(Locale.ROOT).removePrefix("spf=")
+        return if (status.isNotBlank() && clauses(auth).any { it.substringBefore(' ') == "spf=$status" })
+            text else ""
     }
 
     private const val ENOUGH = 8

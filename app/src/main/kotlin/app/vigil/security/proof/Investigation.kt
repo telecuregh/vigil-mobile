@@ -2,6 +2,7 @@ package app.vigil.security.proof
 
 import app.vigil.security.core.Severity
 import app.vigil.security.email.EmailReport
+import app.vigil.security.email.attachmentRows
 import app.vigil.security.email.EmailScanner
 import app.vigil.security.email.SenderCheck
 import app.vigil.security.ml.Brand
@@ -18,7 +19,6 @@ import app.vigil.security.ml.UrlVerdict
 internal object Investigation {
     private const val FREE = "Anyone can open an address there in a minute."
     private val FREEMAIL = setOf("gmail.com", "googlemail.com", "yahoo.com", "ymail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "gmx.com", "gmx.net", "gmx.de", "web.de", "mail.com", "zoho.com", "mail.ru", "yandex.ru", "yandex.com", "qq.com", "163.com")
-    private val RISKY_FILE = Regex("(?i)\\.(?:apk|exe|scr|bat|cmd|js|vbs|jar|msi|hta|iso|img|lnk|docm|xlsm|pptm|html?|shtml|xhtml|svg|ps1|wsf|vhdx?|one)$")
 
     fun mail(c: CaseFile, r: EmailReport, body: String, named: Brand?): CaseFile {
         val address = EmailScanner.addrOf(r.from).lowercase(); val domain = address.substringAfter('@', ""); val reg = if (domain.isBlank()) "" else UrlFeaturizer.registeredDomain(domain)
@@ -34,7 +34,7 @@ internal object Investigation {
                 reg in FREEMAIL && kind !in PRIVATE -> Step(Place.SENDER, "The sender's address", address, "Companies and agencies write from their own domain, not from $reg. $FREE", Fit.DIFFERS)
                 reg in FREEMAIL -> Step(Place.SENDER, "The sender's address", address, "People write from $reg every day. $FREE", Fit.OPEN)
                 else -> Step(Place.SENDER, "The sender's address", address, "A real business writes from the same domain as its site. Look up who owns $reg.", Fit.OPEN)
-            }) else add(Step(Place.SENDER, "The sender's address", "Not shown in the notification", "The From address is a claim that needs checking. Connect the mailbox and Vigil checks it.", Fit.OPEN))
+            }) else add(Step(Place.SENDER, "The sender's address", "Not shown in the notification", "The From address is a claim that needs checking. Connect the mailbox and ShieldLark checks it.", Fit.OPEN))
             if (address.contains('@')) add(Step(Place.SENDER, "Domain authentication", when { verified -> "An aligned check passed for $reg."; forged -> "No. The mail server could not confirm $reg."; else -> "No mail server result to read" },
                 "A domain check cannot identify the person behind a request.", if (verified) Fit.FITS else if (forged) Fit.DIFFERS else Fit.OPEN))
             val reply = EmailScanner.addrOf(r.replyTo).lowercase()
@@ -67,8 +67,11 @@ internal object Investigation {
             if (brand == null && verified && reg !in FREEMAIL && (r.domainDays ?: 0) >= 730 && agree(name, reg)) add(Step(Place.SENDER, "Name and domain", "$name, $reg", "The name fits the domain, and the domain is years old.", Fit.FITS))
             r.domainDays?.let { d -> add(Step(Place.SENDER, "Age of the sender's domain", if (d >= 730) "${d / 365} years" else "$d days", "Real companies have had their domain for years. Scam domains are mostly days or weeks old.", if (d >= 730) Fit.FITS else if (d < 60) Fit.DIFFERS else Fit.OPEN)) }
             shown(r.links).forEach { add(link(it, brand, reg.takeIf { verified }.orEmpty(), body)) }
-            r.attachments.take(4).forEach { a -> add(Step(Place.FILE, "The attached file", a, "Real invoices and letters are PDF files or pictures. Programs and web pages are not sent as attachments.",
-                if (RISKY_FILE.containsMatchIn(a.trim())) Fit.DIFFERS else if (a.trim().lowercase().endsWith(".pdf")) Fit.FITS else Fit.OPEN)) }
+            for ((file, flagged) in r.attachmentRows(4)) {
+                val guidance = if (flagged) "A file check raised a warning. Keep it closed and verify the source."
+                    else "A filename alone cannot show whether a file is safe. Confirm unexpected attachments separately."
+                add(Step(Place.FILE, "The attached file", file, guidance, if (flagged) Fit.DIFFERS else Fit.OPEN))
+            }
             addAll(asks(body, r.links, kind, r.vouched))
         }
         return c.copy(about = kind.title, steps = steps, way = kind.way)
@@ -112,8 +115,8 @@ internal object Investigation {
             bad -> "A genuine link goes to the sender's own site and hides nothing." to Fit.DIFFERS
             app.vigil.security.ml.ScamReasoner.isGovHost(u.host) -> "It is an official government address." to Fit.FITS
             sender.isNotBlank() && UrlFeaturizer.registeredDomain(u.host) == sender -> "It goes to the sender's own site." to Fit.FITS
-            known -> "It is a site Vigil knows." to Fit.FITS
-            else -> "A genuine link goes to the sender's own site. Vigil cannot tell who this one belongs to." to Fit.OPEN
+            known -> "It is a site ShieldLark knows." to Fit.FITS
+            else -> "A genuine link goes to the sender's own site. ShieldLark cannot tell who this one belongs to." to Fit.OPEN
         }
         return Step(Place.LINK, if (short) "A short link" else "A link", if (short) "${u.openHost} really goes to ${look.owner}" else "It goes to ${look.owner}", real, fit, at.ifEmpty { if (short && body.isNotBlank()) Locate.site(body, u.openHost).take(3) else emptyList() })
     }

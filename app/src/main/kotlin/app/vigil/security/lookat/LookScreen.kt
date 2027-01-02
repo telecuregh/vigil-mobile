@@ -82,7 +82,7 @@ fun LookAtThisScreen(onBack: () -> Unit = {}) {
             busy = false
             report = result.getOrNull()
             if (report != null) checked++
-            if (report == null) error = "Vigil could not read that picture, so nothing was checked. Try another one."
+            if (report == null) error = "ShieldLark could not read that picture, so nothing was checked. Try another one."
             report?.let { r -> explanation = runCatching { LookExplain.explain(r) }.getOrNull() }
         }
     }
@@ -102,7 +102,7 @@ fun LookAtThisScreen(onBack: () -> Unit = {}) {
     }
     // Android refuses to open the camera app for an app that declares the camera permission but does not have it.
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) openCamera() else error = "Vigil does not have camera permission. Allow it in Settings, or choose a picture instead."
+        if (granted) openCamera() else error = "ShieldLark does not have camera permission. Allow it in Settings, or choose a picture instead."
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) look(uri, false)
@@ -150,7 +150,7 @@ private fun Results(r: LookReport, explanation: String?) {
     }
     Text(r.headline, Modifier.asHeading().announced(r.level == LookLevel.DANGER), color = tone,
         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    if (r.findings.isNotEmpty()) SectionCard(title = "What Vigil found") {
+    if (r.findings.isNotEmpty()) SectionCard(title = "What ShieldLark found") {
         r.findings.forEach { f ->
             Text(f.title, fontWeight = FontWeight.SemiBold)
             Text(f.why, style = MaterialTheme.typography.bodyMedium)
@@ -171,9 +171,9 @@ private fun Results(r: LookReport, explanation: String?) {
     if (r.notChecked.isNotEmpty()) SectionCard(title = "Not checked") { r.notChecked.forEach { Bullet(it) } }
     if (r.text.isNotBlank()) {
         var open by remember(r) { mutableStateOf(false) }
-        TextButton(onClick = { open = !open }, modifier = Modifier.expands(open)) { Text("Words Vigil read") }
+        TextButton(onClick = { open = !open }, modifier = Modifier.expands(open)) { Text("Words ShieldLark read") }
         if (open) {
-            Text("Vigil reads printed Latin letters and can misread them. Compare with the original.", style = MaterialTheme.typography.bodySmall)
+            Text("ShieldLark reads printed Latin letters and can misread them. Compare with the original.", style = MaterialTheme.typography.bodySmall)
             Text(raw(r.text), style = MaterialTheme.typography.bodySmall)
         }
     }

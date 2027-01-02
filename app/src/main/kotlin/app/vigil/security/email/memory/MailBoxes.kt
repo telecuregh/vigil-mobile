@@ -1,9 +1,12 @@
 package app.vigil.security.email.memory
 
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import android.util.Base64
 import app.vigil.security.core.Severity
 import app.vigil.security.email.AuthResults
+import app.vigil.security.email.ProviderSender
 import app.vigil.security.email.EmailOAuthManager
 import app.vigil.security.email.EmailReport
 import app.vigil.security.email.EmailScanner
@@ -64,13 +67,15 @@ internal object MailBoxes {
     /** What is kept of an email. New mail is assessed before shortening the encrypted excerpt. */
     fun item(id: String, account: String, from: String, to: String, subject: String, body: String, at: Long, unread: Boolean, bulk: Boolean, sent: Boolean,
              replyTo: String = "", auth: String = "", spf: String = "", returnPath: String = "", attached: Boolean? = null): MailItem {
-        val a = runCatching { InternetAddress.parseHeader(from, false).firstOrNull() }.getOrNull() as? InternetAddress
+        val author = ProviderSender.single(from).orEmpty()
+        val a = runCatching { InternetAddress.parseHeader(author, true).singleOrNull() }.getOrNull()
         val address = a?.address.orEmpty()
         val mine = sent || address.equals(account, true)
         val now = System.currentTimeMillis()
         val recent = app.vigil.security.core.NewMessages.fresh(at, app.vigil.security.core.NewMessages.since(account, now), now)
-        val report = if (mine || body.isBlank()) null else runCatching { EmailScanner.scanMail(null, subject, from, if (recent) body else body.take(OLD_CHECK), replyTo, auth = auth, receivedSpf = spf, returnPath = returnPath, mailbox = account) }.getOrNull()
-        return MailItem(id, account, (a?.personal ?: address).ifBlank { from }.take(120), address.take(160), to.take(200), subject.take(300), MailText.plain(body).take(BODY), at, unread,
+        val trusted = auth.takeIf { address.isNotBlank() }.orEmpty()
+        val report = if (mine || body.isBlank()) null else runCatching { EmailScanner.scanMail(null, subject, author, if (recent) body else body.take(OLD_CHECK), replyTo, auth = trusted, receivedSpf = AuthResults.corroboratedSpf(trusted, spf), returnPath = returnPath, mailbox = account) }.getOrNull()
+        return MailItem(id, account, (a?.personal ?: address).ifBlank { author }.take(120), address.take(160), to.take(200), subject.take(300), MailText.plain(body).take(BODY), at, unread,
             bulk || MailText.automatic(address), mine, risk(report), attached, providerSent = sent,
             review = if (recent && !mine) InboxReview.note(report) else "")
     }
@@ -107,15 +112,38 @@ internal object MailText {
     }
 }
 
+internal class MailHttpFailure(val status: Int) : java.io.IOException("Mail service returned $status")
+internal class MissingArchive : java.io.IOException("Archive folder unavailable")
+
+/** An explicit empty page is authoritative. A missing or partial response is not. */
+internal fun outlookPage(folder: String, request: () -> JsonObject): List<JsonObject> {
+    val response = try { request() } catch (e: MailHttpFailure) {
+        if (folder == "archive" && e.status == 404) throw MissingArchive()
+        throw e
+    }
+    val data = response["value"] as? kotlinx.serialization.json.JsonArray
+        ?: throw java.io.IOException("Incomplete mail listing")
+    if (data.isEmpty() && "@odata.nextLink" in response) throw java.io.IOException("Incomplete mail listing")
+    return data.map {
+        val row = it as? JsonObject ?: throw java.io.IOException("Incomplete mail listing")
+        val id = row["id"] as? kotlinx.serialization.json.JsonPrimitive
+        if (id?.isString != true || id.content.isBlank()) throw java.io.IOException("Incomplete mail listing")
+        row
+    }
+}
+
 private object Web {
     private val json = Json { ignoreUnknownKeys = true }
     fun get(url: String, token: String, prefer: String? = null): JsonObject {
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = URL(url).openObservedConnection("Mail check") as HttpURLConnection
         try {
+            c.instanceFollowRedirects = false
+            c.useCaches = false
             c.setRequestProperty("Authorization", "Bearer $token")
             if (prefer != null) c.setRequestProperty("Prefer", prefer)
             c.connectTimeout = 15_000; c.readTimeout = 25_000
-            check(c.responseCode in 200..299) { "mail server answered ${c.responseCode}" }
+            val status = c.responseCode
+            if (status !in 200..299) throw MailHttpFailure(status)
             return json.parseToJsonElement(c.inputStream.bufferedReader().readText()).jsonObject
         } finally { c.disconnect() }
     }
@@ -142,7 +170,7 @@ private class GmailBox(override val account: String, private val token: String) 
             val headers = payload["headers"]?.jsonArray?.map { it.jsonObject }.orEmpty()
             fun h(n: String) = headers.firstOrNull { it.str("name").equals(n, true) }?.str("value").orEmpty()
             val labels = m["labelIds"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
-            MailBoxes.item(r.id, account, h("From"), h("To"), h("Subject"), text(payload), m.str("internalDate").toLongOrNull() ?: 0L, "UNREAD" in labels,
+            MailBoxes.item(r.id, account, ProviderSender.fields(ProviderSender.headers(headers, "From")), h("To"), h("Subject"), text(payload), m.str("internalDate").toLongOrNull() ?: 0L, "UNREAD" in labels,
                 h("List-Unsubscribe").isNotEmpty() || "CATEGORY_PROMOTIONS" in labels, "SENT" in labels, h("Reply-To"), AuthResults.trusted(h("Authentication-Results"), AuthResults.GMAIL), h("Received-SPF"), h("Return-Path"), attached(payload))
         }
     }
@@ -170,12 +198,12 @@ private class OutlookBox(override val account: String, private val token: String
 
     override fun refs(cursor: String?): List<Ref> = with(Web) {
         page.clear()
-        val list = runCatching {
+        val list = outlookPage(folder) {
             get("https://graph.microsoft.com/v1.0/me/mailFolders/$folder/messages?\$top=50&\$orderby=" + enc("receivedDateTime desc") +
                 (if (cursor == null) "" else "&\$filter=" + enc("receivedDateTime lt $cursor")) +
                 "&\$select=" + enc("id,subject,from,toRecipients,replyTo,body,hasAttachments,receivedDateTime,isRead,internetMessageHeaders"), token,
-                "outlook.body-content-type=\"text\", IdType=\"ImmutableId\"")["value"]?.jsonArray?.map { it.jsonObject }.orEmpty()
-        }.getOrElse { if (folder == "archive") emptyList() else throw it }   // not every mailbox has an archive
+                "outlook.body-content-type=\"text\", IdType=\"ImmutableId\"")
+        }
         list.map { m -> page["o:" + m.str("id")] = m; Ref("o:" + m.str("id"), m["isRead"]?.jsonPrimitive?.booleanOrNull == false) }
     }
     override fun after(page: List<Ref>, oldestAt: Long): String = Instant.ofEpochMilli(oldestAt).toString()
@@ -186,7 +214,9 @@ private class OutlookBox(override val account: String, private val token: String
             fun person(o: JsonObject?): String { val e = o?.get("emailAddress")?.jsonObject ?: return ""; return "\"" + e.str("name").replace("\"", "") + "\" <" + e.str("address") + ">" }
             val headers = m["internetMessageHeaders"]?.jsonArray?.map { it.jsonObject }.orEmpty()
             fun h(n: String) = headers.firstOrNull { it.str("name").equals(n, true) }?.str("value").orEmpty()
-            MailBoxes.item(r.id, account, person(m["from"] as? JsonObject), m["toRecipients"]?.jsonArray?.joinToString { person(it.jsonObject) }.orEmpty(), m.str("subject"),
+            val sender = (m["from"] as? JsonObject)?.get("emailAddress") as? JsonObject
+            val from = if (sender == null) "" else ProviderSender.graph(sender.str("address"), sender.str("name"), headers)
+            MailBoxes.item(r.id, account, from, m["toRecipients"]?.jsonArray?.joinToString { person(it.jsonObject) }.orEmpty(), m.str("subject"),
                 (m["body"] as? JsonObject)?.str("content").orEmpty().let { if (app.vigil.security.email.MailBody.looksHtml(it)) app.vigil.security.email.MailBody.text(it) else it }, runCatching { Instant.parse(m.str("receivedDateTime")).toEpochMilli() }.getOrDefault(0L),
                 m["isRead"]?.jsonPrimitive?.booleanOrNull == false, h("List-Unsubscribe").isNotEmpty(), folder == "sentitems",
                 person(m["replyTo"]?.jsonArray?.firstOrNull()?.jsonObject), AuthResults.trusted(h("Authentication-Results"), AuthResults.OUTLOOK), h("Received-SPF"), h("Return-Path"), m["hasAttachments"]?.jsonPrimitive?.booleanOrNull)
@@ -220,13 +250,13 @@ internal class ImapBox(override val account: String, private val shared: Shared,
         val msgs = folder.getMessagesByUID(refs.map { uid(it.id) }.toLongArray()).filterNotNull().toTypedArray()
         folder.fetch(msgs, FetchProfile().apply {
             add(UIDFolder.FetchProfileItem.UID); add(FetchProfile.Item.FLAGS); add(FetchProfile.Item.ENVELOPE); add(FetchProfile.Item.CONTENT_INFO)
-            for (h in listOf("Authentication-Results", "Received-SPF", "Return-Path", "List-Unsubscribe")) add(h)
+            for (h in listOf("From", "Authentication-Results", "Received-SPF", "Return-Path", "List-Unsubscribe")) add(h)
         })
         return msgs.mapNotNull { m ->
             runCatching {
                 val unread = !m.isSet(Flags.Flag.SEEN)   // before the text is read
                 fun h(n: String) = AuthResults.unfold(m.getHeader(n)?.firstOrNull().orEmpty())
-                MailBoxes.item("i:$box:" + folder.getUID(m), account, m.from?.firstOrNull()?.toString().orEmpty(),
+                MailBoxes.item("i:$box:" + folder.getUID(m), account, ProviderSender.fields(m.getHeader("From")?.toList().orEmpty()),
                     m.getRecipients(Message.RecipientType.TO)?.joinToString { (it as? InternetAddress)?.toUnicodeString() ?: it.toString() }.orEmpty(), m.subject.orEmpty(), text(m),
                     (m.receivedDate ?: m.sentDate)?.time ?: 0L, unread, h("List-Unsubscribe").isNotEmpty(), sentFolder,
                     m.replyTo?.firstOrNull()?.toString().orEmpty(), stamp(h("Authentication-Results")), h("Received-SPF"), h("Return-Path"), if (m.isMimeType("multipart/mixed")) true else if (m.isMimeType("text/*")) false else null)

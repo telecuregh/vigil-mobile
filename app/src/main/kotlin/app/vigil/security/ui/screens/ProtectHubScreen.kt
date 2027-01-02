@@ -2,7 +2,6 @@ package app.vigil.security.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import app.vigil.security.core.Prefs
 import app.vigil.security.license.Licensing
+import app.vigil.security.license.PlanCatalog
 import app.vigil.security.overlay.OverlayGuard
 import app.vigil.security.ui.go
 import app.vigil.security.ui.theme.Amber
@@ -33,6 +33,8 @@ import app.vigil.security.vault.VaultStore
 import app.vigil.security.vpnguard.VigilVpnService
 import app.vigil.security.vpnguard.VpnState
 import app.vigil.security.ui.asHeading
+import app.vigil.security.i18n.tr
+import androidx.compose.runtime.saveable.rememberSaveable
 
 // ============================================================================
 // ProtectHubScreen — Protection Hub
@@ -43,6 +45,8 @@ private data class FeatureItem(
     val title: String,
     val description: String,
     val route: String,
+    val status: String,
+    val review: Boolean,
     val tint: Color = Color.Unspecified,
     /** Premium feature behind this card (null = free). Shown as a badge when the licence does not cover it. */
     val feature: Licensing.Feature? = null,
@@ -64,16 +68,38 @@ fun ProtectHubScreen(nav: NavHostController) {
     val voice by app.vigil.security.deepfake.CallAudioService.state.collectAsState()
     val location = if (app.vigil.security.edition.Edition.FULL) app.vigil.security.family.FamilyLocationService.running.collectAsState().value else false
     val cell by app.vigil.security.radar.CellGuard.running.collectAsState()
-    val health = remember(tick, vpnState, voice.active, location, cell) { app.vigil.security.core.FeatureHealth.snapshot(ctx) }
+    val license by Licensing.current.collectAsState()
+    val paused by app.vigil.security.identity.PrivacyActivity.paused.collectAsState()
+    val listener by app.vigil.security.screening.VigilNotificationListener.connectionState.collectAsState()
+    val accessibility by app.vigil.security.overlay.VigilAccessibilityService.connected.collectAsState()
+    val guard by app.vigil.security.vpnguard.LocalVpnService.status.collectAsState()
+    val motion by app.vigil.security.motion.MotionWatchService.state.collectAsState()
+    val knowledge by app.vigil.security.knowledge.KnowledgeHub.status.collectAsState()
+    val intel by app.vigil.security.threatintel.ThreatIntelEngine.revision.collectAsState()
+    val watch by app.vigil.security.files.AppWatch.status.collectAsState()
+    val attacks by app.vigil.security.incident.IncidentCorrelationEngine.active.collectAsState()
+    val home by app.vigil.security.iot.HomeGuardian.status.collectAsState()
+    val tier = Licensing.tier
+    val health = remember(tier, home, tick, vpnState, voice.active, location, cell, listener, accessibility,
+        license, paused, guard.state, motion, knowledge, intel, watch, attacks.size) { app.vigil.security.core.FeatureHealth.snapshot(ctx) }
     val layerIds = setOf("call_screening", "sms_screening", "notif_screening", "overlay", "vpn", "vault")
-    val layers = health.filter { it.id in layerIds }.map { it.name to (it.state == app.vigil.security.core.FeatureHealth.State.ACTIVE) }
+    val layers = health.filter { it.id in layerIds && it.state != app.vigil.security.core.FeatureHealth.State.REQUIRES_LICENSE }.map { it.name to (it.state == app.vigil.security.core.FeatureHealth.State.ACTIVE) }
     val activeCount = layers.count { it.second }
-    val inactive = layers.filter { !it.second }.map { it.first }
 
     val healthByRoute = remember(health) { health.groupBy { it.route } }
+    val sections = rememberHubSections()
+    var search by rememberSaveable { mutableStateOf("") }
+    var needsReview by rememberSaveable { mutableStateOf(false) }
+    var allTools by rememberSaveable { mutableStateOf(false) }
+    val query = search.trim()
+    val showAll = allTools || query.isNotEmpty() || needsReview
+    val preferred = preferredHomeFocus()
+    val everyday = remember(tier, preferred) { PlanCatalog.everyday(tier, app.vigil.security.edition.Edition.FULL, preferred) }
     val groups = protectionCenters.map { center ->
         FeatureGroup(center.title, Icons.Outlined.Shield, center.tools.map { (label, route) ->
-            val h = app.vigil.security.core.FeatureHealth.routeStatus(healthByRoute[route].orEmpty())
+            val states = healthByRoute[route].orEmpty()
+            val visible = states.filter { it.state != app.vigil.security.core.FeatureHealth.State.REQUIRES_LICENSE }
+            val h = app.vigil.security.core.FeatureHealth.routeStatus(visible.ifEmpty { states })
             val status = when (h?.state) {
                 app.vigil.security.core.FeatureHealth.State.AVAILABLE -> "Available"
                 app.vigil.security.core.FeatureHealth.State.ACTIVE -> "Active"
@@ -97,7 +123,13 @@ fun ProtectHubScreen(nav: NavHostController) {
                 "screening" -> Icons.Outlined.Phone
                 "links" -> Icons.Outlined.Link
                 "email" -> Icons.Outlined.MailOutline
-                "payment" -> Icons.Outlined.CreditCard
+                "payment", "subscriptions" -> Icons.Outlined.CreditCard
+                "brokers", "app_notices", "privacy_activity", "ad_privacy" -> Icons.Outlined.PrivacyTip
+                "detective", "app_check" -> Icons.Outlined.Search
+                "ai_gateway" -> Icons.Outlined.PrivacyTip
+                "identity", "breach" -> Icons.Outlined.Fingerprint
+                "live_traffic" -> Icons.Outlined.SwapVert
+                "vpn" -> Icons.Outlined.VpnKey
                 "assistant" -> Icons.Outlined.AutoAwesome
                 "vault_manager", "applock" -> Icons.Outlined.Lock
                 "family", "family_location", "map", "tracker_map" -> Icons.Outlined.LocationOn
@@ -106,74 +138,86 @@ fun ProtectHubScreen(nav: NavHostController) {
                 "deepfake_shield" -> Icons.Outlined.Image
                 "settings", "more" -> Icons.Outlined.Settings
                 "incidents", "evidence", "filescan" -> Icons.Outlined.Folder
-                "threat_radar", "iot" -> Icons.Outlined.Radar
+                "threat_radar" -> Icons.Outlined.Radar
+                "iot" -> Icons.Outlined.Home
                 else -> Icons.Outlined.Shield
             }
-            FeatureItem(glyph, label, "$status · $detail", route)
+            val review = h?.state in setOf(app.vigil.security.core.FeatureHealth.State.WARNING,
+                app.vigil.security.core.FeatureHealth.State.BLOCKED,
+                app.vigil.security.core.FeatureHealth.State.REQUIRES_PERMISSION)
+            val summary = when(route) {
+                "iot" -> "IoT scanner, Wi-Fi changes and device updates"
+                "ai_gateway" -> "Identity, AI access and recent decisions"
+                "payment" -> "Check a request, compare accounts or record a callback"
+                "identity" -> "Review email breaches and public profile clues"
+                "vault_manager" -> "Credentials, documents, warranties and claims"
+                else -> detail.takeUnless { it == label }.orEmpty()
+            }
+            FeatureItem(glyph, label, summary, route, status, review, if (review) Amber else Color.Unspecified)
         })
     }
 
+    val seen = mutableSetOf<String>()
+    val filtered = groups.mapNotNull { group ->
+        val groupMatch = tr(group.title).contains(query, true)
+        val shown = group.items.filter { item ->
+            (showAll || item.route in everyday) && (!needsReview || item.review) && (groupMatch || tr(item.title).contains(query,true) ||
+                tr(item.description).contains(query,true) || tr(item.status).contains(query,true) ||
+                item.title.contains(query,true) || item.description.contains(query,true)) && seen.add(item.route)
+        }
+        if (shown.isEmpty()) null else group.copy(items = shown)
+    }
+    val focused = sections.title?.let { name -> filtered.firstOrNull { it.title == name } }
+    // Never leave the user on an empty page if an edition changes its available groups.
+    LaunchedEffect(sections.title, focused == null) {
+        if (!sections.atMenu && focused == null) sections.close()
+    }
     Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = { Box(Modifier.padding(start=16.dp,end=8.dp)) { app.vigil.security.ui.BrandMark() } },
-                title = {
-                    Text(
-                        "Protection Hub", modifier = Modifier.asHeading(),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                ),
-            )
-        },
+        topBar = { HubTopBar(sections, "Protect") },
     ) { pad ->
-        LazyColumn(
+        HubList(
+            sections,
             Modifier
                 .fillMaxSize()
                 .padding(pad),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Summary strip
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = (if (inactive.isEmpty()) Mint else Amber).copy(alpha = 0.10f),
-                    tonalElevation = 0.dp,
-                    onClick = { if (inactive.isNotEmpty()) nav.go("more") },
-                ) {
-                    Row(
-                        Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(Icons.Outlined.Shield, null, tint = if (inactive.isEmpty()) Mint else Amber, modifier = Modifier.size(28.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "$activeCount of ${layers.size} protection layers active",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                if (inactive.isEmpty()) "All six listed protection layers are active"
-                                else "Needs attention: ${inactive.joinToString(", ")} — tap to fix",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+            if (focused != null) {
+                items(focused.items.distinctBy { it.route }, key = { it.route }) { item ->
+                    ProtectionFeatureCard(item) { nav.go(item.route) }
+                }
+                return@HubList
+            }
+            item(key = "controls") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (query.isEmpty() && !needsReview) {
+                        TabRow(selectedTabIndex = if (allTools) 1 else 0) {
+                            Tab(selected = !allTools, onClick = { allTools = false }, text = { Text("Everyday") })
+                            Tab(selected = allTools, onClick = { allTools = true }, text = { Text("All tools") })
                         }
+                    }
+                    OutlinedTextField(search, { search = it.take(100) }, Modifier.fillMaxWidth(),
+                        singleLine = true, shape = MaterialTheme.shapes.medium,
+                        label = { Text("Search protections") },
+                        leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                        trailingIcon = { if (search.isNotEmpty()) IconButton({ search = "" }) { Icon(Icons.Outlined.Close, "Clear search") } })
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilterChip(needsReview, onClick = { needsReview = !needsReview }, label = { Text("Needs attention") },
+                            leadingIcon = { if (needsReview) Icon(Icons.Filled.Check,null) })
+                        if (layers.isNotEmpty()) Text("$activeCount of ${layers.size} layers active", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
-
-            // Feature groups
-            groups.forEach { group ->
-                item {
-                    ProtectionGroupSection(group = group, nav = nav)
+            if (filtered.isEmpty()) item {
+                app.vigil.security.ui.SectionCard(if (query.isEmpty()) "No matching issues" else "No matching tools") {
+                    Text("Try another term or show all protections.")
+                    OutlinedButton({ search = ""; needsReview = false; allTools = true }) { Text("Show all") }
                 }
+            }
+            items(filtered, key = { it.title }) { group ->
+                ProtectionGroupSection(group, nav, query.isNotEmpty() || needsReview) { sections.open(group.title) }
             }
 
             // Bottom spacer
@@ -183,36 +227,37 @@ fun ProtectHubScreen(nav: NavHostController) {
 }
 
 @Composable
-private fun ProtectionGroupSection(
-    group: FeatureGroup,
-    nav: NavHostController,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        // Group header
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(bottom = 8.dp, start = 4.dp),
-        ) {
-            Icon(
-                group.icon,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                group.title,
-                modifier = Modifier.asHeading(),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-
-        // Feature cards
-        group.items.forEach { item ->
-            ProtectionFeatureCard(item = item) {
-                nav.go(item.route)
+private fun ProtectionGroupSection(group: FeatureGroup, nav: NavHostController, showMatches: Boolean, open: () -> Unit) {
+    val count = group.items.count { it.review }
+    val c = MaterialTheme.colorScheme
+    val badge = when (group.title) {
+        "AI Shield" -> Icons.Outlined.AutoAwesome
+        "Identity Shield" -> Icons.Outlined.Fingerprint
+        "Internet Shield" -> Icons.Outlined.Language
+        "Family Shield" -> Icons.Outlined.Groups
+        "Ask ShieldLark" -> Icons.Outlined.ChatBubbleOutline
+        "Operations Center" -> Icons.Outlined.Folder
+        "Advanced Protection" -> Icons.Outlined.Radar
+        else -> Icons.Outlined.Shield
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        @Composable fun Header() {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(badge, null, tint = c.primary)
+                Column(Modifier.weight(1f)) {
+                    Text(group.title, Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
+                    Text(if (count > 0) "Needs attention · $count" else if (showMatches) "Tools · ${group.items.size}"
+                        else group.items.take(2).joinToString(" · ") { tr(it.title) },
+                        color = if (count > 0) Amber else c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                }
+                Icon(Icons.Filled.ChevronRight, null)
             }
+        }
+        Surface(onClick = open, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+            color = c.surface, border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant)) { Header() }
+        if (showMatches) group.items.forEach { item ->
+            ProtectionFeatureCard(item) { nav.go(item.route) }
         }
     }
 }
@@ -232,7 +277,7 @@ private fun ProtectionFeatureCard(
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         onClick = onClick,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surface,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
@@ -266,8 +311,10 @@ private fun ProtectionFeatureCard(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                 )
-                Text(
-                    (item.feature?.let { planPrefix(it) } ?: "") + item.description,
+                if (item.status != "Open") Text(item.status, style = MaterialTheme.typography.labelMedium,
+                    color = if (item.review) Amber else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (item.description.isNotEmpty()) Text(
+                    item.description,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

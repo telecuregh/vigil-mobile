@@ -114,7 +114,7 @@ abstract class PasskeyFlowActivity : FragmentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = cancel()
         })
-        try { begin() } catch (t: Throwable) { Passkeys.report("flow-begin", t); stop(PasskeyError.UNKNOWN, "Vigil could not read the request.") }
+        try { begin() } catch (t: Throwable) { Passkeys.report("flow-begin", t); stop(PasskeyError.UNKNOWN, "ShieldLark could not read the request.") }
         setContent {
             VigilTheme {
                 val current = step
@@ -129,7 +129,7 @@ abstract class PasskeyFlowActivity : FragmentActivity() {
                             Text(current.title, style = MaterialTheme.typography.titleMedium)
                             Text(current.text, style = MaterialTheme.typography.bodyMedium)
                             current.onRetry?.let { retry -> Button(onClick = retry, modifier = Modifier.fillMaxWidth()) { Text("Try again") } }
-                            if (current.openVigil) Button(onClick = ::openVigil, modifier = Modifier.fillMaxWidth()) { Text("Open Vigil") }
+                            if (current.openVigil) Button(onClick = ::openVigil, modifier = Modifier.fillMaxWidth()) { Text("Open ShieldLark") }
                             OutlinedButton(onClick = current.onClose, modifier = Modifier.fillMaxWidth()) { Text("Close") }
                         }
                     }
@@ -141,11 +141,11 @@ abstract class PasskeyFlowActivity : FragmentActivity() {
     /** The plan and trusted-person checks every request passes first. False means the request was stopped. */
     protected fun permitted(): Boolean {
         if (!Passkeys.allowed()) {
-            stop(PasskeyError.NOT_ALLOWED, "Passkeys are part of Vigil's vault, which this phone's plan does not include. Open Vigil to see the plans.", title = "Not included in your plan", openVigil = true)
+            stop(PasskeyError.NOT_ALLOWED, "Passkeys are part of ShieldLark's vault, which this phone's plan does not include. Open ShieldLark to see the plans.", title = "Not included in your plan", openVigil = true)
             return false
         }
         Passkeys.blockedFor()?.let { name ->
-            stop(PasskeyError.NOT_ALLOWED, "Vigil recognized $name from how the phone is being used, and $name's profile does not allow the vault. The owner can open Vigil and confirm it's them.", title = "$name can't use passkeys", openVigil = true)
+            stop(PasskeyError.NOT_ALLOWED, "ShieldLark recognized $name from how the phone is being used, and $name's profile does not allow the vault. The owner can open ShieldLark and confirm it's them.", title = "$name can't use passkeys", openVigil = true)
             return false
         }
         return true
@@ -161,7 +161,7 @@ abstract class PasskeyFlowActivity : FragmentActivity() {
         when {
             !Passkeys.vaultExists() -> step = FlowStep.Stopped(
                 "Set up your vault first",
-                "Vigil keeps passkeys in its encrypted vault, and there is no vault on this phone yet. Open Vigil, create your vault, then come back and try again.",
+                "ShieldLark keeps passkeys in its encrypted vault, and there is no vault on this phone yet. Open ShieldLark, create your vault, then come back and try again.",
                 onClose = ::cancel, openVigil = true)
             !Passkeys.vaultUnlocked() -> step = FlowStep.Unlock
             allowRecent && PasskeySession.consumeRecentVerification() -> then()
@@ -185,7 +185,7 @@ abstract class PasskeyFlowActivity : FragmentActivity() {
             } catch (e: CancellationException) {
                 throw e   // the screen is going away; not a failure
             } catch (e: PasskeyException) {
-                stop(e.error, e.message ?: "Vigil could not finish.")
+                stop(e.error, e.message ?: "ShieldLark could not finish.")
             } catch (t: Throwable) {
                 Passkeys.report("flow-finish", t)
                 stop(PasskeyError.UNKNOWN, "Something went wrong and nothing was changed. Try again.")
@@ -194,7 +194,7 @@ abstract class PasskeyFlowActivity : FragmentActivity() {
     }
 
     /** Shows why the request cannot go on; closing the screen then reports [error] to whoever asked. */
-    protected fun stop(error: PasskeyError, message: String, title: String = "Vigil can't do this", openVigil: Boolean = false) {
+    protected fun stop(error: PasskeyError, message: String, title: String = "ShieldLark can't do this", openVigil: Boolean = false) {
         step = FlowStep.Stopped(title, message, onClose = { deliverError(error, message) }, openVigil = openVigil)
     }
 
@@ -238,11 +238,11 @@ abstract class PasskeyFlowActivity : FragmentActivity() {
             when (outcome) {
                 AssetLinkChecker.Outcome.LINKED -> then()
                 AssetLinkChecker.Outcome.NOT_LINKED -> stop(PasskeyError.SECURITY,
-                    "$rpId does not list $name as one of its apps, so Vigil will not use a passkey for $rpId there. If you trust this app, tell its maker that it is not linked to the website.",
+                    "$rpId does not list $name as one of its apps, so ShieldLark will not use a passkey for $rpId there. If you trust this app, tell its maker that it is not linked to the website.",
                     title = "This app is not linked to $rpId")
                 AssetLinkChecker.Outcome.UNREACHABLE -> step = FlowStep.Stopped(
                     "Couldn't reach $rpId",
-                    "Vigil has to ask $rpId whether $name is one of its apps, and could not get an answer. Check your internet connection and try again.",
+                    "ShieldLark has to ask $rpId whether $name is one of its apps, and could not get an answer. Check your internet connection and try again.",
                     onClose = ::cancel, onRetry = { checkAppBelongsToSite(caller, rpId, then) })
             }
         }
@@ -288,7 +288,7 @@ class PasskeyCreateActivity : PasskeyFlowActivity() {
     override fun begin() {
         val request = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent) ?: return cancel()
         val call = request.callingRequest as? CreatePublicKeyCredentialRequest
-            ?: return stop(PasskeyError.NOT_SUPPORTED, "Vigil saves passkeys only. Passwords are handled by Vigil's autofill.")
+            ?: return stop(PasskeyError.NOT_SUPPORTED, "ShieldLark saves passkeys only. Passwords are handled by ShieldLark's autofill.")
         if (!permitted()) return
         val parsed = try {
             WebAuthnRequests.parseCreation(call.requestJson).also { PasskeyAuthenticator.requireCreatable(it) }
@@ -310,7 +310,7 @@ class PasskeyCreateActivity : PasskeyFlowActivity() {
     @Composable override fun ReadyControls() {
         // Only an open vault can say so; when it is locked the person hears it in the activity log instead.
         val held = remember { options?.let { o -> PasskeyMatch.sameAccount(Passkeys.usable().mapNotNull { it.passkey }, rpId, o.user.id).firstOrNull() } }
-        if (held != null) Text("This replaces your current passkey for ${held.accountLabel} at $rpId. Vigil keeps the current one until the new one has worked, so you can still sign in if something goes wrong.", style = MaterialTheme.typography.bodyMedium)
+        if (held != null) Text("This replaces your current passkey for ${held.accountLabel} at $rpId. ShieldLark keeps the current one until the new one has worked, so you can still sign in if something goes wrong.", style = MaterialTheme.typography.bodyMedium)
         Text("The passkey will be saved in your encrypted vault. Next time you can sign in to $rpId without a password.", style = MaterialTheme.typography.bodyMedium)
         Button(onClick = { authorize(allowRecent = false) { create() } }, modifier = Modifier.fillMaxWidth()) { Text("Create passkey") }
     }
@@ -321,13 +321,13 @@ class PasskeyCreateActivity : PasskeyFlowActivity() {
         // The site lists the passkeys it already has for this account. If Vigil holds one of them, a second one must
         // not be made. The person has confirmed by now, which is when the specification allows saying so.
         if (PasskeyMatch.excluded(saved.mapNotNull { it.passkey }, rpId, o.excludeCredentials) != null)
-            throw PasskeyException(PasskeyError.INVALID_STATE, "Vigil already has a passkey for this account at $rpId. Sign in with that one instead.")
+            throw PasskeyException(PasskeyError.INVALID_STATE, "ShieldLark already has a passkey for this account at $rpId. Sign in with that one instead.")
         val sameAccount = PasskeyMatch.sameAccount(saved.mapNotNull { it.passkey }, rpId, o.user.id).map { old -> saved.first { it.passkey === old }.item.id }
         val client = clientData(ClientData.TYPE_CREATE, o.challenge, caller, suppliedHash)
         val registration = PasskeyAuthenticator.register(o, rpId, client.json, Passkeys.backedUp(), System.currentTimeMillis())
         // Saved first, answered second: a site must never hold a passkey that Vigil failed to keep.
         if (!Passkeys.store(this, registration.passkey.replacing(sameAccount)))
-            throw PasskeyException(PasskeyError.UNKNOWN, "Vigil could not save the passkey in your vault, so none was created. " + (VaultStore.lastError ?: "Try again."))
+            throw PasskeyException(PasskeyError.UNKNOWN, "ShieldLark could not save the passkey in your vault, so none was created. " + (VaultStore.lastError ?: "Try again."))
         deliver { PendingIntentHandler.setCreateCredentialResponse(it, CreatePublicKeyCredentialResponse(registration.responseJson)) }
     }
 
@@ -352,7 +352,7 @@ class PasskeyGetActivity : PasskeyFlowActivity() {
     override fun begin() {
         val request = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent) ?: return cancel()
         val option = request.credentialOptions.firstNotNullOfOrNull { it as? GetPublicKeyCredentialOption }
-            ?: return stop(PasskeyError.NOT_SUPPORTED, "Vigil signs in with passkeys only. Passwords are handled by Vigil's autofill.")
+            ?: return stop(PasskeyError.NOT_SUPPORTED, "ShieldLark signs in with passkeys only. Passwords are handled by ShieldLark's autofill.")
         itemId = intent.getStringExtra(PasskeyEntries.EXTRA_ITEM_ID) ?: return cancel()
         if (!permitted()) return
         val parsed = try { WebAuthnRequests.parseAssertion(option.requestJson) } catch (e: PasskeyException) { return stop(e.error, e.message ?: "The request could not be read.") }
@@ -379,12 +379,12 @@ class PasskeyGetActivity : PasskeyFlowActivity() {
         val saved = Passkeys.find(itemId)
         val passkey = saved?.passkey
         if (saved == null || passkey == null) {
-            deliver { PendingIntentHandler.setGetCredentialException(it, NoCredentialException("That passkey is no longer in Vigil's vault.")) }
+            deliver { PendingIntentHandler.setGetCredentialException(it, NoCredentialException("That passkey is no longer in ShieldLark's vault.")) }
             return@finishOffMain
         }
         // A passkey answers only for the exact site it was made for, and only if the site accepts it.
         if (PasskeyMatch.forSignIn(listOf(passkey), rpId, o.allowCredentials).isEmpty())
-            throw PasskeyException(PasskeyError.NOT_ALLOWED, "That passkey does not belong to $rpId, so Vigil did not use it.")
+            throw PasskeyException(PasskeyError.NOT_ALLOWED, "That passkey does not belong to $rpId, so ShieldLark did not use it.")
         val client = clientData(ClientData.TYPE_GET, o.challenge, caller, suppliedHash)
         val assertion = PasskeyAuthenticator.assert(passkey, client.json, client.hash, Passkeys.backedUp())
         val now = System.currentTimeMillis()
@@ -392,7 +392,7 @@ class PasskeyGetActivity : PasskeyFlowActivity() {
         // A counter that is running must be stored before the signature leaves: sending the same number twice looks
         // like a copied key to the site. Vigil's own passkeys do not count, so for them a failed note of the time is harmless.
         if (!recorded && assertion.signCount > 0)
-            throw PasskeyException(PasskeyError.UNKNOWN, "Vigil could not update your vault, so it did not sign in. " + (VaultStore.lastError ?: "Try again."))
+            throw PasskeyException(PasskeyError.UNKNOWN, "ShieldLark could not update your vault, so it did not sign in. " + (VaultStore.lastError ?: "Try again."))
         deliver { PendingIntentHandler.setGetCredentialResponse(it, GetCredentialResponse(PublicKeyCredential(assertion.responseJson))) }
     }
 
@@ -406,7 +406,7 @@ class PasskeyGetActivity : PasskeyFlowActivity() {
  */
 @RequiresApi(34)
 class PasskeyUnlockActivity : PasskeyFlowActivity() {
-    override val heading = "Unlock Vigil"
+    override val heading = "Unlock ShieldLark"
     override val purpose = "to see your passkeys for this sign-in"
 
     override fun begin() {
@@ -429,7 +429,7 @@ class PasskeyUnlockActivity : PasskeyFlowActivity() {
         val entries = PasskeyEntries.forSignIn(this, request)
         val finish = { deliver { PendingIntentHandler.setBeginGetCredentialResponse(it, BeginGetCredentialResponse(credentialEntries = entries)) } }
         if (entries.isEmpty()) {
-            step = FlowStep.Stopped("No passkey for this site", "Your vault is unlocked, but Vigil has no passkey for the site or app you are signing in to.", onClose = finish)
+            step = FlowStep.Stopped("No passkey for this site", "Your vault is unlocked, but ShieldLark has no passkey for the site or app you are signing in to.", onClose = finish)
         } else finish()
     }
 

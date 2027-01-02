@@ -4,7 +4,6 @@ package app.vigil.security.ui.screens
 
 import app.vigil.security.i18n.tr
 import app.vigil.security.i18n.raw
-import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -95,11 +94,8 @@ fun IdentityProtectionScreen() {
         scope.launch {
             try {
                 val r = BreachMonitor.runFullScan(checkPasswords = true) { c, t -> progress = "Step $c of $t" }
-                scanSummary = buildString {
-                    append("${r.emailsChecked} email(s) checked")
-                    append(", ${r.passwordsChecked} password(s) checked")
-                    append(" — ${r.newBreachesFound} new breach(es), ${r.passwordsCompromised} compromised password(s).")
-                }
+                scanSummary = "Emails checked · ${r.emailsChecked}    Passwords checked · ${r.passwordsChecked}\n" +
+                    "New breaches · ${r.newBreachesFound}    Compromised passwords · ${r.passwordsCompromised}" + r.emailSources.joinToString(" · ", prefix = if (r.emailSources.isEmpty()) "" else "\n")
             } catch (e: Exception) {
                 scanSummary = "Scan failed: ${e.message ?: e.javaClass.simpleName}"
             } finally {
@@ -116,14 +112,6 @@ fun IdentityProtectionScreen() {
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp).asHeading(),
-        )
-
-        IdentityHealthGauge(
-            score = healthScore,
-            scanned = scanned,
-            breachCount = unresolved,
-            criticalCount = critical,
-            lastScan = lastScan,
         )
 
         FlowRow(
@@ -143,12 +131,12 @@ fun IdentityProtectionScreen() {
                 val report = IdentityStore.exportReport()
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "Vigil identity report")
+                    putExtra(Intent.EXTRA_SUBJECT, "ShieldLark identity report")
                     putExtra(Intent.EXTRA_TEXT, report)
                 }
                 runCatching { ctx.startActivity(Intent.createChooser(send, tr("Share report")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     .onFailure { Toast.makeText(ctx, tr("No app can share the report"), Toast.LENGTH_SHORT).show() }
-            }) { Icon(Icons.Outlined.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Report") }
+            }) { Icon(Icons.Outlined.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Share report") }
         }
 
         scanSummary?.let {
@@ -175,10 +163,12 @@ fun IdentityProtectionScreen() {
         }
 
         when (selectedTab) {
-            0 -> IdentityOverviewTab(identities, breaches, onAdd = { showAddDialog = true })
+            0 -> IdentityOverviewTab(identities, breaches, onAdd = { showAddDialog = true }) {
+                IdentityHealthGauge(healthScore, scanned, unresolved, critical, lastScan)
+            }
             1 -> IdentityBreachesTab(breaches, scanned)
             2 -> IdentityPasswordsTab(passwordBreaches, lastScan)
-            3 -> IdentityDataBrokersTab(brokerRemovals, DataBrokerRemoval.ALL_BROKERS, identities)
+            3 -> BrokerWorkspace(identities)
         }
     }
 
@@ -202,29 +192,15 @@ private fun IdentityHealthGauge(score: Int, scanned: Boolean, breachCount: Int, 
         score >= 50 -> Color(0xFFFFC107).readable()
         else -> Color(0xFFFF5252).readable()
     }
-    val trackColor = MaterialTheme.colorScheme.outlineVariant
-
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.sizeIn(minWidth = 120.dp, minHeight = 120.dp).picture(if (scanned) "Identity health, $score out of 100" else "Identity health, not scanned"), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(120.dp).decorative()) {
-                val strokeW = 10.dp.toPx()
-                val pad = strokeW / 2
-                val arcSize = Size(size.width - strokeW, size.height - strokeW)
-                val topLeft = Offset(pad, pad)
-                drawArc(color = trackColor, startAngle = 135f, sweepAngle = 270f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(strokeW, cap = StrokeCap.Round))
-                if (animatedProgress > 0f) {
-                    drawArc(color = gaugeColor, startAngle = 135f, sweepAngle = 270f * animatedProgress, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(strokeW, cap = StrokeCap.Round))
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (scanned) "$score" else "—", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = gaugeColor)
-                Text(if (scanned) "Health" else "Not scanned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    app.vigil.security.ui.SectionCard("Identity health") {
+        if (scanned) {
+            Text("$score / 100", style = MaterialTheme.typography.headlineMedium, color = gaugeColor)
+            LinearProgressIndicator(progress = { animatedProgress.coerceIn(0f,1f) },
+                modifier = Modifier.fillMaxWidth(), color = gaugeColor)
         }
-        Spacer(Modifier.height(6.dp))
         if (!scanned) {
             Text(
-                "No scan has completed yet, so nothing is known about your exposure. Add an email or unlock the vault and tap Scan now.",
+                "No completed scan yet. Add an email or unlock your vault, then choose Scan now.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
@@ -254,16 +230,18 @@ private fun IdentityChip(text: String, color: Color) {
 // ============================================================================
 
 @Composable
-private fun IdentityOverviewTab(identities: List<MonitoredIdentity>, breaches: List<BreachRecord>, onAdd: () -> Unit) {
+private fun IdentityOverviewTab(identities: List<MonitoredIdentity>, breaches: List<BreachRecord>, onAdd: () -> Unit, header: @Composable () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { header() }
+        item { ExposureCard() }
         item {
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("What is actually checked", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text("• Vault passwords: against HaveIBeenPwned's Pwned Passwords list. Only the first 5 characters of each password's SHA-1 hash are sent (k-anonymity).", style = MaterialTheme.typography.bodySmall)
-                    Text("• Email addresses: looked up in HaveIBeenPwned by the Vigil server. Needs a premium licence or organisation enrolment.", style = MaterialTheme.typography.bodySmall)
+                    Text("• ShieldLark sends your email to XposedOrNot and its fingerprint to LeakCheck. Requires Premium or organization access.", style = MaterialTheme.typography.bodySmall)
                     Text("• Nothing else is monitored: not phone numbers, usernames, cards or ID documents.", style = MaterialTheme.typography.bodySmall)
-                    Text("• Vigil does not search the dark web.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("• ShieldLark does not search the dark web.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -482,16 +460,48 @@ private fun IdentityStat(label: String, value: String, color: Color, modifier: M
 // ============================================================================
 
 @Composable
-private fun IdentityDataBrokersTab(
+internal fun BrokerRemovalScreen(startInTracker: Boolean = false, back: () -> Unit) {
+    BrokerFrame(back) { BrokerWorkspace(startInTracker = startInTracker) }
+}
+
+@Composable
+internal fun BrokerFrame(back: () -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),verticalAlignment = Alignment.CenterVertically) {
+            TextButton(back) { Text("Back") }
+            Text("Data Broker Removal", Modifier.weight(1f).asHeading(), style = MaterialTheme.typography.titleLarge)
+        }
+        content()
+    }
+}
+
+@Composable
+internal fun IdentityDataBrokersTab(
     brokerRemovals: Map<String, BrokerRemovalRecord>,
     allBrokers: List<DataBroker>,
     identities: List<MonitoredIdentity>,
+    initialSearch: String = "",
+    initialName: String = "",
 ) {
     val ctx = LocalContext.current
-    val prefs = remember { ctx.getSharedPreferences("identity_ui", Context.MODE_PRIVATE) }
-    var fullName by remember { mutableStateOf(prefs.getString("optout_name", "") ?: "") }
-    val email = identities.firstOrNull { it.type == IdentityType.EMAIL }?.value ?: ""
-
+    var guides by remember { mutableStateOf(false) }
+    var fullName by remember { mutableStateOf(initialName) }
+    var email by remember { mutableStateOf(identities.firstOrNull { it.type == IdentityType.EMAIL }?.value.orEmpty()) }
+    var search by remember(initialSearch) { mutableStateOf(initialSearch) }
+    var filter by remember { mutableStateOf("All") }
+    val now = System.currentTimeMillis()
+    val visible = allBrokers.filter { b ->
+        val record = brokerRemovals[b.id]
+        val status = record?.status ?: BrokerRemovalStatus.NOT_STARTED
+        val matches = listOf(b.name,b.website,b.category.label).any { it.contains(search.trim(),ignoreCase=true) }
+        matches && when (filter) {
+            "Needs review" -> DataBrokerRemoval.due(record,now)
+            "Not started" -> status == BrokerRemovalStatus.NOT_STARTED
+            "Submitted" -> status == BrokerRemovalStatus.REQUESTED || status == BrokerRemovalStatus.PENDING
+            "Removed" -> status == BrokerRemovalStatus.CONFIRMED
+            else -> true
+        }
+    }
     fun statusOf(b: DataBroker) = brokerRemovals[b.id]?.status ?: BrokerRemovalStatus.NOT_STARTED
     val total = allBrokers.size.coerceAtLeast(1)
     val removed = allBrokers.count { statusOf(it) == BrokerRemovalStatus.CONFIRMED }
@@ -501,11 +511,14 @@ private fun IdentityDataBrokersTab(
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
+            TextButton({ guides = !guides }) { Text(if (guides) "Hide guides" else "Removal guides and California DROP") }
+        }
+        if (guides) item {
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("How this works", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Vigil cannot remove you from data brokers or see whether you are listed — each broker requires you to submit its own form (often with a CAPTCHA or email confirmation). Vigil gives you the company's own privacy page or a ready-made email, and keeps the status you record. Vigil can't check whether a removal happened.",
+                        "Free to use. Find a broker, review its listing and submit a request. Mark it removed only after you verify it. ShieldLark cannot see every listing or guarantee deletion.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     LinearProgressIndicator(progress = { removed.toFloat() / total }, Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = Mint)
@@ -516,18 +529,14 @@ private fun IdentityDataBrokersTab(
                         IdentityStat("Removed", "$removed", Mint, Modifier.weight(1f))
                         IdentityStat("Failed", "$failed", Color(0xFFFF5252).readable(), Modifier.weight(1f))
                     }
-                    OutlinedTextField(
-                        value = fullName, onValueChange = { fullName = it; prefs.edit().putString("optout_name", it).apply() },
-                        label = { Text("Your full name (used in opt-out emails)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    )
                 }
             }
         }
-        item {
+        if (guides) item {
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Live in California?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("One free request to the state's DROP service reaches every registered data broker, so start there. For people outside California, the list below is the way.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Eligible California residents can make one free DROP request to participating registered brokers. Identity verification and exemptions apply.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = {
                         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(DataBrokerRemoval.CALIFORNIA_DROP)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                             .onFailure { Toast.makeText(ctx, tr("No browser available to open this"), Toast.LENGTH_LONG).show() }
@@ -535,18 +544,49 @@ private fun IdentityDataBrokersTab(
                 }
             }
         }
-        item { Text("Data Brokers (${allBrokers.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-        items(allBrokers, key = { it.id }) { broker ->
-            IdentityBrokerCard(broker, brokerRemovals[broker.id], fullName, email)
+        if (guides) item {
+            Text("Find exposed contact details", style = MaterialTheme.typography.titleMedium)
+            Text("Where available, Google can monitor search results. A search removal can leave the original page online.", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton({
+                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://support.google.com/websearch/answer/12719076"))) }
+                    .onFailure { Toast.makeText(ctx,tr("No browser available to open this"),Toast.LENGTH_LONG).show() }
+            }) { Text("Google Results about you") }
+        }
+        item {
+            OutlinedTextField(search,{ search=it.take(100) },Modifier.fillMaxWidth(),singleLine=true,label={ Text("Search brokers by name or category") })
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                listOf("All","Needs review","Not started","Submitted","Removed").forEach { name ->
+                    FilterChip(filter==name,{ filter=name },{ Text(name) })
+                }
+            }
+            Text("Review submitted requests after 30 days and removed listings after 90 days.",style=MaterialTheme.typography.bodySmall)
+            Text("Data brokers · " + visible.size, style=MaterialTheme.typography.titleMedium)
+            if (visible.isEmpty()) Text("No brokers match this view.")
+        }
+        if (visible.any { it.optOutMethod == OptOutMethod.EMAIL }) item {
+            var emailOptions by remember { mutableStateOf(initialSearch.isNotEmpty()) }
+            if (visible.size > 1) TextButton({ emailOptions = !emailOptions }) { Text("Email request details") }
+            if (emailOptions || visible.size == 1) {
+                OutlinedTextField(
+                    value = fullName, onValueChange = { fullName = it.filterNot(Char::isISOControl).take(160) },
+                    label = { Text("Name for email requests") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(email, { email = it.trim().take(254) }, Modifier.fillMaxWidth(),
+                    label = { Text("Email for removal requests") }, singleLine = true)
+                Text("These fields are optional for web forms. Only the email draft uses them. Review the recipient before sending.", style=MaterialTheme.typography.bodySmall)
+            }
+        }
+        items(visible, key = { it.id }) { broker ->
+            IdentityBrokerCard(broker, brokerRemovals[broker.id], fullName, email, initialSearch == broker.name)
         }
         item { Spacer(Modifier.height(16.dp)) }
     }
 }
 
 @Composable
-private fun IdentityBrokerCard(broker: DataBroker, record: BrokerRemovalRecord?, userName: String, userEmail: String) {
+private fun IdentityBrokerCard(broker: DataBroker, record: BrokerRemovalRecord?, userName: String, userEmail: String, initiallyExpanded: Boolean) {
     val ctx = LocalContext.current
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
     val status = record?.status ?: BrokerRemovalStatus.NOT_STARTED
     val statusColor = when (status) {
         BrokerRemovalStatus.CONFIRMED -> Mint
@@ -589,8 +629,8 @@ private fun IdentityBrokerCard(broker: DataBroker, record: BrokerRemovalRecord?,
 
                 Button(
                     onClick = {
-                        if (broker.optOutMethod == OptOutMethod.EMAIL && (userName.isBlank() || userEmail.isBlank())) {
-                            Toast.makeText(ctx, tr("Enter your full name above and add an email identity first"), Toast.LENGTH_LONG).show()
+                        if (broker.optOutMethod == OptOutMethod.EMAIL && (userName.isBlank() || !EMAIL_PATTERN.matches(userEmail))) {
+                            Toast.makeText(ctx, tr("Enter your name and a valid email above first"), Toast.LENGTH_LONG).show()
                             return@Button
                         }
                         val intent = DataBrokerRemoval.requestRemoval(broker, userEmail, userName.ifBlank { "Name" })
@@ -603,8 +643,11 @@ private fun IdentityBrokerCard(broker: DataBroker, record: BrokerRemovalRecord?,
                 Text("Record your progress:", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 10.dp))
                 FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedButton({ IdentityStore.updateBrokerStatus(broker.id, BrokerRemovalStatus.REQUESTED) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp), enabled = status != BrokerRemovalStatus.REQUESTED) { Text("Submitted", fontSize = 12.sp, maxLines = roomyLines(1)) }
-                    OutlinedButton({ IdentityStore.updateBrokerStatus(broker.id, BrokerRemovalStatus.CONFIRMED) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp), enabled = status != BrokerRemovalStatus.CONFIRMED) { Text("Removed", fontSize = 12.sp, maxLines = roomyLines(1)) }
+                    OutlinedButton({ IdentityStore.updateBrokerStatus(broker.id, BrokerRemovalStatus.CONFIRMED) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp), enabled = status != BrokerRemovalStatus.CONFIRMED || DataBrokerRemoval.due(record,System.currentTimeMillis())) { Text("Removed", fontSize = 12.sp, maxLines = roomyLines(1)) }
                     OutlinedButton({ IdentityStore.updateBrokerStatus(broker.id, BrokerRemovalStatus.FAILED) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp), enabled = status != BrokerRemovalStatus.FAILED) { Text("Failed", fontSize = 12.sp, maxLines = roomyLines(1)) }
+                }
+                if (status == BrokerRemovalStatus.CONFIRMED) {
+                    OutlinedButton({ IdentityStore.updateBrokerStatus(broker.id, BrokerRemovalStatus.REAPPEARED) }) { Text("Listing reappeared") }
                 }
                 if (status != BrokerRemovalStatus.NOT_STARTED) {
                     TextButton({ IdentityStore.updateBrokerStatus(broker.id, BrokerRemovalStatus.NOT_STARTED) }) { Text("Reset") }

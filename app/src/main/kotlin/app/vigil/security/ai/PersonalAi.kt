@@ -7,6 +7,8 @@ import app.vigil.security.behavioral.BehavioralEngine
 import app.vigil.security.core.*
 import app.vigil.security.core.FeatureHealth.State
 import app.vigil.security.deepfakeshield.AiImageDetector
+import app.vigil.security.deepfakeshield.AudioSpoofModel
+import app.vigil.security.deepfakeshield.ImpersonationReview
 import app.vigil.security.deepfakeshield.DeepfakeVideoAnalyzer
 import app.vigil.security.driving.DriveMonitorService
 import app.vigil.security.email.EmailScanner
@@ -56,6 +58,7 @@ internal data class Answer(
     val spoken: String? = null,
     /** What Vigil did and thought first. Shown folded under the answer, never spoken or saved. */
     val thinking: Thinking = Thinking(),
+    val guideProgress: ConversationReply.Guide? = null,
     val topic: FollowThrough.Topic? = null,
     val caseTurn: CaseDialogue.Turn? = null,
     val forecast: Forecast.Ask? = null,
@@ -71,6 +74,7 @@ internal data class Answer(
 internal enum class Attachment(val label: String, val mime: String, val feature: Feature) {
     FILE("Scan a file", "*/*", Feature.FILE_SCAN),
     IMAGE("Analyze a photo", "image/*", Feature.DEEPFAKE_MEDIA),
+    AUDIO("Check a voice message", "audio/*", Feature.DEEPFAKE_MEDIA),
     VIDEO("Analyze a video", "video/*", Feature.DEEPFAKE_MEDIA),
     EMAIL("Inspect an email file", "message/rfc822", Feature.EMAIL),
     RECEIPT("Inspect a receipt image", "image/*", Feature.RECEIPT)
@@ -295,20 +299,15 @@ internal object PersonalAi {
                         it.findings.take(6).joinToString("\n"), "email", true, senderChecks = app.vigil.security.email.SenderVerification.rows(it))
                 }
             }
-            Attachment.IMAGE, Attachment.VIDEO -> {
-                val video = type == Attachment.VIDEO
-                val photo = if (!video) AiImageDetector.analyzeImage(ctx, uri) else null
-                val clip = if (video) DeepfakeVideoAnalyzer.analyzeVideo(ctx, uri) else null
-                val provenance = photo?.provenance ?: requireNotNull(clip).provenance
-                val score = photo?.modelScore ?: clip?.modelScore
-                Answer("Media analysis", buildString {
-                    appendLine("File origin · ${provenance.origin}")
-                    provenance.facts.take(4).forEach { appendLine(it.take(200)) }
-                    photo?.error?.let { appendLine(it) }
-                    if (clip != null) appendLine("${clip.framesAnalyzed} frames checked · ${clip.suspectMomentsMs.size} moments to review")
-                    appendLine(if (score == null || !score.isFinite()) "Model score unavailable" else "Synthetic media score · %.2f / 1".format(score))
-                    append("A score alone cannot establish authenticity.")
-                }, "deepfake_shield", true)
+            Attachment.AUDIO, Attachment.IMAGE, Attachment.VIDEO -> {
+                val review = when (type) {
+                    Attachment.IMAGE -> ImpersonationReview.image(AiImageDetector.analyzeImage(ctx, uri))
+                    Attachment.VIDEO -> ImpersonationReview.video(DeepfakeVideoAnalyzer.analyzeVideo(ctx, uri))
+                    else -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        ImpersonationReview.voice(AudioSpoofModel.review(ctx, uri, null))
+                    }
+                }
+                Answer(review.title, review.summary(), "deepfake_shield", true)
             }
         }
     }
@@ -336,7 +335,7 @@ internal object PersonalAi {
 
     /** Google Play asks apps with an AI chat to let people flag an answer without leaving the app. */
     fun reportAnswer(answer: Answer): Answer = runCatching { app.vigil.security.enterprise.EnterpriseClient.reportAiAnswer(answer.text) }
-        .fold({ Answer("Report", "Sent. A person at Vigil reads these reports.") }, { Answer("Report", "Not sent: ${it.message ?: "Vigil's server could not be reached."} Try again later.") })
+        .fold({ Answer("Report", "Sent. A person at ShieldLark reads these reports.") }, { Answer("Report", "Not sent: ${it.message ?: "ShieldLark's server could not be reached."} Try again later.") })
 
     private val aliases = mapOf(
         "vpn" to "vpn", "dns" to "vpn", "sms" to "screening", "calls" to "screening",
@@ -376,7 +375,11 @@ internal object PersonalAi {
         AskRouting.PhoneFact.ATTACK -> facts(PhoneFacts.attack())
         AskRouting.PhoneFact.CHANGES -> facts(PhoneFacts.changes())
         AskRouting.PhoneFact.MONEY -> facts(PhoneFacts.money())
-        AskRouting.PhoneFact.NUMBER -> facts(PhoneFacts.number(ctx, AskRouting.numberIn(raw)))
+        AskRouting.PhoneFact.NUMBER, AskRouting.PhoneFact.RINGING, AskRouting.PhoneFact.LAST_CALL -> withContext(Dispatchers.IO) {
+            val result = if (fact == AskRouting.PhoneFact.NUMBER) PhoneFacts.number(ctx, AskRouting.numberIn(raw))
+                else PhoneFacts.caller(ctx, current = fact == AskRouting.PhoneFact.RINGING)
+            facts(result).copy(spoken = if (result.saveable) "Check the caller warning on your screen." else "Check Caller ID on your screen.")
+        }
         AskRouting.PhoneFact.SITE -> {
             // The link scanner gives the verdict. Threat intelligence can add a listing; it can never clear a site.
             val host = AskRouting.domainIn(raw).orEmpty()
@@ -449,16 +452,16 @@ internal object PersonalAi {
             "scan network", "network scan", "scan wi-fi" -> Answer("Network", "Choose Network scan in Tools to review network access before scanning.", "threat_radar")
             else -> {
                 if (q in setOf("list features","all features","show all features","what can you do","list all features")) {
-                    return Answer("Vigil tools", "Ask about a feature by name or tap Tools to search.\n\n" +
+                    return Answer("ShieldLark tools", "Ask about a feature by name or tap Tools to search.\n\n" +
                         FeatureGuide.tools.joinToString("\n") { it.name })
                 }
-                val items = runCatching { health(ctx) }.getOrDefault(emptyList())
-                val route = routeFor(q,items)
                 // Writing, translating and the like is a job for the AI, whatever words it holds: never a feature guide.
                 if (AskRouting.otherTask(raw)) return (if (app.vigil.security.agent.Brain.enabled(ctx)) app.vigil.security.agent.AgentFlow.brain(ctx, raw, if (quotedBefore) emptyList() else turns) else null)
                     ?: AiAssistant.general(ctx, raw, turns, "", quotedBefore, n)
                 // Said aloud: the model talks about it, and looks the feature up itself. A card read out is not a conversation.
                 if (Companion.spoken && !app.vigil.security.agent.Brain.enabled(ctx)) AiAssistant.talk(ctx, raw, turns, quotedBefore, n)?.let { return it }
+                val items = runCatching { health(ctx) }.getOrDefault(emptyList())
+                val route = routeFor(q,items)
                 val tool = route?.let { r -> FeatureGuide.tools.find { it.route==r } } ?: FeatureGuide.find(raw)
                 when {
                     tool != null -> FeatureGuide.answer(tool, items)

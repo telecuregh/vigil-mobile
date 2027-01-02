@@ -50,7 +50,7 @@ object FamilyReturns {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReturnQuestion(who: FamilyReturns.Someone, busy: Boolean, answer: (Boolean) -> Unit) {
-    Text("${who.name} set up Vigil again on their phone. Call them on a number you already have before you confirm. If it was not them, somebody may be using their license.")
+    Text("${who.name} set up ShieldLark again on their phone. Call them on a number you already have before you confirm. If it was not them, somebody may be using their license.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ answer(true) }, enabled = !busy) { Text("It was them") }
         OutlinedButton({ answer(false) }, enabled = !busy) { Text("It was not them") }
@@ -58,4 +58,4 @@ internal fun ReturnQuestion(who: FamilyReturns.Someone, busy: Boolean, answer: (
 }
 
 @Composable
-internal fun ReturnPending() = Text("You set up Vigil again on this phone. Ask someone in your family to confirm it was you, in Vigil under Family. Until then you do not see the family.", style = MaterialTheme.typography.bodyMedium)
+internal fun ReturnPending() = Text("You set up ShieldLark again on this phone. Ask someone in your family to confirm it was you, in ShieldLark under Family. Until then you do not see the family.", style = MaterialTheme.typography.bodyMedium)

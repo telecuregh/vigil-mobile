@@ -86,7 +86,7 @@ internal class SafeShareModel(app: Application) : AndroidViewModel(app) {
     fun open(uris: List<Uri>) {
         forget()
         if (uris.isEmpty()) { step = Step.START; error = "No photo or PDF was shared."; return }
-        if (uris.size > MAX_PHOTOS) { step = Step.START; error = "Vigil can do up to $MAX_PHOTOS photos at a time. Choose fewer."; return }
+        if (uris.size > MAX_PHOTOS) { step = Step.START; error = "ShieldLark can do up to $MAX_PHOTOS photos at a time. Choose fewer."; return }
         run(Step.START, "Opening…") {
             val got = withContext(Dispatchers.IO) {
                 val dir = SafeFiles.newWork(ctx); work = dir
@@ -94,10 +94,10 @@ internal class SafeShareModel(app: Application) : AndroidViewModel(app) {
                     val f = SafeFiles.take(ctx, u, dir, i) { !isActive }
                     val head = with(SafePages) { f.inputStream().use { it.readUpTo(1024) } }
                     if (String(head, Charsets.ISO_8859_1).contains("%PDF-")) {
-                        if (uris.size > 1) throw CannotUse("Vigil can do one PDF at a time.")
+                        if (uris.size > 1) throw CannotUse("ShieldLark can do one PDF at a time.")
                         val n = SafePages.Pdf(f).use { it.pages }
                         if (n < 1) throw CannotUse("This PDF has no pages.")
-                        if (n > SafePages.MAX_PAGES) throw CannotUse("This PDF has $n pages. Vigil can do up to ${SafePages.MAX_PAGES} at a time, so split it first.")
+                        if (n > SafePages.MAX_PAGES) throw CannotUse("This PDF has $n pages. ShieldLark can do up to ${SafePages.MAX_PAGES} at a time, so split it first.")
                         Original(f, true, false, n, SafePages.pdfDetails(f))
                     } else {
                         // Opened once now, so a file that is not a picture is refused here and not after the wait.
@@ -137,12 +137,12 @@ internal class SafeShareModel(app: Application) : AndroidViewModel(app) {
                         val b = load(p, pixels(), pdf).bitmap
                         try {
                             val problems = ArrayList<String>()
-                            val words = try { r.words(b) } catch (e: CancellationException) { throw e } catch (e: Exception) { CrashReporter.recordCaught("SafeShare.words", e); problems += "Vigil could not read the words on this page."; emptyList() }
-                            val codes = try { r.codes(b) { !isActive } } catch (e: CancellationException) { throw e } catch (e: Exception) { CrashReporter.recordCaught("SafeShare.codes", e); problems += "Vigil could not look for QR codes and barcodes on this page."; emptyList() }
+                            val words = try { r.words(b) } catch (e: CancellationException) { throw e } catch (e: Exception) { CrashReporter.recordCaught("SafeShare.words", e); problems += "ShieldLark could not read the words on this page."; emptyList() }
+                            val codes = try { r.codes(b) { !isActive } } catch (e: CancellationException) { throw e } catch (e: Exception) { CrashReporter.recordCaught("SafeShare.codes", e); problems += "ShieldLark could not look for QR codes and barcodes on this page."; emptyList() }
                             ensureActive()
                             found[i] = SafeCheck.marks(SafeRules.find(words, codes), b.width, b.height, nextId).also { nextId += it.size }
                             read += p.copy(lines = words.groupBy { it.line }.values.map { l -> l.joinToString(" ") { it.text } to SafeAreas.join(l.map { it.area }).map { SafeAreas.toParts(it, b.width, b.height) } },
-                                problem = problems.joinToString(" ").ifEmpty { if (words.isEmpty()) "Vigil read no words on this page. Cover private things by hand." else null })
+                                problem = problems.joinToString(" ").ifEmpty { if (words.isEmpty()) "ShieldLark read no words on this page. Cover private things by hand." else null })
                         } finally { b.recycle() }
                     }
                 }
@@ -177,7 +177,7 @@ internal class SafeShareModel(app: Application) : AndroidViewModel(app) {
                 copies = made.map { Copy(File(ready, it.file.name), it.mime, it.pages) }; covered = boxes.any { p -> p.any { it.on } }; plain = !cover; page = 0; step = Step.DONE; return@run }
             again.forEach { (p, m) -> marks[p] = marks[p].orEmpty() + m; looked.remove(p) }
             page = again.keys.min(); step = Step.REVIEW
-            notice = "No copy was offered yet. When Vigil read the new copy, ${again.values.sumOf { it.size }} more private details could still be read. They are covered now. Look at them, then make the copy again."
+            notice = "No copy was offered yet. When ShieldLark read the new copy, ${again.values.sumOf { it.size }} more private details could still be read. They are covered now. Look at them, then make the copy again."
             drop(out)
         } catch (e: Throwable) { drop(out); throw e }
     }
@@ -210,7 +210,7 @@ internal class SafeShareModel(app: Application) : AndroidViewModel(app) {
 
     /** Opens the finished copy again. Throws when it must not be offered; gives back what else has to be covered. */
     private suspend fun check(made: List<Copy>, boxes: List<List<Mark>>, cover: Boolean): Map<Int, List<Mark>> = withContext(Dispatchers.Default) {
-        fun bad(why: String): Nothing { CrashReporter.recordCaught("SafeShare.check", IllegalStateException(why)); throw CannotUse("The check of the new copy failed, so Vigil does not offer it. Your original was not changed. Try again.") }
+        fun bad(why: String): Nothing { CrashReporter.recordCaught("SafeShare.check", IllegalStateException(why)); throw CannotUse("The check of the new copy failed, so ShieldLark does not offer it. Your original was not changed. Try again.") }
         for (c in made) if (c.mime == PDF) c.file.inputStream().buffered().use { s -> CleanBytes.pdfLeftovers(s, c.pages).firstOrNull()?.let { bad("pdf $it") } }
             else SafePages.hiddenLeft(c.file, c.file.readBytes())?.let { bad("picture $it") }
         val out = HashMap<Int, List<Mark>>()

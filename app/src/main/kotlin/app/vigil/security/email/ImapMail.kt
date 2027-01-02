@@ -33,7 +33,7 @@ object ImapMail {
 
     /** Where the app password is created, shown to the user. */
     fun helpFor(email: String): String = when (hostFor(email)) {
-        "imap.gmail.com" -> "Gmail: 1) Turn on 2-Step Verification. 2) Tap \"Get app password\", name it Vigil, tap Create. 3) Copy the 16-letter code and paste it here. Never use your normal Gmail password."
+        "imap.gmail.com" -> "Gmail: 1) Turn on 2-Step Verification. 2) Tap \"Get app password\", name it ShieldLark, tap Create. 3) Copy the 16-letter code and paste it here. Never use your normal Gmail password."
         "imap.mail.yahoo.com" -> "Yahoo: Account security > Generate app password."
         "imap.mail.me.com" -> "iCloud: appleid.apple.com > Sign-In and Security > App-Specific Passwords."
         "outlook.office365.com" -> "Outlook.com usually needs the Microsoft button above instead; app passwords only work if your account allows them."
@@ -64,19 +64,32 @@ object ImapMail {
     }
 
     private fun load(ctx: Context): Store {
-        val f = File(ctx.filesDir, FILE); if (!f.exists()) return Store()
-        return runCatching { json.decodeFromString<Store>(String(KeystoreCrypto.open(ALIAS, f.readBytes()))) }.getOrElse { Store() }
-    }
-    @Synchronized private fun save(ctx: Context, s: Store) {
-        File(ctx.filesDir, FILE).writeBytes(KeystoreCrypto.seal(ALIAS, json.encodeToString(s).toByteArray()))
+        val file = File(ctx.filesDir, FILE)
+        if (!file.exists()) return Store()
+        return json.decodeFromString<Store>(String(KeystoreCrypto.open(ALIAS, file.readBytes())))
     }
 
-    fun accounts(ctx: Context): List<Account> = load(ctx).accounts
+    @Synchronized private fun save(ctx: Context, s: Store) {
+        val part = File(ctx.filesDir, "$FILE.part")
+        part.writeBytes(KeystoreCrypto.seal(ALIAS, json.encodeToString(s).toByteArray()))
+        check(part.renameTo(File(ctx.filesDir, FILE))) { "Could not save mailbox connection" }
+    }
+
+    internal fun screeningAccounts(ctx: Context): List<Account> = load(ctx).accounts
+    fun accounts(ctx: Context): List<Account> = runCatching { screeningAccounts(ctx) }.getOrDefault(emptyList())
     fun isConnected(ctx: Context) = accounts(ctx).isNotEmpty()
 
-    fun remove(ctx: Context, email: String) {
-        val s = load(ctx); save(ctx, s.copy(accounts = s.accounts.filter { !it.email.equals(email, true) }))
-        MailSignIn.worked(ctx, email)   // it is gone, so there is nothing to sign in to
+    @Synchronized fun remove(ctx: Context, email: String): Boolean = runCatching {
+        val s = load(ctx)
+        save(ctx, s.copy(accounts = s.accounts.filterNot { it.email.equals(email, true) }))
+        MailHealth.clear(ctx, EmailFetcher.cursorKey("imap", email))
+        MailSignIn.worked(ctx, email)
+        true
+    }.onFailure { Log.w(TAG, "Mailbox disconnect failed") }.getOrDefault(false)
+
+    @Synchronized private fun begin(ctx: Context, a: Account): MailHealth.Attempt? {
+        if (accounts(ctx).none { it.email == a.email && it.lastCheckMs == a.lastCheckMs }) return null
+        return MailHealth.begin(ctx, EmailFetcher.cursorKey("imap", a.email))
     }
 
     private fun session(): Session = Session.getInstance(Properties().apply {
@@ -85,14 +98,23 @@ object ImapMail {
         put("mail.imaps.ssl.checkserveridentity", "true")
         put("mail.imaps.connectiontimeout", "15000")
         put("mail.imaps.timeout", "20000")
+        put("mail.imaps.writetimeout", "20000")
+        put("mail.imaps.partialfetch", "true")
+        put("mail.imaps.fetchsize", "16384")
         put("mail.imaps.peek", "true")   // reading a message must not mark it as read
     })
 
     private fun open(a: Account): Pair<javax.mail.Store, Folder> {
         val st = session().getStore("imaps")
-        st.connect(a.host, 993, a.email, a.password)
-        val f = st.getFolder("INBOX"); f.open(Folder.READ_ONLY)
-        return st to f
+        try {
+            st.connect(a.host, 993, a.email, a.password)
+            val f = st.getFolder("INBOX")
+            f.open(Folder.READ_ONLY)
+            return st to f
+        } catch (e: Exception) {
+            runCatching { st.close() }
+            throw e
+        }
     }
 
     /** Verifies the login, then saves the account. Returns an error message, or null on success. Run off the main thread. */
@@ -104,50 +126,59 @@ object ImapMail {
         val acct = Account(e, host, p, System.currentTimeMillis())
         return try {
             val (st, f) = open(acct); runCatching { f.close(false) }; runCatching { st.close() }
-            val s = load(ctx)
-            app.vigil.security.core.NewMessages.connected(e)
-            save(ctx, s.copy(accounts = s.accounts.filter { !it.email.equals(e, true) } + acct))
-            MailSignIn.worked(ctx, e)
+            synchronized(this) {
+                val s = load(ctx)
+                save(ctx, s.copy(accounts = s.accounts.filterNot { it.email.equals(e, true) } + acct))
+                MailHealth.clear(ctx, EmailFetcher.cursorKey("imap", e))
+                app.vigil.security.core.NewMessages.connected(e)
+                MailSignIn.worked(ctx, e)
+            }
             null
         } catch (t: javax.mail.AuthenticationFailedException) {
             "The mail server rejected the login. Use an app password (not your normal password) and make sure IMAP is enabled in your mail settings."
         } catch (t: Throwable) {
-            Log.w(TAG, "connect failed", t)
+            Log.w(TAG, "Mailbox connection failed")
             "Could not reach $host (${t.javaClass.simpleName}). Check the address and your connection."
         }
     }
 
     /** Fetches and scans new mail for every IMAP account. Called from EmailFetcher.fetchAll. */
-    internal fun fetchAll(ctx: Context, share: () -> () -> Boolean): Int {
-        var total = 0
-        for (a in accounts(ctx)) {
+    internal fun fetchAll(ctx: Context, accounts: List<Account>, share: () -> () -> Boolean): Boolean {
+        var retry = false
+        for (a in accounts) {
+            val job = begin(ctx, a) ?: continue
             val inTime = share()
-            total += runCatching { fetchOne(ctx, a, inTime) }.onFailure {
-                Log.w(TAG, "fetch failed for ${a.host}", it)
-                if (it is javax.mail.AuthenticationFailedException) MailSignIn.failed(ctx, a.email)
-                else if (it !is javax.mail.MessagingException) app.vigil.security.core.CrashReporter.recordCaught("ImapMail.fetch", it)
-            }.getOrDefault(0)
+            val result = runCatching { fetchOne(ctx, a, job, inTime) }.onFailure {
+                Log.w(TAG, "Mailbox check interrupted")
+                if (it is javax.mail.AuthenticationFailedException && job.current()) MailSignIn.failed(ctx, a.email)
+            }.getOrNull()
+            if (MailHealth.finish(ctx, job, result)) retry = true
         }
-        return total
+        return retry
     }
 
-    private fun fetchOne(ctx: Context, a: Account, inTime: () -> Boolean): Int {
+    private fun fetchOne(ctx: Context, a: Account, job: MailHealth.Attempt, inTime: () -> Boolean): MailCursor.End? {
+        if (!job.current() || !inTime()) return null
         val (st, f) = open(a)
-        MailSignIn.worked(ctx, a.email)
         try {
+            if (!job.current()) return null
+            MailSignIn.worked(ctx, a.email)
             f as UIDFolder; val valid = f.uidValidity
             val signs = stampOf(ctx, a, f)
-            return EmailFetcher.round(ctx, EmailFetcher.cursorKey("imap", a.email), a.email, a.lastCheckMs, inTime, { since -> newer(f, f, valid, since) }) { id ->
+            return EmailFetcher.round(ctx, job, a.email, a.lastCheckMs, inTime, { since -> newer(f, f, valid, since) { job.current() && inTime() } }) { id ->
                 try {
                     val m = f.getMessageByUID(id.substringAfter(':').toLong())
                     if (m == null || m.isExpunged) return@round MailCursor.Got.GONE
-                    val (rep, body) = scan(ctx, a, m, signs) { null }
-                    EmailFetcher.tell(ctx, rep, "Mail", body)
-                    app.vigil.security.receipt.ReceiptScanner.scanMessageText(ctx, body.take(4000), rep.from, a.email, "Email")
+                    if (!job.current()) return@round MailCursor.Got.STOP
+                    val downloads = MailDownloads({ job.current() && inTime() && app.vigil.security.core.Prefs.mailAttachmentDownloads })
+                    val (rep, body) = scan(ctx, a, m, signs, downloads) { null }
+                    if (!job.current()) return@round MailCursor.Got.STOP
+                    EmailFetcher.tell(ctx, rep, "Mail", body, id)
+                    app.vigil.security.receipt.ReceiptScanner.scanMessageText(ctx, body.take(4000), rep.from, a.email, "Email", app.vigil.security.core.AlertDedup.mailbox(a.email, rep.source?.sent.toString()))
                     MailCursor.Got.CHECKED
                 } catch (e: javax.mail.MessageRemovedException) { MailCursor.Got.GONE
                 } catch (e: Exception) {
-                    Log.w(TAG, "one email could not be read", e)
+                    Log.w(TAG, "One email could not be read")
                     // A closed connection is usually no fault of this email, but a server can hang up on the same one every time.
                     if (!f.isOpen || !st.isConnected) MailCursor.Got.BROKE else MailCursor.Got.FAILED
                 }
@@ -156,14 +187,21 @@ object ImapMail {
     }
 
     /** The emails that arrived after [since], newest first. Servers keep them in the order of arrival, so it stops at a page of older ones. */
-    private fun newer(f: Folder, uids: UIDFolder, valid: Long, since: Long): MailCursor.Listing {
+    private fun newer(f: Folder, uids: UIDFolder, valid: Long, since: Long, active: () -> Boolean): MailCursor.Listing {
         val out = ArrayList<String>(); var top = f.messageCount
         while (top > 0) {
+            if (!active()) return MailCursor.Listing(out, complete = false)
             val from = maxOf(1, top - 99)
             val page = f.getMessages(from, top)
             f.fetch(page, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID); add(FetchProfile.Item.ENVELOPE) })
-            val fresh = page.reversed().filter { m -> (m.receivedDate?.time ?: 0L) > since }
-            fresh.mapTo(out) { "$valid:" + uids.getUID(it) }
+            val fresh = page.reversed().filter { m ->
+                !m.isExpunged && (m.receivedDate?.time ?: return MailCursor.Listing(out, complete = false)) >= since
+            }
+            for (m in fresh) {
+                val uid = uids.getUID(m)
+                if (uid <= 0) return MailCursor.Listing(out, complete = false)
+                out += "$valid:$uid"
+            }
             if (fresh.isEmpty()) break
             if (out.size > MailCursor.LIST) return MailCursor.Listing(out.take(MailCursor.LIST), more = true)
             top = from - 1
@@ -184,16 +222,20 @@ object ImapMail {
             AuthResults.learn(last.map { top(it, "Authentication-Results") }).orEmpty().also { now -> if (now != a.signs) keep(ctx, a.copy(signs = now)) }
         }.getOrDefault(a.signs)
     }
-    @Synchronized private fun keep(ctx: Context, a: Account) { val s = load(ctx); save(ctx, s.copy(accounts = s.accounts.map { if (it.email.equals(a.email, true)) it.copy(signs = a.signs) else it })) }
+    @Synchronized private fun keep(ctx: Context, a: Account) { val s = load(ctx); save(ctx, s.copy(accounts = s.accounts.map { if (it.email.equals(a.email, true) && it.lastCheckMs == a.lastCheckMs) it.copy(signs = a.signs) else it })) }
 
     private fun top(m: Message, name: String) = AuthResults.unfold(runCatching { m.getHeader(name)?.firstOrNull() }.getOrNull().orEmpty())
 
     /** One email, checked with its own headers and the links as they are written in it. */
-    private fun scan(ctx: Context?, a: Account, m: Message, signs: String, lookup: (() -> ((String) -> Int?)?)): Pair<EmailReport, String> {
-        val (body, html) = textOf(m)
-        return EmailScanner.scanMail(ctx, m.subject.orEmpty(), m.from?.firstOrNull()?.toString().orEmpty(), body,
-            m.replyTo?.firstOrNull()?.toString().orEmpty(), attachmentNames(m), html, auth = AuthResults.trusted(top(m, "Authentication-Results"), a.host, signs),
-            receivedSpf = top(m, "Received-SPF"), returnPath = top(m, "Return-Path"), lookup = lookup(), mailbox = a.email, sent = (m.receivedDate ?: m.sentDate)?.time ?: 0, more = more(m)) to body
+    private fun scan(ctx: Context?, a: Account, m: Message, signs: String, downloads: MailDownloads? = null, lookup: (() -> ((String) -> Int?)?)): Pair<EmailReport, String> {
+        val files = ProviderAttachments()
+        val (body, html) = textOf(m, files, downloads)
+        val from = ProviderSender.forScreening(m.getHeader("From")?.toList().orEmpty())
+        val auth = if (ProviderSender.single(from) == null) "" else AuthResults.trusted(top(m, "Authentication-Results"), a.host, signs)
+        val report = EmailScanner.scanMail(ctx, m.subject.orEmpty(), from, body,
+            m.replyTo?.firstOrNull()?.toString().orEmpty(), files.names, html, auth = auth,
+            receivedSpf = AuthResults.corroboratedSpf(auth, top(m, "Received-SPF")), returnPath = top(m, "Return-Path"), lookup = lookup(), mailbox = a.email, sent = (m.receivedDate ?: m.sentDate)?.time ?: 0, more = more(m))
+        return files.finish(report, html) to body
     }
 
     /** Emails whose subject is one of [subjects], newest first, checked with their own headers. Nothing is marked read or changed. */
@@ -204,7 +246,7 @@ object ImapMail {
                 val terms = subjects.map { javax.mail.search.SubjectTerm(it) as javax.mail.search.SearchTerm }.toTypedArray()
                 f.search(javax.mail.search.OrTerm(terms)).takeLast(max).reversed().map { m -> scan(null, a, m, a.signs) { { d -> DomainAge.days(ctx, d) } } }
             } finally { runCatching { f.close(false) }; runCatching { st.close() } }
-        }.onFailure { Log.w(TAG, "lookup failed for ${a.host}", it) }.getOrDefault(emptyList())
+        }.onFailure { Log.w(TAG, "Mailbox check interrupted") }.getOrDefault(emptyList())
     }
 
     private fun more(m: Message): MailHeaders {
@@ -213,30 +255,38 @@ object ImapMail {
     }
 
     /** The words as they are seen, and the designed version when there is one. Fails when the email could not be read at all. */
-    private fun textOf(p: Part): Pair<String, String?> {
+    internal fun textOf(p: Part, files: ProviderAttachments = ProviderAttachments(), downloads: MailDownloads? = null): Pair<String, String?> {
         val html = StringBuilder(); val plain = StringBuilder()
-        // A part in an unknown alphabet or of a broken shape is read as it stands. When the connection is lost this fails too, and the
-        // email is tried again: an email of which nothing was read must not count as checked.
-        fun raw(x: Part) = String(x.inputStream.use { it.readBytes() }, Charsets.ISO_8859_1)
-        fun words(x: Part): String = try { x.content as? String ?: "" } catch (e: java.io.UnsupportedEncodingException) { raw(x) }
-        fun walk(x: Part) {
+        // Read displayed parts only. An unreadable MIME structure must be retried.
+        var left = MailProviderData.MAX_RESPONSE
+        fun words(x: Part): String {
+            val name = runCatching { javax.mail.internet.ContentType(x.contentType).getParameter("charset") }.getOrNull()
+            val charset = name?.let { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
+            val bytes = MailDownloads.bounded(x.inputStream, left) ?: throw java.io.IOException("IMAP body exceeds screening limit")
+            left -= bytes.size
+            return String(bytes, charset)
+        }
+        fun walk(x: Part, depth: Int) {
+            require(depth <= 24)
+            if (x.disposition.equals(Part.ATTACHMENT, true) || !x.fileName.isNullOrBlank()) {
+                files.imap(x, downloads)
+                return
+            }
             when {
                 x.isMimeType("text/plain") -> plain.append(words(x)).append('\n')
                 x.isMimeType("text/html") -> html.append(words(x)).append('\n')
-                x.isMimeType("multipart/*") -> try { (x.content as? Multipart)?.let { mp -> for (i in 0 until mp.count) walk(mp.getBodyPart(i)) } } catch (e: javax.mail.internet.ParseException) { plain.append(raw(x)).append('\n') }
+                x.isMimeType("multipart/*") -> {
+                    val mp = x.content as? Multipart ?: throw java.io.IOException("Unreadable mail parts")
+                    for (i in 0 until mp.count) {
+                        if (!files.permitPart()) break
+                        walk(mp.getBodyPart(i), depth + 1)
+                    }
+                }
+                else -> if (!x.isMimeType("text/*")) files.imap(x, downloads)
             }
         }
-        walk(p)
+        walk(p, 0)
         return MailBody.seen(plain.toString(), html.toString()) to html.toString().ifBlank { null }
     }
 
-    private fun attachmentNames(m: Message): List<String> {
-        val out = ArrayList<String>()
-        fun walk(x: Part) {
-            if (x.isMimeType("multipart/*")) { val mp = runCatching { x.content as? Multipart }.getOrNull(); if (mp != null) for (i in 0 until mp.count) walk(mp.getBodyPart(i)) }
-            else x.fileName?.let { out += it }
-        }
-        runCatching { walk(m) }
-        return out
-    }
 }

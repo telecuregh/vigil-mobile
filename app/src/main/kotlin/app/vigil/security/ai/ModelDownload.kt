@@ -1,5 +1,7 @@
 package app.vigil.security.ai
 
+import app.vigil.security.traffic.openObservedConnection
+
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -55,7 +57,7 @@ class ModelDownload(
             val from = part.length()
             var connection: HttpURLConnection? = null
             try {
-                val c = (URL(address).openConnection() as HttpURLConnection).also { connection = it }
+                val c = (URL(address).openObservedConnection("Model download") as HttpURLConnection).also { connection = it }
                 c.connectTimeout = 20_000
                 c.readTimeout = 60_000
                 // The request carries the phone's license. It is not repeated to an address the server points to.

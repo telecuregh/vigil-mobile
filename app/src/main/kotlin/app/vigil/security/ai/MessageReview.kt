@@ -133,7 +133,7 @@ internal object MessageReview {
             val shown = synchronized(this) { visible[e.id]?.let { it > e.ts && it <= now } == true }
             return say(when {
                 sites(e).isEmpty() -> "I don't have a tracked link for that text. I can't tell if you opened it."
-                shown -> "Vigil's browser showed the same site afterward. I can't tell if you tapped that exact link."
+                shown -> "ShieldLark's browser showed the same site afterward. I can't tell if you tapped that exact link."
                 else -> "I have no record of that site opening here. I can't see every browser or earlier app sessions."
             },f)
         }

@@ -58,7 +58,7 @@ internal class DriverSettings(
     }.getOrNull()
 
     suspend fun toggle(setting: String, on: Boolean): StepResult {
-        if (setting !in ControlLabels.SETTINGS) return StepResult(false, "Vigil has no switch called $setting.")
+        if (setting !in ControlLabels.SETTINGS) return StepResult(false, "ShieldLark has no switch called $setting.")
         val name = ControlLabels.SETTINGS.getValue(setting).first()
         val word = if (on) "on" else "off"
         if (setting == "flashlight") return torch(on)
@@ -94,7 +94,7 @@ internal class DriverSettings(
                 val node = s.live[hit.id]
                 val shows = tileState(node, hit)
                 if (state(setting) == null && shows == on) return StepResult(true, "$name is already $word.")
-                if (state(setting) == null && shows == null) return StepResult(false, "Vigil cannot tell whether $name is on, so it did not touch it.")
+                if (state(setting) == null && shows == null) return StepResult(false, "ShieldLark cannot tell whether $name is on, so it did not touch it.")
                 if (!click(clickableUp(s, hit.id) ?: node)) return null
                 delay(900)
                 // Some tiles open a small window with the real switch instead of switching.
@@ -104,7 +104,7 @@ internal class DriverSettings(
                 val after = DriverScreen.named(again.screen.nodes).firstOrNull { ControlLabels.names(setting, it.label) }
                 val now = after?.let { tileState(again.live[it.id], it) }
                 return if (now == on) StepResult(true, "$name is now $word.")
-                else StepResult(false, "Vigil pressed $name but the phone does not show it is $word. Please check.")
+                else StepResult(false, "ShieldLark pressed $name but the phone does not show it is $word. Please check.")
             }
             if (via == null) via = named.firstOrNull { ControlLabels.viaTile(setting, it.label) }?.let { clickableUp(s, it.id) }
             if (via != null) break
@@ -146,10 +146,10 @@ internal class DriverSettings(
             "dark_mode", "auto_rotate" -> Settings.ACTION_DISPLAY_SETTINGS
             "hotspot" -> "android.settings.TETHER_SETTINGS"
             "dnd" -> "android.settings.ZEN_MODE_SETTINGS"
-            else -> return StepResult(false, "Vigil could not switch $name $word on this phone.")
+            else -> return StepResult(false, "ShieldLark could not switch $name $word on this phone.")
         }
         if (runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure)
-            return StepResult(false, "Vigil could not switch $name $word on this phone.")
+            return StepResult(false, "ShieldLark could not switch $name $word on this phone.")
         delay(1500)
         var shown = false
         if (going()) {
@@ -164,7 +164,7 @@ internal class DriverSettings(
         return if (good) {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             StepResult(true, "$name is now $word.")
-        } else StepResult(false, "Vigil could not switch $name $word. The settings page is open so you can do it.")
+        } else StepResult(false, "ShieldLark could not switch $name $word. The settings page is open so you can do it.")
     }
 
     private fun clickableUp(s: Snapshot, id: Int): AccessibilityNodeInfo? {
@@ -179,7 +179,7 @@ internal class DriverSettings(
         val word = if (on) "on" else "off"
         val cameras = ctx.getSystemService(CameraManager::class.java)
         val id = runCatching { cameras.cameraIdList.firstOrNull { cameras.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } }.getOrNull()
-            ?: return StepResult(false, "This phone has no flashlight Vigil can use.")
+            ?: return StepResult(false, "This phone has no flashlight ShieldLark can use.")
         var seen: Boolean? = null
         val watch = object : CameraManager.TorchCallback() {
             override fun onTorchModeChanged(cameraId: String, enabled: Boolean) { if (cameraId == id) seen = enabled }
@@ -188,7 +188,7 @@ internal class DriverSettings(
         try {
             if (runCatching { cameras.setTorchMode(id, on) }.isFailure) return StepResult(false, "The camera is busy, so the flashlight did not change.")
             repeat(10) { if (seen == on) return StepResult(true, "flashlight is now $word."); delay(200) }
-            return StepResult(false, "Vigil asked for the flashlight to be $word but the phone did not confirm it.")
+            return StepResult(false, "ShieldLark asked for the flashlight to be $word but the phone did not confirm it.")
         } finally { cameras.unregisterTorchCallback(watch) }
     }
 
@@ -198,7 +198,7 @@ internal class DriverSettings(
             "media" -> volume(AudioManager.STREAM_MUSIC, "Media volume", p)
             "ring" -> volume(AudioManager.STREAM_RING, "Ring volume", p)
             "brightness" -> brightness(p)
-            else -> StepResult(false, "Vigil has no level called $kind.")
+            else -> StepResult(false, "ShieldLark has no level called $kind.")
         }
     }
 
@@ -209,7 +209,7 @@ internal class DriverSettings(
         val set = runCatching { audio.setStreamVolume(stream, want, AudioManager.FLAG_SHOW_UI) }
         val now = audio.getStreamVolume(stream)
         return if (set.isSuccess && now == want) StepResult(true, "$name is now at step $now of $max.")
-        else StepResult(false, "Android did not let Vigil set $name. Do Not Disturb or silent mode may be holding it.")
+        else StepResult(false, "Android did not let ShieldLark set $name. Do Not Disturb or silent mode may be holding it.")
     }
 
     private suspend fun brightness(p: Int): StepResult {
@@ -224,12 +224,12 @@ internal class DriverSettings(
                 return StepResult(true, "Brightness is set to about $p percent.")
         }
         try {
-            if (!service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) return StepResult(false, "Vigil could not set the brightness on this phone.")
+            if (!service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) return StepResult(false, "ShieldLark could not set the brightness on this phone.")
             delay(900)
             val s = DriverScreen.windowsOf(service, systemUi)
             val sliders = s.live.indices.filter { s.live[it].rangeInfo != null }
             val i = sliders.firstOrNull { ControlLabels.norm(s.screen.nodes[it].label).let { l -> "bright" in l || "brillo" in l } || "bright" in s.screen.nodes[it].viewId }
-                ?: sliders.singleOrNull() ?: return StepResult(false, "Vigil could not find the brightness slider.")
+                ?: sliders.singleOrNull() ?: return StepResult(false, "ShieldLark could not find the brightness slider.")
             val node = s.live[i]
             val r = node.rangeInfo
             val want = r.min + (r.max - r.min) * p / 100f
@@ -239,7 +239,7 @@ internal class DriverSettings(
             delay(600)
             val now = if (node.refresh()) node.rangeInfo?.current else null
             return if (now != null && Math.abs(now - want) <= (r.max - r.min) * 0.04f) StepResult(true, "Brightness is set to about $p percent.")
-            else StepResult(false, "The brightness slider did not move where Vigil asked. Please check.")
+            else StepResult(false, "The brightness slider did not move where ShieldLark asked. Please check.")
         } finally { closePanel() }
     }
 }

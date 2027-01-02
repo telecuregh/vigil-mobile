@@ -22,18 +22,18 @@ object IntelListText {
     }
 
     fun headline(updatesAllowed: Boolean): String =
-        if (updatesAllowed) "No threat list yet." else "Your plan does not include Vigil's threat list."
+        if (updatesAllowed) "No threat list yet." else "Your plan does not include ShieldLark's threat list."
 
     /** The explanation under [headline], shown only while there is no list. */
     fun noListNote(updatesAllowed: Boolean): String =
-        (if (updatesAllowed) "The list comes with Vigil's knowledge updates and is checked against Vigil's signature before it is used. Until it arrives, "
+        (if (updatesAllowed) "The list comes with ShieldLark's knowledge updates and is checked against ShieldLark's signature before it is used. Until it arrives, "
         else "It comes with knowledge updates, which are part of a paid plan. Without it, ") +
-            "links, files, calls and texts are still checked by Vigil's other protections."
+            "links, files, calls and texts are still checked by ShieldLark's other protections."
 
     /** Where the list came from, then what its entries can do. [strongText] is the number of proven entries, formatted. */
     fun originNote(state: State, strongText: String): String =
-        (if (state == State.SIGNED) "Signed by Vigil's server and checked on this phone. " else "This list came with the app. ") +
-            "$strongText of its entries are proven: only those can raise an alert or block a site by themselves. The rest add supporting evidence to Vigil's other checks."
+        (if (state == State.SIGNED) "Signed by ShieldLark's server and checked on this phone. " else "This list came with the app. ") +
+            "$strongText of its entries are proven: only those can raise an alert or block a site by themselves. The rest add supporting evidence to ShieldLark's other checks."
 
     fun healthLine(packVersion: Int, packEntries: Int, recorded: Int, updatesAllowed: Boolean): String {
         val entries = if (packEntries == 1) "1 entry" else "${"%,d".format(packEntries)} entries"

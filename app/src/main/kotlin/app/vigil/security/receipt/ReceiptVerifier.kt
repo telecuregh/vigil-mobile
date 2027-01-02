@@ -3,7 +3,6 @@ package app.vigil.security.receipt
 import android.graphics.Bitmap
 import app.vigil.security.ml.Canon
 import app.vigil.security.ml.ScamWorld
-import app.vigil.security.ml.AfricaMoney
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Color
@@ -143,19 +142,14 @@ object ReceiptVerifier {
         val findings = ela.findings + tmpl.findings + textLayer.findings + meta.findings
 
         val evaluated = layers.filter { it.evaluated }
-        val critical = findings.count { it.severity >= 0.8f }
-        val failed = evaluated.count { !it.passed }
         val avg = if (evaluated.isEmpty()) 0.5f else evaluated.map { it.confidence }.average().toFloat()
-        val maxSev = findings.maxOfOrNull { it.severity } ?: 0f
-
+        // Separate a pressure tactic from evidence of edits. Multiple dates or repeated text
+        // do not establish image forgery. No on-device check can confirm settlement.
         val authenticity = when {
-            evaluated.isEmpty() -> Authenticity.INCONCLUSIVE
-            critical >= 3 || (failed >= 3 && avg < 0.3f) -> Authenticity.FORGED
-            critical >= 2 || (failed >= 2 && avg < 0.45f) -> Authenticity.LIKELY_FORGED
-            failed >= 1 || critical >= 1 || maxSev >= 0.5f || avg < 0.6f -> Authenticity.SUSPICIOUS
-            // Clean, but only ONE check could run: not enough evidence to say anything positive.
-            evaluated.size < 2 -> Authenticity.INCONCLUSIVE
-            else -> Authenticity.AUTHENTIC
+            ela.layer.evaluated && !ela.layer.passed && meta.layer.evaluated && !meta.layer.passed ->
+                Authenticity.LIKELY_FORGED
+            findings.any { it.severity >= 0.5f } -> Authenticity.SUSPICIOUS
+            else -> Authenticity.INCONCLUSIVE
         }
 
         val confidence = when (authenticity) {
@@ -179,7 +173,7 @@ object ReceiptVerifier {
             confidence = confidence, layers = layers, tamperedRegions = ela.regions,
         )
         val fields = tmpl.fields.toMutableMap()
-        if (text != null && "amount" !in fields) AfricaMoney.amount.find(text)?.let { fields["amount"] = it.value }
+        if (text != null && "amount" !in fields) ReceiptSignals.amountIn(text)?.let { fields["amount"] = it }
         return ReceiptVerdict(tmpl.template?.name, authenticity, confidence, findings, recommendation, vr, ela.heatmap, fields)
     }
 
@@ -397,15 +391,32 @@ object ReceiptVerifier {
         return when { read.isEmpty() -> SlashDate.IMPOSSIBLE; read.all { it.isAfter(last) } -> SlashDate.FUTURE; else -> SlashDate.FINE }
     }
 
+    internal fun paymentWarnings(text: String, walletOnly: Boolean = false): List<String> {
+        val sample = text.take(12_000)
+        val plain = Canon.plain(sample)
+        if (walletOnly) {
+            val direct = ScamWorld.walletProofs(plain)
+            if (direct.isNotEmpty() || !ReceiptSignals.needsMoreChecks(plain)) return direct.map { it.text }
+        }
+        return ScamWorld.reason(plain, emptyList())
+            .filter { it.id in setOf("walletfee","walletgoods","walletprompt","reversal","ussdpin","code") }
+            .filterNot { walletOnly && it.id == "code" }
+            .filterNot { it.id == "reversal" && ReceiptSignals.caution(sample) }
+            .distinctBy { it.id }.map { it.text }
+    }
+
+    internal const val VERIFY_PAYMENT = "A sender name, transaction ID or screenshot cannot confirm payment. Check your balance and transaction history in your own wallet or bank app before releasing goods. Do not send money back directly. Use the provider’s official reversal process."
+
     private fun textLayer(text: String?, template: PaymentTemplates.PaymentTemplate?): LayerOut {
         if (text == null) return notRunLayer("Text", NO_TEXT)
         val findings = ArrayList<ReceiptFinding>()
 
         // A scam request can accompany a genuine receipt. It does not establish image forgery.
-        ScamWorld.reason(Canon.plain(text.take(5000)), emptyList())
-            .filter { it.id in setOf("walletfee","walletprompt","reversal","ussdpin","code") }
-            .distinctBy { it.id }
-            .forEach { findings += ReceiptFinding("Payment request", it.text, 0.75f) }
+        paymentWarnings(text).forEach { findings += ReceiptFinding("Payment request", it, 0.75f) }
+        if (ReceiptSignals.unsettled(text)) findings += ReceiptFinding("Payment status",
+            "This message describes a pending, failed or reversed payment. Do not treat it as money received.", 0.3f)
+        if (ReceiptSignals.simulated(text)) findings += ReceiptFinding("Payment status",
+            "The text identifies a sample, simulated or fabricated payment. It is not proof of a deposit.", 0.75f)
 
         // Dates in the future (real clock, full date)
         val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
@@ -530,17 +541,19 @@ object ReceiptVerifier {
         val provider = template?.name ?: "payment"
         val missing = if (notRun.isEmpty()) "" else " Checks that could not run: ${notRun.joinToString(", ") { it.name }}."
         val top = findings.sortedByDescending { it.severity }.take(2).joinToString("; ") { it.description }
+        val requests = findings.filter { it.layer == "Payment request" || it.layer == "Payment status" }
+        if (requests.isNotEmpty()) return requests.joinToString(" ") { it.description } + " " + VERIFY_PAYMENT
         return when (authenticity) {
             Authenticity.FORGED ->
                 "This $provider receipt shows strong signs of tampering. $top. Do NOT release goods or services. Confirm the payment inside your own $provider account or bank statement."
             Authenticity.LIKELY_FORGED ->
                 "This $provider receipt shows several signs of tampering ($top). Verify the transaction in your own $provider app or statement before proceeding; a screenshot is never proof of payment."
             Authenticity.SUSPICIOUS ->
-                "This $provider receipt has suspicious elements ($top). Cross-check the reference and amount in your own account and ask the sender to show the transaction live in their app."
+                "This $provider receipt has suspicious elements ($top). $VERIFY_PAYMENT"
             Authenticity.AUTHENTIC ->
                 "No signs of tampering were found by the checks that ran.$missing That does not prove the payment happened: a convincing fake can be made from scratch. Always confirm the money in your own account."
             Authenticity.INCONCLUSIVE ->
-                "Not enough evidence for a verdict.$missing Try the original file (not a forwarded or re-saved copy) and paste the receipt text. Whatever the result, confirm the payment in your own account before handing over goods."
+                "Payment is unverified.$missing $VERIFY_PAYMENT"
         }
     }
 }

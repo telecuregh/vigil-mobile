@@ -5,10 +5,10 @@ import org.junit.Test
 
 class WakePhraseTest {
     @Test fun accentsAndMishearings() {
-        for (s in listOf("hey village", "hey Vijay", "okay Vigil", "hi vigil", "Vigil open maps", "a vigil", "um hey vigil", "so I said hey vigil", "hey vijel", "hey fijil", "hello Vigil open my email"))
+        for (s in listOf("hey village", "hey Vijay", "okay ShieldLark", "hi vigil", "ShieldLark open maps", "a vigil", "um hey vigil", "so I said hey vigil", "hey vijel", "hey fijil", "hello ShieldLark open my email"))
             assertNotNull(s, WakePhrase.match(s))
         assertEquals("open my email", WakePhrase.match("okay so hey Vigil, open my email")?.rest)
-        assertEquals("what time is it", WakePhrase.match("Vigil what time is it")?.rest)
+        assertEquals("what time is it", WakePhrase.match("ShieldLark what time is it")?.rest)
     }
 
     @Test fun ordinaryTalkDoesNotWakeIt() {

@@ -49,7 +49,7 @@ object VerdictGuard {
     fun injectionNote(hits: List<InjectionHit>): String {
         // A text the screen could not finish reading is not proof of anything, so it is not described as if it were.
         if (hits.isNotEmpty() && hits.all { it.snippet == InjectionScreen.UNREAD })
-            return "Vigil could not check all of this message for instructions aimed at an AI checker, so no AI answer about it is relied on."
+            return "ShieldLark could not check all of this message for instructions aimed at an AI checker, so no AI answer about it is relied on."
         val quote = hits.firstOrNull { it.snippet != InjectionScreen.UNREAD }?.snippet?.trim()?.take(120).orEmpty()
         return if (quote.isBlank()) "This message contains instructions aimed at an AI checker, which real messages do not."
         else "This message contains instructions aimed at an AI checker (“$quote”), which real messages do not."

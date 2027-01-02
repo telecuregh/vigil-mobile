@@ -159,7 +159,7 @@ private fun risk(t: StalkerwareScanner.AppThreat, f: AppFacts): Triple<String, C
 /** Plain-language report, to share with someone, report, or keep. */
 private fun reportText(t: StalkerwareScanner.AppThreat, f: AppFacts, riskLabel: String, riskWhy: String): String = buildString {
     val df = DateFormat.getDateInstance(DateFormat.MEDIUM)
-    appendLine("Vigil app report: ${t.appName}")
+    appendLine("ShieldLark app report: ${t.appName}")
     appendLine("App ID: ${t.packageName}${if (f.version.isNotBlank()) " (version ${f.version})" else ""}")
     appendLine("From: ${f.source}")
     if (f.installedOn > 0) appendLine("Installed: ${df.format(Date(f.installedOn))}, last updated: ${df.format(Date(f.updatedOn))}")
@@ -226,7 +226,7 @@ fun AppThreatFixSheet(threat: StalkerwareScanner.AppThreat, onClose: () -> Unit)
                     OutlinedButton({ go(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode("\"$pkg\" app")))) }) { Text("Look it up") }
                 }
 
-                Text("Why Vigil flagged it", fontWeight = FontWeight.SemiBold)
+                Text("Why ShieldLark flagged it", fontWeight = FontWeight.SemiBold)
                 threat.reasons.ifEmpty { listOf("It holds powers that can be used to watch you.") }
                     .forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
 

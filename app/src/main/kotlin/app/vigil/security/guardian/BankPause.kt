@@ -40,7 +40,7 @@ object BankPause {
         val tags = listOf("bank-pause") + if (d.number.isBlank()) emptyList() else listOf("phone:" + d.number.filter { it.isDigit() })
         if (d.alert) EventLog.add(EventKind.CALL, if (d.strong) Severity.HIGH else Severity.MEDIUM, "Bank app opened during a risky call",
             d.signs.joinToString("\n"), d.number, if (d.strong) 0.9f else 0.5f, tags)
-        else EventLog.add(EventKind.CALL, Severity.INFO, "Vigil paused before a bank app", "You were on a call with a number that is not in your contacts.", d.number, 0f, tags)
+        else EventLog.add(EventKind.CALL, Severity.INFO, "ShieldLark paused before a bank app", "You were on a call with a number that is not in your contacts.", d.number, 0f, tags)
         val i = BankPauseActivity.intent(service, pkg, d)
         BankPauseActivity.shown = false
         runCatching { service.startActivity(i) }
@@ -68,9 +68,9 @@ object BankPause {
         Missing.SWITCHED_OFF -> "Switched off"
         Missing.PLAN -> "Not in your plan"
         Missing.ADVANCED_PROTECTION -> "Android's Advanced Protection does not allow it"
-        Missing.SCREEN_ACCESS -> "Not working: Vigil is off in Android's Accessibility settings"
-        Missing.PHONE -> "Not working: Vigil needs the Phone permission to know when you're on a call"
-        Missing.CALL_LOG -> "Not working: Vigil needs the Call logs permission to see who is calling"
-        Missing.CONTACTS -> "Not working: Vigil needs the Contacts permission to know who you know"
+        Missing.SCREEN_ACCESS -> "Not working: ShieldLark is off in Android's Accessibility settings"
+        Missing.PHONE -> "Not working: ShieldLark needs the Phone permission to know when you're on a call"
+        Missing.CALL_LOG -> "Not working: ShieldLark needs the Call logs permission to see who is calling"
+        Missing.CONTACTS -> "Not working: ShieldLark needs the Contacts permission to know who you know"
     }
 }

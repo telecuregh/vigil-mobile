@@ -63,6 +63,7 @@ class BankPauseActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // A remote-control app must not see or cover this screen. Touches are never filtered: the buttons must always work.
+        app.vigil.security.overlay.ObscuredGesture.attach(this) { true }
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT >= 31) runCatching { window.setHideOverlayWindows(true) }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = goHome() })
@@ -97,7 +98,7 @@ class BankPauseActivity : ComponentActivity() {
         val ended = PhoneReader.has(this, Manifest.permission.ANSWER_PHONE_CALLS) && runCatching { tm.endCall() }.getOrDefault(false)
         if (ended) return "Call ended. If they call back, don't answer."
         runCatching { tm.showInCallScreen(false) }
-        return "Vigil can't end this call for you. Hang up in your phone app."
+        return "ShieldLark can't end this call for you. Hang up in your phone app."
     }
 
     private fun dial(number: String?) {
@@ -119,7 +120,7 @@ private fun PauseScreen(
 ) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(if (alert) "Vigil warning" else "Vigil pause", style = MaterialTheme.typography.titleSmall, color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+            Text(if (alert) "ShieldLark warning" else "ShieldLark pause", style = MaterialTheme.typography.titleSmall, color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             Text(PauseRules.title(alert, strong), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             Text(if (live) "$caller." else "The call has ended.", style = MaterialTheme.typography.titleMedium)
             signs.forEach { Bullet(it, MaterialTheme.colorScheme.error) }

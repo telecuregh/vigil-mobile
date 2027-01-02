@@ -33,7 +33,7 @@ class StoryEngineTest {
 
     @Test fun remoteAccessScam_aFlaggedCallThenARemoteControlAppAndAccessibility() {
         val p = Phone()
-        p.flaggedCall(0.0, SCAMMER, severity = MEDIUM, reason = "Reported by other Vigil users as possibly spam")
+        p.flaggedCall(0.0, SCAMMER, severity = MEDIUM, reason = "Reported by other ShieldLark users as possibly spam")
         assertEquals("A call on its own is only watched", StoryState.FORMING, p.only().state)
         assertEquals(StoryPatterns.REMOTE_ACCESS.id, p.only().forming)
         assertTrue(p.alerts.isEmpty())
@@ -98,7 +98,7 @@ class StoryEngineTest {
         assertTrue(s.actions.any { it.route == "payment" })
 
         // A second, separate occurrence: a call from the same number ten minutes later.
-        p.flaggedCall(10.0, "+12025550144", severity = MEDIUM, reason = "Reported by other Vigil users as possibly spam")
+        p.flaggedCall(10.0, "+12025550144", severity = MEDIUM, reason = "Reported by other ShieldLark users as possibly spam")
         assertActive(p.only(), StoryPatterns.IMPERSONATION)
         assertEquals(1, p.alerts.size)
         p.syntheticVoice(11.0)
@@ -593,7 +593,7 @@ class StoryEngineTest {
 
     @Test fun eachAlertLevelIsRaisedOnce() {
         val p = Phone()
-        p.flaggedCall(0.0, SCAMMER, severity = MEDIUM, reason = "Reported by other Vigil users as possibly spam")
+        p.flaggedCall(0.0, SCAMMER, severity = MEDIUM, reason = "Reported by other ShieldLark users as possibly spam")
         p.drift(5.0, "install_sources", pkg = "com.android.chrome", severity = HIGH, title = "Chrome may now install apps")
         assertEquals(listOf(1), p.alerts.map { it.band })
         p.flaggedCall(6.0, SCAMMER, severity = MEDIUM, reason = "3 calls in the last hour")   // more of the same: no new alert

@@ -535,6 +535,7 @@ object BluetoothTracker {
             .build()
         // Scan for all BLE devices: we classify them ourselves
         return try {
+            _lastError.value = null
             s.startScan(null, settings, scanCallback)
             true
         } catch (e: SecurityException) {

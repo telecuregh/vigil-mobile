@@ -44,6 +44,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
+import app.vigil.security.family.FamilySync
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -215,7 +216,7 @@ fun FamilyLocationScreen() {
                 geofences = geofences,
                 members = members,
                 onAdd = { showAddGeofence = true },
-                onRemove = { g -> FamilyLocationStore.removeGeofence(g.id); Thread { app.vigil.security.family.FamilySync.deleteGeofence(g) }.start() },
+                onRemove = { g -> FamilyLocationStore.removeGeofence(g.id) },
                 onToggle = { g, enabled ->
                     FamilyLocationStore.updateGeofence(g.copy(enabled = enabled))
                 },
@@ -237,7 +238,6 @@ fun FamilyLocationScreen() {
             onAdd = { name, lat, lng, radius, icon ->
                 val g = Geofence(name = name, latitude = lat, longitude = lng, radiusMeters = radius, icon = icon)
                 FamilyLocationStore.addGeofence(g)
-                Thread { app.vigil.security.family.FamilySync.pushGeofence(g) }.start()
                 showAddGeofence = false
             }
         )
@@ -260,7 +260,7 @@ fun FamilyLocationScreen() {
                         modifier = Modifier.fillMaxWidth())
                     Text(
                         if (Prefs.orgToken.isNotBlank()) "Your family will see you by this name on their map, where you are, and can open your live location. You can stop at any time; a notification shows while sharing is on."
-                        else "This phone isn't connected to a Vigil family yet, so your position stays on this phone. Join or create a family in Family to share with them.",
+                        else "This phone isn't connected to a ShieldLark family yet, so your position stays on this phone. Join or create a family in Family to share with them.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -279,7 +279,7 @@ fun FamilyLocationScreen() {
         AlertDialog(
             onDismissRequest = { showBgAsk = false },
             title = { Text("Keep sharing in the background?") },
-            text = { Text("Sharing is running now. To let it recover after Android restarts it while Vigil is closed, allow location access \"all the time\" on the next screen. Skip this if you only want sharing while Vigil is open.") },
+            text = { Text("Sharing is running now. To let it recover after Android restarts it while ShieldLark is closed, allow location access \"all the time\" on the next screen. Skip this if you only want sharing while ShieldLark is open.") },
             confirmButton = { TextButton(onClick = {
                 showBgAsk = false
                 runCatching { bgLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
@@ -623,7 +623,7 @@ private fun FamilyTab(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Share My Location", fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (isSharing) "Recording your location on this phone" + (if (Prefs.orgToken.isNotBlank()) " and sending it to your Vigil console" else " (local only)")
+                            if (isSharing) "Recording your location on this phone" + (if (Prefs.orgToken.isNotBlank()) " and sending it to your ShieldLark console" else " (local only)")
                             else "Location sharing is off",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -659,7 +659,7 @@ private fun FamilyTab(
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Emergency SOS", color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text("Texts your location to your SOS contacts and members with a phone number",
+                        Text("Texts your chosen SOS contacts and consenting contacts you added here",
                             color = Color.White, fontSize = 14.sp)
                     }
                     IconButton(onClick = onSosSettings) {
@@ -710,8 +710,7 @@ private fun FamilyTab(
 
         item {
             Text(
-                "Members here are contacts: they receive your SOS texts and can be chosen for safe zones. Another person's live position is not " +
-                    "delivered to this phone (the Vigil console has no feed for it), so only your own track appears on the map.",
+                "Map sharing alone never adds an SOS recipient. Choose emergency contacts on the SOS screen.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -884,7 +883,10 @@ private fun MemberDetailView(
             // Consent
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.toggleRow(member.sharingConsent) { FamilyLocationStore.updateMember(member.copy(sharingConsent = it)) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (member.id.startsWith("dev-")) {
+                        Text("Map contact only. Add their number in SOS if you want them to receive emergency texts.")
+                        OutlinedButton({ app.vigil.security.ui.EventNav.request.value = "sos" }) { Text("SOS contacts") }
+                    } else Row(Modifier.toggleRow(member.sharingConsent) { FamilyLocationStore.updateMember(member.copy(sharingConsent = it)) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(if (member.isSelf) "I agree to share my location" else "${member.name} agreed to be a contact", fontWeight = FontWeight.SemiBold)
                             Text(
@@ -900,7 +902,7 @@ private fun MemberDetailView(
             if (!member.isSelf) {
                 item {
                     OutlinedButton(onClick = {
-                        val body = "Hi ${member.name}, I'd like to share locations with you using Vigil. Reply if you agree."
+                        val body = "Hi ${member.name}, I'd like to share locations with you using ShieldLark. Reply if you agree."
                         runCatching {
                             ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(member.phone)}")).putExtra("sms_body", body))
                         }.onFailure { Toast.makeText(ctx, tr("No messaging app available"), Toast.LENGTH_SHORT).show() }
@@ -1022,6 +1024,11 @@ private fun GeofenceTab(
             }
         }
 
+        item {
+            Text("New zones stay on this phone. Switches and deletion below affect local alerts only. Manage shared copies separately.",
+                style = MaterialTheme.typography.bodySmall)
+            if (Prefs.orgToken.isNotBlank()) SharedZones(geofences)
+        }
         if (geofences.isEmpty()) {
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -1067,7 +1074,7 @@ private fun GeofenceTab(
                                 fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                         }
                     }
-                    Switch(checked = fence.enabled, onCheckedChange = { onToggle(fence, it) }, modifier = Modifier.spoken("Alerts for ${fence.name}"))
+                    Switch(checked = fence.enabled, onCheckedChange = { onToggle(fence, it) }, modifier = Modifier.spoken("Local alerts for ${fence.name}"))
                     IconButton(onClick = { onRemove(fence) }) {
                         Icon(Icons.Filled.Delete, "Delete ${fence.name}", tint = Color(0xFFE53935).readable(), modifier = Modifier.size(20.dp))
                     }
@@ -1164,7 +1171,7 @@ private fun AddMemberDialog(onDismiss: () -> Unit, onAdd: (String, String, Boole
                 )
                 Row(modifier = Modifier.toggleRow(consent, role = Role.Checkbox) { consent = it }, verticalAlignment = Alignment.Top) {
                     Checkbox(checked = consent, onCheckedChange = null, modifier = Modifier.padding(14.dp))
-                    Text("This person has agreed to be a Vigil contact (SOS texts and safe zones). You can ask them from their profile.",
+                    Text("This person has agreed to be a ShieldLark contact (SOS texts and safe zones). You can ask them from their profile.",
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
                 }
             }
@@ -1264,11 +1271,7 @@ private fun AddGeofenceDialog(
 private fun SosSettingsDialog(onDismiss: () -> Unit) {
     var message by remember { mutableStateOf(Prefs.sosMessage) }
     val ctx = LocalContext.current
-    var autoCall by remember { mutableStateOf(FamilySosManager.autoCall911(ctx)) }
     var recordAudio by remember { mutableStateOf(FamilySosManager.recordAudio(ctx)) }
-    val callPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (!ok) Toast.makeText(ctx, tr("Without the call permission SOS opens the dialer and you tap Call"), Toast.LENGTH_LONG).show()
-    }
     val smsMicPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
     AlertDialog(
@@ -1281,18 +1284,8 @@ private fun SosSettingsDialog(onDismiss: () -> Unit) {
                     label = { Text("Emergency message") },
                     modifier = Modifier.fillMaxWidth(), maxLines = 3,
                 )
-                Row(modifier = Modifier.toggleRow(autoCall) {
-                        autoCall = it
-                        if (it && ContextCompat.checkSelfPermission(ctx, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) callPerm.launch(Manifest.permission.CALL_PHONE)
-                    }, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Auto-call 911", fontWeight = FontWeight.Medium)
-                        Text("Places the call straight away (US 911). Needs the phone permission; otherwise the dialer opens.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Switch(checked = autoCall, onCheckedChange = null)
-                }
+                Text("Sends a text to your contacts. Emergency services are not called.",
+                    style = MaterialTheme.typography.bodySmall)
                 Row(modifier = Modifier.toggleRow(recordAudio) {
                         recordAudio = it
                         if (it && ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) smsMicPerm.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
@@ -1311,7 +1304,6 @@ private fun SosSettingsDialog(onDismiss: () -> Unit) {
         confirmButton = {
             Button(onClick = {
                 Prefs.sosMessage = message
-                FamilySosManager.setAutoCall911(ctx, autoCall)
                 FamilySosManager.setRecordAudio(ctx, recordAudio)
                 // The SOS text needs SMS permission; ask now rather than failing in an emergency.
                 if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED)
@@ -1431,4 +1423,56 @@ private fun ensureSelfMember(ctx: Context) {
             isSelf = true,
         )
     )
+}
+
+/** A shared copy belongs to a specific household. Always read authoritative IDs before changing it. */
+@Composable
+private fun SharedZones(local: List<Geofence>) {
+    val scope = rememberCoroutineScope()
+    var families by remember { mutableStateOf<List<FamilySync.Audience>?>(null) }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var question by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    fun refresh(action: (() -> Unit)? = null) {
+        if (busy) return
+        busy = true
+        families = null
+        message = "Checking shared zones…"
+        scope.launch {
+            try {
+                families = withContext(Dispatchers.IO) { action?.invoke(); FamilySync.audiences() }
+                message = if (families.isNullOrEmpty()) "No family groups you manage." else "Shared zones are up to date."
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) { message = "Could not verify shared zones. Refresh to check before trying again." }
+            finally { busy = false }
+        }
+    }
+    OutlinedButton({ refresh() }, enabled = !busy) { Text("Manage shared zones") }
+    if (message.isNotBlank()) Text(message, Modifier.announced(), style = MaterialTheme.typography.bodySmall)
+    for (family in families.orEmpty()) {
+        Text(family.name+" · #"+family.id, fontWeight = FontWeight.Bold)
+        for (zone in family.zones) {
+            val id = zone.id
+            val name = zone.description
+            TextButton({
+                question = "Stop alerts and remove $name (#$id) for everyone in "+family.name+"?" to {
+                    FamilySync.unpublish(family.id, id)
+                }
+            }) { Text("Stop sharing $name (#$id)") }
+        }
+        for (g in local.filter { zone -> family.zones.none { it.matches(zone) } }) {
+            val description = g.name+" · "+g.latitude+", "+g.longitude+" · "+g.radiusMeters.toInt().coerceAtLeast(50)+" m"
+            TextButton({
+                question = "Share the name, coordinates and radius of "+description+" with everyone in "+family.name+" (#"+family.id+")? Shared alerts continue until removed here." to {
+                    FamilySync.publish(family.id, g)
+                    Unit
+                }
+            }) { Text("Share "+description+" with "+family.name) }
+        }
+    }
+    question?.let { (text, action) ->
+        AlertDialog(onDismissRequest = { question = null }, title = { Text("Shared zone") }, text = { Text(text) },
+            confirmButton = { TextButton({ question = null; refresh(action) }) { Text("Confirm") } },
+            dismissButton = { TextButton({ question = null }) { Text("Cancel") } })
+    }
 }

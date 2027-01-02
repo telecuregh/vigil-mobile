@@ -46,15 +46,15 @@ private val RED: Color @Composable @ReadOnlyComposable get() = Color(0xFFC62828)
 @Composable
 fun FileVerdictCard(v: FileScanner.Verdict, onDelete: (() -> Unit)? = null) {
     val ctx = LocalContext.current
-    val color = when { v.level == FileScanner.Level.DANGEROUS -> RED; v.level == FileScanner.Level.SUSPICIOUS || v.weakReport -> AMBER; else -> GREEN }
+    val color = when { v.level == FileScanner.Level.DANGEROUS -> RED; v.level == FileScanner.Level.SUSPICIOUS || v.weakReport || v.partial -> AMBER; else -> GREEN }
     Surface(color = color.copy(alpha = 0.10f), shape = MaterialTheme.shapes.medium) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(when { v.level == FileScanner.Level.DANGEROUS -> "⚠ Dangerous"; v.level == FileScanner.Level.SUSPICIOUS -> "Be careful"; v.weakReport -> "No proof of a threat, but read this first"; else -> "No threats found" },
+            Text(when { v.level == FileScanner.Level.DANGEROUS -> "⚠ Dangerous"; v.level == FileScanner.Level.SUSPICIOUS -> "Be careful"; v.partial -> "Scan incomplete"; v.weakReport -> "No proof of a threat, but read this first"; else -> "No threat detected by the completed checks" },
                 color = color, fontWeight = FontWeight.Bold)
             Text(raw(v.name.substringAfterLast('/')), fontWeight = FontWeight.Medium)
             Text("${v.type} · ${"%.1f".format(v.size / 1_048_576.0)} MB", style = MaterialTheme.typography.bodySmall)
             v.findings.forEach { Text("• ${it.text}", style = MaterialTheme.typography.bodySmall) }
-            if (v.level == FileScanner.Level.CLEAN) Text("Checked for disguised programs, macros, auto-run scripts, hidden files inside pictures, dangerous links and scam content. Finding nothing is not proof that a file is safe.",
+            if (v.level == FileScanner.Level.CLEAN && !v.partial) Text("Checked for disguised programs, macros, auto-run scripts, hidden files inside pictures, dangerous links and scam content. Finding nothing is not proof that a file is safe.",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (v.level != FileScanner.Level.CLEAN) {
                 Text(if (v.level == FileScanner.Level.DANGEROUS) "Don't open it. Delete it, and don't forward it to anyone." else "Only open it if you were expecting it from someone you know.",
@@ -63,7 +63,7 @@ fun FileVerdictCard(v: FileScanner.Verdict, onDelete: (() -> Unit)? = null) {
                     onDelete?.let { Button(it, colors = ButtonDefaults.buttonColors(containerColor = RED)) { Text("Delete file") } }
                     OutlinedButton({
                         runCatching { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(Intent.EXTRA_TEXT, "Vigil file report\n${v.name}\n${v.type}, SHA-256 ${v.sha256}\n${v.summary}\n" + v.findings.joinToString("\n") { "- ${it.text}" }), tr("Share report")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            .putExtra(Intent.EXTRA_TEXT, "ShieldLark file report\n${v.name}\n${v.type}, SHA-256 ${v.sha256}\n${v.summary}\n" + v.findings.joinToString("\n") { "- ${it.text}" }), tr("Share report")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }) { Text("Share report") }
                 }
             }
@@ -71,13 +71,12 @@ fun FileVerdictCard(v: FileScanner.Verdict, onDelete: (() -> Unit)? = null) {
     }
 }
 
-/** Deletes a scanned file: a real path (watched folders) or a document the user picked. */
-private fun deleteTarget(ctx: android.content.Context, path: String?, uri: Uri?): Boolean = runCatching {
-    when {
-        path != null -> java.io.File(path).delete()
-        uri != null -> android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri)
-        else -> false
-    }
+/** Only the original document can be removed. Never turn a provider display name into a path. */
+private fun deletePicked(ctx: android.content.Context, uri: Uri, verdict: FileScanner.Verdict): Boolean = runCatching {
+    if (uri.scheme != "content" || verdict.sha256.isBlank() ||
+        !android.provider.DocumentsContract.isDocumentUri(ctx, uri)) return false
+    val digest = ctx.contentResolver.openInputStream(uri)?.use { app.vigil.security.files.FileHash.sha256(it) }
+    digest == verdict.sha256 && android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri)
 }.getOrDefault(false)
 
 @Composable
@@ -85,19 +84,20 @@ fun FileScanScreen() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf<String?>(null) }
+    var session by remember { mutableStateOf<DownloadWatcher.FolderScan?>(null) }
+    var confirm by remember { mutableStateOf<Pair<FileScanner.Verdict, Uri>?>(null) }
     var picked by remember { mutableStateOf<Pair<FileScanner.Verdict, Uri>?>(null) }
     var msg by remember { mutableStateOf<String?>(null) }
     val recent by DownloadWatcher.recent.collectAsState()
     var access by remember { mutableStateOf(DownloadWatcher.hasAccess()) }
-    val gate = app.vigil.security.guardian.rememberProtectionGate()
-    var watch by remember { mutableStateOf(Prefs.fileWatch) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
-        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) { access = DownloadWatcher.hasAccess(); if (access && watch) DownloadWatcher.start(ctx) } }
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) { access = DownloadWatcher.hasAccess(); DownloadWatcher.start(ctx) } }
         owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
     }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        picked = null; confirm = null
         busy = "Scanning…"; msg = null
         scope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { FileScanner.scan(ctx, uri) } }
@@ -107,53 +107,62 @@ fun FileScanScreen() {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("File & document scanner", modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        ToolHeading("File & document scanner", FeatureSetup.FILES)
         SectionCard("Scan a file") {
-            Text("PDF, Word, Excel, PowerPoint, pictures, ZIP files, apps and more. Vigil looks inside for hidden programs, macros, auto-run scripts and scam content. The file never leaves your phone; only its fingerprint is checked against known-malware lists.",
-                style = MaterialTheme.typography.bodySmall)
+            Text("Check documents, photos, archives and apps. A scan can miss threats, especially in programs and encrypted archives.", style = MaterialTheme.typography.bodySmall)
             Button({ pick.launch(arrayOf("*/*")) }, enabled = busy == null, modifier = Modifier.fillMaxWidth()) { Text("Choose a file to scan") }
-            Text("Tip: you can also share any file to Vigil, or open an attachment with \"Scan with Vigil\".", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        busy?.let { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(it, style = MaterialTheme.typography.bodySmall) } }
-        msg?.let { Text(it, modifier = Modifier.announced(), color = MaterialTheme.colorScheme.error) }
-        picked?.let { (v, uri) -> FileVerdictCard(v, onDelete = { if (deleteTarget(ctx, null, uri)) { msg = "Deleted."; picked = null } else msg = "Couldn't delete it here. Delete it in your Files app." }) }
-
-        if (DownloadWatcher.supported()) SectionCard("Check downloads automatically") {
-            Text("Every new file in Downloads, Documents and WhatsApp/Telegram documents is checked the moment it finishes saving. You only hear from Vigil if something is wrong.",
-                style = MaterialTheme.typography.bodySmall)
-            if (!access) {
-                Text("Needs Android's \"All files access\" so Vigil can read new files.", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-                Button({ runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { ctx.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Allow file access") }
-            } else {
-                Row(modifier = Modifier.toggleRow(watch) { gate.change(app.vigil.security.guardian.GateItem.DOWNLOADS, it) { v -> watch = v; Prefs.fileWatch = v; if (v) DownloadWatcher.start(ctx) else DownloadWatcher.stop() } }.spoken("Check downloads automatically"), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (watch) "On" else "Off", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                    Switch(checked = watch, onCheckedChange = null)
-                }
+            if (DownloadWatcher.supported() && access) {
                 OutlinedButton({
                     busy = "Starting…"
                     scope.launch {
-                        val res = withContext(Dispatchers.IO) { DownloadWatcher.scanFolders(ctx) { p -> busy = p } }
-                        busy = null
-                        val bad = res.count { it.level != FileScanner.Level.CLEAN }
-                        msg = if (bad == 0) "Checked ${res.size} files from the last 30 days. No threats found." else "Checked ${res.size} files. $bad need your attention (below)."
+                        try {
+                            session = null
+                            msg = null
+                            session = withContext(Dispatchers.IO) { DownloadWatcher.scanFolders(ctx) { p -> busy = p } }
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (_: Exception) { msg = "Scan interrupted. Some files could not be checked." }
+                        finally { busy = null }
                     }
                 }, enabled = busy == null) { Text("Scan my downloads now") }
+            }
+            else if (DownloadWatcher.supported()) TextButton(FeatureSetup.FILES::open) { Text("Download settings") }
+        }
+        busy?.let { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(it, style = MaterialTheme.typography.bodySmall) } }
+        msg?.let { Text(it, modifier = Modifier.announced(), color = MaterialTheme.colorScheme.error) }
+        picked?.let { (v, uri) ->
+            FileVerdictCard(v, onDelete = if (busy == null && uri.scheme == "content" && v.sha256.isNotBlank() &&
+                android.provider.DocumentsContract.isDocumentUri(ctx, uri)) ({ confirm = v to uri }) else null)
+        }
+        confirm?.let { (verdict, uri) ->
+            AlertDialog(onDismissRequest = { confirm = null }, title = { Text("Delete this document?") },
+                text = { Text(verdict.name+"\nOnly the document you chose will be checked again and deleted.") },
+                dismissButton = { TextButton({ confirm = null }) { Text("Cancel") } },
+                confirmButton = { TextButton({
+                    confirm = null
+                    busy = "Checking file identity…"
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) { deletePicked(ctx, uri, verdict) }
+                        if (ok) { picked = null; DownloadWatcher.recent.value = DownloadWatcher.recent.value - verdict }
+                        msg = if (ok) "Deleted." else "File changed or cannot be removed. Choose it again in Files."
+                        busy = null
+                    }
+                }) { Text("Delete") } })
+        }
+        session?.let { scan ->
+            Text(scan.summary, Modifier.announced())
+            if (scan.deferred > 0) Text("The 500 most recent files were attempted. Choose an older file to check it separately.")
+            if (scan.review.isNotEmpty()) {
+                var page by remember(scan) { mutableStateOf(0) }
+                scan.review.drop(page * 10).take(10).forEach { FileVerdictCard(it) }
+                Row {
+                    TextButton({ page-- }, enabled = page > 0) { Text("Previous") }
+                    TextButton({ page++ }, enabled = (page+1)*10 < scan.review.size) { Text("Next") }
+                }
             }
         }
 
         SectionCard("Apps from outside a store") {
             val status by app.vigil.security.files.AppWatch.status.collectAsState()
-            var online by remember { mutableStateOf(app.vigil.security.files.AppWatch.onlineLookup(ctx)) }
-            Text("After each install and once a day, Vigil takes a fingerprint of every app that did not come from an app store and compares it with the threat list on this phone.",
-                style = MaterialTheme.typography.bodySmall)
-            Row(modifier = Modifier.toggleRow(online) { online = it; app.vigil.security.files.AppWatch.setOnlineLookup(ctx, it) }, verticalAlignment = Alignment.CenterVertically) {
-                Text("Also check with Vigil's server", Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                Switch(checked = online, onCheckedChange = null)
-            }
-            Text("The server knows more harmful apps. It receives the fingerprints of those apps, which can show which apps are on this phone. It does not receive the apps themselves.",
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Vigil also looks at what each app you added is built to do. You can check all of them at any time.", style = MaterialTheme.typography.bodySmall)
             OutlinedButton({ app.vigil.security.ui.EventNav.request.value = "app_check" }) { Text("Check visible apps") }
             val s = status
             Text(when {
@@ -167,13 +176,11 @@ fun FileScanScreen() {
 
         if (recent.isNotEmpty()) {
             Text("Recent results", fontWeight = FontWeight.SemiBold)
+            Text("To remove a file, choose it again for a fresh check.", style = MaterialTheme.typography.bodySmall)
             val sorted = recent.sortedByDescending { it.level.ordinal }
             sorted.take(30).forEach { v ->
-                val full = if (v.name.startsWith("/")) v.name else android.os.Environment.getExternalStorageDirectory().absolutePath + "/" + v.name
-                if (v.level == FileScanner.Level.CLEAN && !v.weakReport) Text("✓ ${v.name.substringAfterLast('/')}", style = MaterialTheme.typography.bodySmall, color = GREEN)
-                else FileVerdictCard(v, onDelete = if (java.io.File(full).exists()) ({
-                    if (deleteTarget(ctx, full, null)) { DownloadWatcher.recent.value = DownloadWatcher.recent.value - v; msg = "Deleted ${v.name.substringAfterLast('/')}." } else msg = "Couldn't delete it."
-                }) else null)
+                if (v.level == FileScanner.Level.CLEAN && !v.weakReport && !v.partial) Text("✓ "+v.name.substringAfterLast('/'), style = MaterialTheme.typography.bodySmall)
+                else FileVerdictCard(v)
             }
         }
     }
@@ -200,7 +207,7 @@ class ScanFileActivity : ComponentActivity() {
                             .onSuccess { v = it; DownloadWatcher.record(this@ScanFileActivity, it, notify = false) }.onFailure { err = "Couldn't read that file: ${it.message}" }
                     }
                     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text("Vigil file check", modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("ShieldLark file check", modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         when {
                             err != null -> Text(err!!, color = MaterialTheme.colorScheme.error)
                             v == null -> Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)); Text("Scanning…") }
@@ -210,6 +217,47 @@ class ScanFileActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun FileSetup() {
+    val ctx = LocalContext.current
+    var access by remember { mutableStateOf(DownloadWatcher.hasAccess()) }
+    val gate = app.vigil.security.guardian.rememberProtectionGate()
+    var watch by remember { mutableStateOf(Prefs.fileWatch) }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) { access = DownloadWatcher.hasAccess(); if (access && watch) DownloadWatcher.start(ctx) } }
+        owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
+    }
+    SetupOptions {
+        if (DownloadWatcher.supported()) SectionCard("Check downloads automatically") {
+            Text("ShieldLark checks saved files in monitored Downloads, Documents and messaging folders. Files kept inside other apps may be out of reach.",
+                style = MaterialTheme.typography.bodySmall)
+            if (!access) {
+                Text("Needs Android's \"All files access\" so ShieldLark can read new files.", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                Button({ runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { ctx.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Allow file access") }
+            } else {
+                Row(modifier = Modifier.toggleRow(watch) { gate.change(app.vigil.security.guardian.GateItem.DOWNLOADS, it) { v -> watch = v; Prefs.fileWatch = v; if (v) DownloadWatcher.start(ctx) else DownloadWatcher.stop() } }.spoken("Check downloads automatically"), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (watch) "On" else "Off", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    Switch(checked = watch, onCheckedChange = null)
+                }
+            }
+        }
+
+        SectionCard("Apps from outside a store") {
+            var online by remember { mutableStateOf(app.vigil.security.files.AppWatch.onlineLookup(ctx)) }
+            Text("After each install and once a day, ShieldLark takes a fingerprint of every app that did not come from an app store and compares it with the threat list on this phone.",
+                style = MaterialTheme.typography.bodySmall)
+            Row(modifier = Modifier.toggleRow(online) { online = it; app.vigil.security.files.AppWatch.setOnlineLookup(ctx, it) }, verticalAlignment = Alignment.CenterVertically) {
+                Text("Also check with ShieldLark's server", Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                Switch(checked = online, onCheckedChange = null)
+            }
+            Text("The server knows more harmful apps. It receives the fingerprints of those apps, which can show which apps are on this phone. It does not receive the apps themselves.",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -16,6 +16,8 @@ object Prefs {
     /** Caregiver mode: this person agrees to share scam alerts (never message content) with their family. */
     var caregiverShare: Boolean get() = sp.getBoolean("caregiver_share", false); set(v) = sp.edit { putBoolean("caregiver_share", v) }
     var caregiverLastAlertTs: Long get() = sp.getLong("caregiver_last_ts", 0L); set(v) = sp.edit { putLong("caregiver_last_ts", v) }
+    /** Only drives that started after this explicit choice are eligible. Off by default. */
+    var shareDrivesSince: Long get() = sp.getLong("drive_share_since", 0L); set(v) = sp.edit { putLong("drive_share_since", v) }
     var driveDetection: Boolean get() = sp.getBoolean("drive_detection", false); set(v) = sp.edit { putBoolean("drive_detection", v) }
     var trackerWatch: Boolean get() = sp.getBoolean("tracker_watch", false); set(v) = sp.edit { putBoolean("tracker_watch", v) }
     var cellGuard: Boolean get() = sp.getBoolean("cell_guard", false); set(v) = sp.edit { putBoolean("cell_guard", v) }
@@ -27,11 +29,21 @@ object Prefs {
     var notifScreening: Boolean get() = sp.getBoolean("notif_screening", true); set(v) = sp.edit { putBoolean("notif_screening", v) }
     var autoRejectHighRisk: Boolean get() = sp.getBoolean("auto_reject", false); set(v) = sp.edit { putBoolean("auto_reject", v) }
     var overlayGuard: Boolean get() = sp.getBoolean("overlay_guard", true); set(v) = sp.edit { putBoolean("overlay_guard", v) }
+    /** Applies only to additional provider attachment requests during mailbox screening. */
+    var mailAttachmentDownloads: Boolean
+        get() = ::sp.isInitialized && sp.getBoolean("mail_attachment_downloads", false)
+        set(value) = sp.edit { putBoolean("mail_attachment_downloads", value) }
+
     /** Reads the email the user has open in a mail app (on screen, on the phone) and checks it for scams. No login needed. */
     /** Remember the emails of connected mailboxes on this phone, sealed, so Vigil can answer from all of them. */
     var mailMemory: Boolean get() = sp.getBoolean("mail_memory", true); set(v) = sp.edit { putBoolean("mail_memory", v) }
-    /** Ask Vigil's server how old an unfamiliar sender's domain is. Only the domain name is sent. */
-    var senderLookup: Boolean get() = sp.getBoolean("sender_lookup", app.vigil.security.edition.Edition.FULL); set(v) = sp.edit { putBoolean("sender_lookup", v) }
+    /** Registration and public reports for unfamiliar domains. */
+    var senderLookup: Boolean
+        get() = sp.getBoolean("sender_lookup", app.vigil.security.edition.Edition.FULL)
+        set(v) {
+            sp.edit { putBoolean("sender_lookup", v) }
+            if (!v) app.vigil.security.ml.SiteFacts.clear()
+        }
     var emailScreenScan: Boolean get() = sp.getBoolean("email_screen_scan", true); set(v) = sp.edit { putBoolean("email_screen_scan", v) }
     var linkScanOnScreen: Boolean get() = sp.getBoolean("link_scan_screen", true); set(v) = sp.edit { putBoolean("link_scan_screen", v) }
     var watchOtherApps: Boolean get() = sp.getBoolean("watch_other_apps", false); set(v) = sp.edit { putBoolean("watch_other_apps", v) }
@@ -116,7 +128,7 @@ object Prefs {
     var aiWatchesScans: Boolean get() = sp.getBoolean("ai_watches_scans", true); set(v) = sp.edit { putBoolean("ai_watches_scans", v) }
     var aiScamCloud: Boolean get() = false; set(v) = sp.edit { putBoolean("ai_scam_cloud", false) }
     var familyDisplayName: String get() = sp.getString("family_display_name", "") ?: ""; set(v) = sp.edit { putString("family_display_name", v) }
-    var familyLocationSharing: Boolean get() = sp.getBoolean("family_location", false); set(v) = sp.edit { putBoolean("family_location", v) }
+    var familyLocationSharing: Boolean get() = sp.getBoolean("family_location", false); set(v) = sp.edit { putBoolean("family_location", v); if (!v) remove("drive_share_since") }
 
     // Deep-link enrollment pre-fill: cleared immediately after OrganizationScreen reads them
     var pendingEnrollCode: String get() = sp.getString("pending_enroll_code", "") ?: ""; set(v) = sp.edit { putString("pending_enroll_code", v) }

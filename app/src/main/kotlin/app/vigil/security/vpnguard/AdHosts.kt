@@ -67,7 +67,7 @@ class AdHosts private constructor(private val hosts: Set<String>) {
 enum class BlockReason(val label: String) {
     PARENTAL("Parental controls"),
     PERSON("On your block list"),
-    THREAT_LIST("Malicious: on Vigil's signed threat list"),
+    THREAT_LIST("Malicious: on ShieldLark's signed threat list"),
     PHISHING("Malicious: on a live phishing list"),
     ADS("Ad or tracker"),
 }

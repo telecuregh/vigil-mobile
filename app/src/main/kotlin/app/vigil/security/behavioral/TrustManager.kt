@@ -172,7 +172,7 @@ object TrustManager {
         }
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(tr("Verify it's you"))
-            .setSubtitle(tr("Vigil noticed unfamiliar touch or typing behavior"))
+            .setSubtitle(tr("ShieldLark noticed unfamiliar touch or typing behavior"))
             .setAllowedAuthenticators(allowed)
             .build()
         BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback).authenticate(info)
@@ -292,7 +292,7 @@ object TrustManager {
         mainHandler.post { onShowChallenge?.invoke() }
         runCatching {
             Notifier.alert(ctx, "Verify it's you",
-                "Vigil does not recognize how this phone is being used. Open Vigil and verify with your fingerprint or screen lock.",
+                "ShieldLark does not recognize how this phone is being used. Open ShieldLark and verify with your fingerprint or screen lock.",
                 VigilApp.CH_BEHAVIORAL, Severity.MEDIUM, "behavioral")
         }
         EventLog.add(EventKind.BEHAVIORAL, Severity.MEDIUM, "CBA: Security challenge shown", "Unknown user detected for ${challengeDelaySec}s")
@@ -309,7 +309,7 @@ object TrustManager {
         val familyText = when {
             !app.vigil.security.edition.Edition.FULL -> ""
             !tier3AlertFamily -> "Family alerts are turned off."
-            sent > 0 -> "Vigil is texting $sent family contact(s)."
+            sent > 0 -> "ShieldLark is texting $sent family contact(s)."
             else -> "No family alert could be sent (no emergency contacts, or SMS permission is missing)."
         }
         Notifier.alert(ctx, "Security Lockdown", "An unrecognized user is using this device. $familyText",
@@ -507,7 +507,7 @@ object TrustManager {
         }
         lastAlertMs = now
 
-        SosSender.start(ctx) { SosRequest(SosSource.STRANGER, "[Vigil Security Alert] An unrecognized person is using this device.", contacts) }
+        SosSender.start(ctx) { SosRequest(SosSource.STRANGER, "[ShieldLark Security Alert] An unrecognized person is using this device.", contacts) }
         return contacts.size
     }
 

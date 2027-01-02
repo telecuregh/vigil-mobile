@@ -11,13 +11,13 @@ fun interface SignatureCheck {
 /** Why a pack or manifest was turned down. [plain] is what the Knowledge screen shows, so it avoids jargon. */
 enum class Refusal(val plain: String) {
     UNREADABLE("The update could not be read."),
-    TOO_LARGE("The update is larger than Vigil accepts."),
+    TOO_LARGE("The update is larger than ShieldLark accepts."),
     WRONG_SIZE("The download was incomplete or changed on the way."),
-    WRONG_HASH("The download does not match what Vigil's server signed."),
-    BAD_SIGNATURE("The update is not signed by Vigil, so it was not used."),
+    WRONG_HASH("The download does not match what ShieldLark's server signed."),
+    BAD_SIGNATURE("The update is not signed by ShieldLark, so it was not used."),
     NOT_NEWER("The update is not newer than knowledge this phone has already had."),
-    NEEDS_NEWER_APP("This knowledge update needs a newer version of Vigil. Update the app first."),
-    BAD_CONTENT("The update contains something Vigil does not accept, so it was not used."),
+    NEEDS_NEWER_APP("This knowledge update needs a newer version of ShieldLark. Update the app first."),
+    BAD_CONTENT("The update contains something ShieldLark does not accept, so it was not used."),
 }
 
 /** The result of checking downloaded pack bytes against their manifest. */

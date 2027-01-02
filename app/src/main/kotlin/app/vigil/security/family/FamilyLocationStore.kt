@@ -32,6 +32,10 @@ data class FamilyMember(
     }
 }
 
+/** Live-map imports are never an address book. Even an older imported member with consent=true
+ * needs a separately selected SOS contact before receiving emergency texts. */
+internal fun FamilyMember.receivesSos() = !isSelf && !id.startsWith("dev-") && phone.isNotBlank() && sharingConsent
+
 data class LocationPoint(
     val id: Long = 0,
     val memberId: String,

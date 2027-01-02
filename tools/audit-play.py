@@ -11,6 +11,7 @@ to the app means deciding on it, and declaring it, before a Play release. Exit c
 import argparse
 import re
 import sys
+import struct
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -42,6 +43,7 @@ FORBIDDEN = {
     'moe.shizuku.manager.permission.API_V23': 'remote control is not in this edition',
 }
 FGS = {
+    '.traffic.TrafficService': 'shortService',
     '.remote.RemoteCaptureService': 'mediaProjection', '.deepfake.CallAudioService': 'microphone',
     '.vpnguard.LocalVpnService': 'specialUse', '.vpnguard.VigilVpnService': 'specialUse',
     '.driving.DriveMonitorService': 'location', '.radar.CellGuardService': 'location', '.radar.TrackerWatchService': 'location',
@@ -128,6 +130,11 @@ def check_manifest(m, where, docs):
         errors.append(f'{where}: {p} is on the list but not asked for any more. Remove it from the docs and from this script')
 
     app = m.find('application')
+    for attr, default in [('debuggable', 'false'), ('testOnly', 'false'), ('allowBackup', 'true'), ('usesCleartextTraffic', 'false')]:
+        if app.get(A + attr, default) != 'false':
+            errors.append(f'{where}: {attr} must be false')
+    if not app.get(A + 'networkSecurityConfig'):
+        errors.append(f'{where}: missing network security configuration')
     comps = {}
     for tag in ('activity', 'service', 'receiver', 'provider', 'activity-alias'):
         for n in app.iter(tag):
@@ -139,8 +146,11 @@ def check_manifest(m, where, docs):
     for name, n in comps.items():
         kind = n.get(A + 'foregroundServiceType')
         # WorkManager's own service is listed by the library and used only for long-running work, which Vigil has none of.
-        # shortService is the fallback a service takes when Android refuses its real type, so it does not die.
-        real = service_types(kind) - {'shortService'}
+        # Check standalone short services explicitly. Other services can also declare
+        # shortService as a fallback when Android refuses their primary type.
+        real = service_types(kind)
+        if fgs.get(name) != 'shortService':
+            real -= {'shortService'}
         if (kind or name in fgs) and name != 'androidx.work.impl.foreground.SystemForegroundService' and (
                 name not in fgs or service_types(fgs[name]) != real):
             errors.append(f'{where}: {name} runs as "{kind}", expected {fgs.get(name) or "no foreground type"}')
@@ -233,8 +243,8 @@ def check_sources(root):
 
 
 def check_docs(docs):
-    if re.search(r'\banti-?virus\b', docs, re.I) and 'Do not call Vigil an antivirus' not in docs:
-        errors.append('docs/PLAY-STORE.md calls Vigil an antivirus')
+    if re.search(r'\banti-?virus\b', docs, re.I) and 'Do not call ShieldLark an antivirus' not in docs:
+        errors.append('docs/PLAY-STORE.md calls ShieldLark an antivirus')
 
 
 def check_mapping(path):
@@ -263,6 +273,21 @@ def check_bundle(path):
         dex = [n for n in z.namelist() if re.search(r'(^|/)classes\d*\.dex$', n)]
         if not dex:
             return errors.append(f'{path}: no code in it, so it proves nothing')
+        native = [n for n in z.namelist() if re.search(r"/lib/(arm64-v8a|x86_64)/[^/]+\.so$", n)]
+        for name in native:
+            with z.open(name) as lib:
+                header = lib.read(64)
+                if header[:6] != b"\x7fELF\x02\x01":
+                    errors.append(f"{name}: expected little-endian ELF64")
+                    continue
+                offset, = struct.unpack_from("<Q", header, 32)
+                size, count = struct.unpack_from("<HH", header, 54)
+                lib.seek(offset)
+                segments = [struct.unpack_from("<IIQQQQQQ", lib.read(size)) for _ in range(count)]
+                loads = [segment for segment in segments if segment[0] == 1]
+                if not loads or any(seg[7] < 16384 or (seg[2] - seg[3]) % 16384 for seg in loads):
+                    errors.append(f"{name}: check 16 KB LOAD alignment")
+        print(f"ELF alignment checked for {len(native)} 64-bit native libraries")
         blobs = [z.read(n) for n in dex]
     for t in GONE_TEXTS:
         if any(t.encode() in b for b in blobs):
@@ -285,6 +310,9 @@ def main():
         ap.add_argument(a)
     o = ap.parse_args()
     docs = (o.root / 'docs/PLAY-STORE.md').read_text()
+    policy = ET.parse(o.root / "app/src/play/res/xml/network_security_config.xml")
+    if policy.find("base-config").get("cleartextTrafficPermitted") != "false" or policy.findall(".//*[@cleartextTrafficPermitted='true']"):
+        errors.append("Play network policy allows unencrypted traffic")
     check_sources(o.root)
     check_docs(docs)
     check_manifest(merged_from_sources(o.root), 'manifest from sources', docs)

@@ -9,6 +9,8 @@ import java.net.IDN
  */
 class PublicSuffixes private constructor(private val rules: Set<String>, private val wildcards: Set<String>, private val exceptions: Set<String>) {
 
+    fun hasTopLevel(tld: String): Boolean = tld in rules
+
     /** The registrable domain ("a.b.example.co.uk" gives "example.co.uk"), or null when [host] is an address, a single label or itself a public suffix. */
     fun registrable(host: String): String? {
         if (SiteHosts.isAddress(host)) return null

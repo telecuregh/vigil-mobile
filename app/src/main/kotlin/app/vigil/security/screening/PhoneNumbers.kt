@@ -8,6 +8,13 @@ import java.util.Locale
  * country prefix may and may not say about a caller. No Android here, so all of it is unit tested.
  */
 object PhoneNumbers {
+    /** Validate the original entry before normalization can turn a sender label into a number. */
+    fun canBlock(raw: String): Boolean {
+        val input = raw.trim()
+        return input.count { it in '0'..'9' } in 7..15 &&
+            input.removePrefix("+").all { it in "0123456789 ().-" }
+    }
+
     /**
      * [raw] as "+" and digits. [regions] are ISO country codes, best guess first (SIM, then network). A number without a
      * country code is only completed when one of them fits; otherwise its digits are kept as they are, because a wrong

@@ -18,6 +18,13 @@ import app.vigil.security.VigilApp
 import app.vigil.security.ui.MainActivity
 
 object Notifier {
+    /** App permission alone does not mean that a particular warning can reach the user. */
+    fun canAlert(ctx: Context, channel: String = VigilApp.CH_ALERTS): Boolean = runCatching {
+        canNotify(ctx) && (Build.VERSION.SDK_INT < 26 ||
+            (ctx.getSystemService(android.app.NotificationManager::class.java)
+                .getNotificationChannel(channel)?.importance ?: 0) > android.app.NotificationManager.IMPORTANCE_NONE)
+    }.getOrDefault(false)
+
     private val seq = java.util.concurrent.atomic.AtomicInteger(kotlin.random.Random.nextInt(100_000, 1_000_000_000))
 
     /**
@@ -54,7 +61,7 @@ object Notifier {
     }
 
     /** Channel-aware alert — routes notification to a specific channel (e.g. CH_FAMILY, CH_IDENTITY). */
-    fun alert(ctx: Context, title: String, text: String, channel: String, severity: Severity = Severity.HIGH, route: String? = null, id: Int = seq.getAndIncrement()) {
+    fun alert(ctx: Context, title: String, text: String, channel: String, severity: Severity = Severity.HIGH, route: String? = null, id: Int = seq.getAndIncrement(), routine: Boolean = false) {
         if (!canNotify(ctx)) return
         val intent = Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -67,10 +74,10 @@ object Notifier {
             .setContentText(tr(text))
             .setStyle(NotificationCompat.BigTextStyle().bigText(tr(text)))
             .setPriority(if (severity >= Severity.HIGH) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_DEFAULT)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setCategory(if (routine) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_ALARM)
             .setContentIntent(pi)
             .setAutoCancel(true)
-            .hush(ctx, title, severity == Severity.CRITICAL)
+            .apply { if (routine) setSilent(true) else hush(ctx, title, severity == Severity.CRITICAL) }
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .build()
         try { NotificationManagerCompat.from(ctx).notify(id, n) } catch (_: SecurityException) { }

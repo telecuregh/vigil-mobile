@@ -16,7 +16,7 @@ class NetworkFilterTest {
         assertEquals(setOf(GuardState.STARTING, GuardState.CHECKING, GuardState.ACTIVE, GuardState.NO_NETWORK, GuardState.LOCKDOWN), GuardState.values().filter { f(it).inPlace }.toSet())
         assertTrue(f(vpn = VpnState.RECONNECTING).inPlace); assertFalse(f(vpn = VpnState.CONNECTING).inPlace); assertFalse(f(vpn = VpnState.ERROR).inPlace)
     }
-    @Test fun `the VPN slot is Vigil's whenever its tunnel is up`() {
+    @Test fun `the VPN slot is ShieldLark's whenever its tunnel is up`() {
         assertTrue("airplane mode: the Disconnect box must still be closed", f(GuardState.NO_NETWORK, holds = true).holdsVpn)
         assertFalse(f(GuardState.PRIVATE_DNS).holdsVpn); assertTrue(f(vpn = VpnState.RECONNECTING).holdsVpn); assertFalse(f(vpn = VpnState.CONNECTING).holdsVpn)
     }

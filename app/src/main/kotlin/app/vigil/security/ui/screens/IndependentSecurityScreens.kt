@@ -23,6 +23,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.vigil.security.evidence.EvidenceRepository
 import app.vigil.security.gateway.AiSecurityGateway
+import app.vigil.security.gateway.GuardPrefs
+import app.vigil.security.gateway.AiAppReview
+import app.vigil.security.identity.IdentityStore
+import app.vigil.security.identity.IdentityType
 import app.vigil.security.policy.SecurityPolicyEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -42,21 +46,38 @@ private fun fmt(ts: Long): String =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EvidenceCenterScreen(onBack: () -> Unit = {}) {
-    var records by remember { mutableStateOf(EvidenceRepository.all()) }
+    var records by remember { mutableStateOf(emptyList<EvidenceRepository.EvidenceRecord>()) }
+    var refresh by remember { mutableStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    var verifiedAt by remember { mutableStateOf<Long?>(null) }
     var integrity by remember { mutableStateOf<EvidenceRepository.IntegrityReport?>(null) }
+    LaunchedEffect(refresh) {
+        loading = true
+        failed = false
+        try {
+            val snapshot = withContext(Dispatchers.IO) { EvidenceRepository.reviewedSnapshot() }
+            records = snapshot.first
+            integrity = snapshot.second
+            if (snapshot.second.valid) verifiedAt = System.currentTimeMillis()
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            failed = true
+            integrity = null
+        } finally { loading = false }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = app.vigil.security.ui.securityBarColors(),
                 title = { Text("Evidence Center", modifier = Modifier.asHeading(), style = barTitleStyle(), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        records = EvidenceRepository.all()
-                        integrity = EvidenceRepository.verifyIntegrity()
-                    }) { Icon(Icons.Filled.Refresh, "Refresh") }
+                    IconButton(enabled = !loading, onClick = { refresh++ }) { Icon(Icons.Filled.Refresh, "Refresh") }
                 }
             )
         }
@@ -78,13 +99,14 @@ fun EvidenceCenterScreen(onBack: () -> Unit = {}) {
                             }
                         }
                     }
-                } ?: run {
-                    LaunchedEffect(Unit) { integrity = EvidenceRepository.verifyIntegrity() }
                 }
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (failed) Text("Could not load evidence. Tap Refresh to retry.", color = MaterialTheme.colorScheme.error)
+                verifiedAt?.let { Text("Last verified: "+fmt(it), style = MaterialTheme.typography.bodySmall) }
                 Text("${records.size} evidence records", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(8.dp))
             }
-            if (records.isEmpty()) {
+            if (records.isEmpty() && !loading && !failed) {
                 item {
                     Text(
                         "Evidence is stored automatically when detectors raise threat events. AI predictions are flagged and never treated as forensic proof.",
@@ -102,7 +124,7 @@ fun EvidenceCenterScreen(onBack: () -> Unit = {}) {
                         }
                         Text(r.title, maxLines = roomyLines(2), overflow = TextOverflow.Ellipsis)
                         Text(
-                            "conf ${"%.2f".format(r.confidence)} · ${fmt(r.createdAt)} · hash ${r.payloadHash.take(12)}…",
+                            "conf ${if (r.confidence > 0f) "%.2f".format(r.confidence) else "unknown"} · ${fmt(r.createdAt)} · hash ${r.payloadHash.take(12)}…",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -120,13 +142,14 @@ fun EvidenceCenterScreen(onBack: () -> Unit = {}) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AiGatewayScreen(onBack: () -> Unit = {}) {
+fun AiGatewayScreen(onBack: () -> Unit = {}, openIdentity: () -> Unit = {}) {
     var decisions by remember { mutableStateOf(AiSecurityGateway.getRecentDecisions()) }
     var policies by remember { mutableStateOf(SecurityPolicyEngine.all()) }
 
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = app.vigil.security.ui.securityBarColors(),
                 title = { Text("AI Security Gateway", modifier = Modifier.asHeading(), style = barTitleStyle(), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") }
@@ -142,11 +165,12 @@ fun AiGatewayScreen(onBack: () -> Unit = {}) {
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text(
-                "Vigil checks what the AI reads and what it tries to do. The AI cannot turn off your protections or approve its own requests.",
+                "Review ShieldLark’s AI decisions and choose which access to allow.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(16.dp))
+            app.vigil.security.ui.SettingsGate { UserAiControls(openIdentity) }
             var showRules by remember { mutableStateOf(false) }
             TextButton({ showRules = !showRules }) {
                 Text(if (showRules) "Hide rules" else "View active rules (${policies.count { it.enforce }})")
@@ -157,7 +181,7 @@ fun AiGatewayScreen(onBack: () -> Unit = {}) {
             Spacer(Modifier.height(12.dp))
             Text("Recent AI checks", fontWeight = FontWeight.SemiBold)
             if (decisions.isEmpty()) {
-                Text("No decisions yet. One is recorded each time Vigil's AI reads a message or an email.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No AI decisions recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             decisions.forEach { d ->
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -171,6 +195,7 @@ fun AiGatewayScreen(onBack: () -> Unit = {}) {
                             AiSecurityGateway.Action.SANITIZE_AND_ALLOW -> "Filtered before use"
                         }
                         val source = when (d.channel) {
+                            "user_control" -> d.inputPreview
                             "tool_call" -> "AI tool request"
                             "model_output" -> "AI response"
                             "prompt" -> "AI instructions"
@@ -180,12 +205,12 @@ fun AiGatewayScreen(onBack: () -> Unit = {}) {
                             color = if (d.action == AiSecurityGateway.Action.BLOCK) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                         Text("$source · ${fmt(d.timestamp)}", style = MaterialTheme.typography.bodySmall)
                         if (d.policyOverrideAttempted) {
-                            Text("Vigil blocked an attempt to bypass your protection rules.", color = MaterialTheme.colorScheme.error)
+                            Text("ShieldLark blocked an attempt to bypass your protection rules.", color = MaterialTheme.colorScheme.error)
                         }
                         if (expanded) {
                             Text("Risk score: ${(d.riskScore * 100).toInt()} out of 100", style = MaterialTheme.typography.bodyMedium)
                             d.findings.forEach { Text(raw(it.description), style = MaterialTheme.typography.bodySmall) }
-                            if (d.inputPreview.isNotBlank()) {
+                            if (d.channel != "user_control" && d.inputPreview.isNotBlank()) {
                                 Text("Input preview", fontWeight = FontWeight.SemiBold)
                                 Text(raw(d.inputPreview), style = MaterialTheme.typography.bodySmall)
                             }
@@ -208,4 +233,123 @@ private fun SeverityChip(name: String) {
     Surface(shape = RoundedCornerShape(6.dp), color = color.copy(alpha = 0.15f)) {
         Text(name, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), color = color, style = MaterialTheme.typography.labelSmall)
     }
+}
+
+@Composable
+private fun UserAiControls(openIdentity: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var lookups by remember { mutableStateOf(GuardPrefs.lookups(ctx)) }
+    var backup by remember { mutableStateOf(GuardPrefs.serverBackup(ctx)) }
+    var report by remember { mutableStateOf<AiAppReview.Result?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var settingsError by remember { mutableStateOf(false) }
+    val identities by IdentityStore.identities.collectAsState()
+    val breaches by IdentityStore.breaches.collectAsState()
+    val emails = identities.filter { it.type == IdentityType.EMAIL }
+    val open = breaches.count { !it.dismissed && !it.resolved && emails.any { e -> e.id == it.identityId } }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            var checkingText by remember { mutableStateOf(false) }
+            Button({ checkingText = true }, Modifier.fillMaxWidth()) { Text("Check a request from another AI") }
+            if (checkingText) AiRequestReview(identities.map { it.value }) { checkingText = false }
+            Text("Your AI controls", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold)
+            Text("Allow Ask ShieldLark to read your score, alert counts, protection status, guides and features or check text you supply. These lookups cannot make changes.")
+            OutlinedButton({
+                GuardPrefs.setLookups(ctx, !lookups)
+                lookups = GuardPrefs.lookups(ctx)
+            }, Modifier.fillMaxWidth()) {
+                Text(if (lookups) "Turn off AI lookups" else "Allow local AI lookups")
+            }
+            Text(if (backup) "Server backup for scam checks is enabled for " + app.vigil.security.ai.AiScamCheck.serverHost()
+                else "Server checks are off. You can opt in through Settings.")
+            if (backup) OutlinedButton({
+                GuardPrefs.setServerBackup(ctx, false)
+                backup = false
+            }, Modifier.fillMaxWidth()) { Text("Turn off server checks") }
+            if (backup) Text("Recognized identity details and private codes stay out of server scam checks. Detection can miss sensitive text. Leave backup off to keep these checks local.")
+            HorizontalDivider()
+            Text("Identity protection", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold)
+            if (emails.isEmpty()) Text("No email address is being monitored.")
+            else {
+                Text("Saved email addresses · ${emails.size}    Unresolved findings · $open")
+                val pending = emails.count { it.lastChecked == 0L }
+                if (pending > 0) Text("Never checked · $pending")
+                emails.map { it.lastChecked }.filter { it > 0 }.minOrNull()?.let {
+                    Text("Oldest completed email check · ${fmt(it)}")
+                }
+            }
+            if (emails.isNotEmpty()) Text("Only email addresses support breach checks. This summary uses saved results.")
+            OutlinedButton(openIdentity, Modifier.fillMaxWidth()) { Text("Review identity protection") }
+            HorizontalDivider()
+            Text("Other AI apps", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold)
+            Text("On request, check Android usage history for ChatGPT, Claude, Gemini, Perplexity and DeepSeek. Results stay on this screen. App activity and current permissions cannot show what was read, sent or recorded. Browser sessions are excluded.")
+            OutlinedButton({
+                busy = true
+                settingsError = false
+                scope.launch {
+                    report = withContext(Dispatchers.IO) { AiAppReview.read(ctx.applicationContext) }
+                    busy = false
+                }
+            }, Modifier.fillMaxWidth(), enabled = !busy) {
+                Text(if (busy) "Checking activity…" else "Check the last 24 hours")
+            }
+            report?.let { result ->
+                Text(result.message)
+                if (result.needsAccess) TextButton({
+                    settingsError = runCatching {
+                        ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                    }.isFailure
+                }) { Text("Review Android usage access") }
+                result.entries.forEach { item ->
+                    Text(raw(item.name + " · " + fmt(item.last)), fontWeight = FontWeight.SemiBold)
+                    Text(when {
+                        item.grants == null -> "Android did not expose the permissions."
+                        item.grants.isEmpty() -> "None of the six reviewed permissions were visible as granted."
+                        else -> "Granted permissions · " + item.grants.joinToString()
+                    })
+                    TextButton({
+                        settingsError = runCatching {
+                            ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.fromParts("package", item.pkg, null)))
+                        }.isFailure
+                    }) { Text("Review ${item.name} in Android settings") }
+                }
+                if (settingsError) Text("Android could not open these settings.")
+                TextButton({ report = null }) { Text("Clear this view") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiRequestReview(saved: List<String>, close: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var findings by remember { mutableStateOf<List<String>?>(null) }
+    LaunchedEffect(text, saved) {
+        val input = text
+        findings = null
+        if (input.isBlank() || input.length !in 8..6000) return@LaunchedEffect
+        kotlinx.coroutines.delay(450)
+        findings = withContext(Dispatchers.Default) {
+            runCatching { app.vigil.security.gateway.UserAiPolicy.review(input, saved) + app.vigil.security.payment.PaymentReview.tactics(input) }
+                .getOrElse { listOf("Could not check this request. Verify it independently.") }
+        }
+    }
+    AlertDialog(onDismissRequest = close, title = { Text("Check an AI request") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Paste what the assistant asked you to do. Omit passwords and codes. This English check runs locally and clears when closed.")
+            OutlinedTextField(text, { text = it; findings = null }, maxLines = 5,
+                label = { Text("Request from the assistant") })
+            when {
+                    text.length > 6000 -> Text("Use up to 6,000 characters.")
+                    text.length < 8 -> Text("ShieldLark AI checks automatically from 8 characters.")
+                    findings == null -> Text("Checking…")
+                }
+            findings?.let { results ->
+                results.forEach { Text(it) }
+                if (results.isEmpty()) Text("No specific warning found. This cannot verify the assistant or its intentions.")
+            }
+        }
+    }, confirmButton = { TextButton(close) { Text("Close and clear") } })
 }

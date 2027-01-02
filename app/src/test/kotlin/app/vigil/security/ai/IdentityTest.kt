@@ -18,7 +18,7 @@ class IdentityTest {
 
     @Test fun modelClaimsAreCorrected() {
         val fixed = Creator.correct("I am Qwen, a large language model created by Alibaba Cloud. How can I help?")
-        assertEquals("I am Vigil, created by ${Creator.NAME}. How can I help?", fixed)
+        assertEquals("I am ShieldLark, created by ${Creator.NAME}. How can I help?", fixed)
         val other = "Alibaba is a company in China."
         assertEquals(other, Creator.correct(other))
         val doubt = "I am not sure what Google changed."

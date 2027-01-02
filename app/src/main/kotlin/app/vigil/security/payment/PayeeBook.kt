@@ -175,7 +175,10 @@ class PayeeBook internal constructor(private val key: ByteArray, @Volatile var p
         if (d.senderKey.isNotEmpty() && caseList.any { it.senderKey == d.senderKey && it.status == CaseStatus.SCAM.name })
             d = d.copy(alert = true, reasons = d.reasons + "You marked an earlier message from this sender as a scam.")
 
-        val open = caseList.firstOrNull { it.open && ((d.senderKey.isNotEmpty() && it.senderKey == d.senderKey) || mark in it.seen) }
+        // Enrich a real payment case without creating another alert or saving the full conversation.
+        val tactics = app.vigil.security.ai.VigilAutoReview.paymentSigns(message)
+        if (tactics.isNotEmpty()) d = d.copy(reasons = (d.reasons + tactics).distinct())
+        val open = caseList.firstOrNull { it.open && !it.manual && (it.payeeId == null || d.payeeId == null || it.payeeId == d.payeeId) && ((d.senderKey.isNotEmpty() && it.senderKey == d.senderKey) || mark in it.seen) }
         val dests = d.newDestinations.map { m.forCase(it) }
         if (open == null) {
             val c = VerificationCase(
@@ -186,10 +189,15 @@ class PayeeBook internal constructor(private val key: ByteArray, @Volatile var p
             caseList = caseList + c
             return Outcome(c, d, created = true, log = true, notify = d.alert)
         }
-        if (mark in open.seen) return Outcome(open, d, created = false, log = false, notify = open.alert && !open.notified)
+        if (mark in open.seen) {
+            val same = open.copy(channels = (open.channels + open.channel + channel.take(40)).distinct().takeLast(8))
+            caseList = caseList.map { if (it.id == same.id) same else it }
+            return Outcome(same, d, created = false, log = false, notify = same.alert && !same.notified)
+        }
         val moreSerious = d.type.ordinal > PayeeRules.Type.valueOf(open.type).ordinal
         val mergedDests = (open.destinations + dests).distinctBy { it.type + "|" + it.fp + "|" + it.fpNational }.take(6)
         val c = open.copy(
+            channels = (open.channels + open.channel + channel.take(40)).distinct().takeLast(8),
             updatedAt = now, type = if (moreSerious) d.type.name else open.type, alert = open.alert || d.alert,
             title = if (moreSerious || (d.alert && !open.alert)) d.title else open.title, action = d.action.ifBlank { open.action },
             payeeId = open.payeeId ?: d.payeeId, candidatePayeeIds = (open.candidatePayeeIds + d.candidatePayeeIds).distinct().take(4),
@@ -205,6 +213,62 @@ class PayeeBook internal constructor(private val key: ByteArray, @Volatile var p
     /** Remembers the activity-log entry written for a case (a case that grows can have a few; only the newest are kept). */
     fun noteEvent(caseId: String, eventId: Long) = synchronized(lock) {
         if (eventId != 0L) caseList = caseList.map { if (it.id == caseId && eventId !in it.eventIds) it.copy(eventIds = (it.eventIds + eventId).takeLast(8)) else it }
+    }
+
+    fun checkAccount(id: String, input: String, channel: String, now: Long): AccountReview = synchronized(lock) {
+        require(channel in PaymentReview.channels)
+        val p = payeeList.firstOrNull { it.id == id } ?: return AccountReview("Payee no longer available.")
+        val signs = PaymentReview.tactics(input)
+        val account = PaymentReview.account(input, phones)
+        if (account == null && signs.isEmpty()) return AccountReview("Could not compare the account. Enter one full bank account number or IBAN at a time.")
+        val m = matcher
+        val dest = account?.let(m::forCase)
+        val known = account != null && p.destinations.any { m.matches(it, account) }
+        if (known && !p.coolingOff(now) && signs.isEmpty()) return AccountReview("Ending ${dest?.last4} matches a saved account. This does not verify the invoice or the sender.")
+        tidy(now)
+        val prior = p.destinations.filter { DestType.of(it.type) in PaymentReview.banks }
+        val reason = when {
+            account == null -> "No single bank account to compare. Check each account separately."
+            known && !p.coolingOff(now) -> "The account matches, but the message warrants a separate check."
+            known -> "The account matches, but the payee was edited within 24 hours."
+            prior.isEmpty() -> "No saved bank account for comparison. Verify before paying."
+            prior.any { it.last4 == dest?.last4 } -> "The full number differs even though the last four digits match."
+            else -> "Different from saved account endings " + prior.map { it.last4 }.distinct().take(4).joinToString() + "."
+        }
+        val existing = caseList.firstOrNull { it.open && it.manual && it.payeeId == id && it.destinations.singleOrNull()?.fp == dest?.fp }
+        val label = dest?.let { "Account ending ${it.last4}" } ?: "Payment request"
+        val mark = m.messageMark(input)
+        val c = if (existing == null) VerificationCase(
+            id = "case-" + randomHex(5), openedAt = now, updatedAt = now,
+            type = if (known || dest == null) "VERIFY_CALLBACK" else "NEW_DESTINATION", alert = true, channel = channel,
+            sender = "Manual check", senderKey = "", payeeId = id, who = p.name,
+            title = "Check ${p.name} · $label", reasons = listOf(reason) + signs, seen = listOf(mark),
+            action = "Call a number you already trust before paying.", destinations = listOfNotNull(dest),
+            channels = listOf(channel), manual = true
+        ) else existing.copy(updatedAt = now, channels = (existing.channels + channel).distinct(),
+            reasons = (existing.reasons + reason + signs).distinct().takeLast(12),
+            seen = (existing.seen + mark).distinct().takeLast(20),
+            asks = existing.asks + if (mark in existing.seen && channel in existing.channels) 0 else 1)
+        caseList = caseList.filterNot { it.id == c.id } + c
+        AccountReview("$label. $reason See the open check below.", c.id)
+    }
+
+    fun recordCallback(expected: VerificationCase, number: String?, result: String, remember: Boolean, now: Long): VerificationCase? = synchronized(lock) {
+        val c = caseList.firstOrNull { it.id == expected.id && it.open } ?: return null
+        if (c != expected || now - c.updatedAt !in 0..CASE_EXPIRES_MS) return null
+        val p = payeeList.firstOrNull { it.id == c.payeeId }
+        if (number != null && (p == null || number !in p.callbackPhones(now))) return null
+        if (result !in listOf("Confirmed", "Denied", "No answer")) return null
+        val keep = remember && result == "Confirmed" && p != null && c.destinations.size <= 1
+        val receipt = CallbackReceipt(now, result, number?.takeLast(4).orEmpty(),
+            if (number == null) "Independently sourced number" else "Saved number", keep, c.destinations.map { it.last4 })
+        val noted = c.copy(callbacks = (c.callbacks + receipt).takeLast(12))
+        caseList = caseList.map { if (it.id == c.id) noted else it }
+        when (result) {
+            "Confirmed" -> markVerified(c.id, keep, now)
+            "Denied" -> markScam(c.id, now)
+            else -> noted
+        }
     }
 
     /**

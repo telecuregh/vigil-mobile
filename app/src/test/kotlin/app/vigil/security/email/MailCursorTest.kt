@@ -11,6 +11,55 @@ class MailCursorTest {
     private val always = { true }
     private fun ids(n: IntRange) = n.reversed().map { "m$it" }
 
+    @Test fun aLateRefreshCannotRestoreOrReplaceAConnection() {
+        for (provider in EmailOAuthManager.Provider.entries) {
+            val old = EmailOAuthManager.OAuthTokens(provider, "old", email = "box@example.test", grant = "first")
+            val next = old.copy(accessToken = "fresh")
+            val other = old.copy(email = "other@example.test")
+            val reconnect = old.copy(grant = "second")
+            assertNull(EmailOAuthManager.refreshed(listOf(other), old, next))
+            assertNull(EmailOAuthManager.refreshed(listOf(other, reconnect), old, next))
+            assertNull(EmailOAuthManager.refreshed(listOf(next), old, old))
+            assertEquals(listOf(other,next), EmailOAuthManager.refreshed(listOf(other,old), old, next))
+        }
+    }
+
+    @Test fun aSlidingCutoffSurvivesSerializationAndRetainsProgress() {
+        var saved = MailCursor(start - 2 * app.vigil.security.core.NewMessages.DAY).text()
+        val scanned = mutableSetOf<String>()
+        val counts = (0..2).map { n ->
+            val now = start + n * 900_000L
+            val c = MailCursor.resume(saved, 1_000L, now)
+            val end = c.run(now, Listing(ids(1..250)), always) { id ->
+                assertTrue(scanned.add(id))
+                Got.CHECKED
+            }
+            saved = end.next.text()
+            end.checked
+        }
+        assertEquals(listOf(100,100,50), counts)
+        assertEquals(250, scanned.size)
+        assertTrue(MailCursor.resume(saved,start + 2_000_000L,start + 3_000_000L).done.isEmpty())
+    }
+
+    @Test fun partialListsKeepPriorIdsAndDoNotClaimSuccess() {
+        val cursor = MailCursor(1_000L, listOf("old"), mapOf("bad" to 2), listOf("bad", "waiting"))
+        val end = cursor.run(start, Listing(listOf("new"), complete = false), always) { Got.CHECKED }
+        assertEquals(setOf("new", "old"), end.next.done.toSet())
+        assertEquals(2, end.next.fails["bad"])
+        assertEquals(2, end.waiting)
+        val stale = MailStatus(completed = 123).finish(end, start)
+        assertEquals(123L, stale.completed)
+        assertTrue(stale.retry && stale.failed)
+        assertTrue(stale.finish(null, start).retry)
+        val gone = end.next.run(start, Listing(listOf("new")), always) { Got.CHECKED }
+        assertEquals(2, gone.unavailable)
+        assertEquals(start, stale.finish(gone, start).gapAt)
+        val ok = MailCursor(1_000L).run(start, Listing(emptyList()), always) { Got.CHECKED }
+        assertEquals(start, stale.finish(ok, start).completed)
+        assertFalse(stale.finish(ok, start).retry)
+    }
+
     @Test fun theMarkIsTheTimeBeforeTheServerWasAsked() {
         val end = MailCursor(1_000).run(start, Listing(ids(1..3)), always) { Got.CHECKED }
         assertEquals(3, end.checked); assertEquals(start - MailCursor.SLACK_MS, end.next.mark)

@@ -407,7 +407,7 @@ object IncidentCorrelationEngine {
             eventIds = s.eventIds,
             indicators = s.entities,
             detectionSources = s.signals.map { it.kind }.filter { it.isNotBlank() }.distinct().ifEmpty { listOf(if (s.manual) "analyst" else "history") },
-            correlationExplanation = s.why.lastOrNull() ?: "One event so far. Vigil is watching for a follow-up.",
+            correlationExplanation = s.why.lastOrNull() ?: "One event so far. ShieldLark is watching for a follow-up.",
             recommendedActions = s.actions.map { it.text },
             actionsPerformed = s.notes.filter { it.text.startsWith(ACTION_PREFIX) }.map {
                 val body = it.text.removePrefix(ACTION_PREFIX)
@@ -445,7 +445,7 @@ object IncidentCorrelationEngine {
             runCatching { storeFile.read { decode(it) } }
             persist()
             logLater("Attack stories started again from now",
-                "Vigil could not open its saved attack stories on two starts in a row, so it set that file aside and started a new one. " +
+                "ShieldLark could not open its saved attack stories on two starts in a row, so it set that file aside and started a new one. " +
                     "Stories from before today are gone from the list; the alerts themselves are still in your activity log. Nothing else was lost.")
         }
     }

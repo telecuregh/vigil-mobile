@@ -69,7 +69,7 @@ internal object HomeTalk {
         override suspend fun lockedReply(question: String) = tr("Unlock your phone first. I do not act or read private things while it is locked.")
         override fun needsScreen(question: String) {
             PendingAsk.put(question)
-            BackgroundListening.post(ctx, BackgroundListening.NEEDS_SCREEN, tr("Vigil needs your screen"), tr("Tap to open Vigil and finish what you asked."), "assistant")
+            BackgroundListening.post(ctx, BackgroundListening.NEEDS_SCREEN, tr("ShieldLark needs your screen"), tr("Tap to open ShieldLark and finish what you asked."), "assistant")
         }
         override fun ended() {}
     }

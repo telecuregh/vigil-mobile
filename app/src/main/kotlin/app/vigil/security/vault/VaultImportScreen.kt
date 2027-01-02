@@ -61,7 +61,7 @@ fun VaultImportScreen(onBack: () -> Unit = {}) {
                         VaultImport.Problem.EMPTY -> "That file is empty."
                         VaultImport.Problem.BROKEN_QUOTES -> "That file is damaged: a quotation mark is never closed, so passwords could end up in the wrong place. Export it again and don't open it in a spreadsheet first."
                         VaultImport.Problem.TOO_MANY_ROWS -> "That file has more than ${VaultImport.MAX_ROWS} rows. Split it and import the parts."
-                        VaultImport.Problem.NOT_RECOGNIZED -> "Vigil can't tell which column holds the passwords. Choose the CSV file your password manager made."
+                        VaultImport.Problem.NOT_RECOGNIZED -> "ShieldLark can't tell which column holds the passwords. Choose the CSV file your password manager made."
                     }
                     if (r.problem == VaultImport.Problem.NOT_RECOGNIZED && !keeper) { text = content; maybeKeeper = true }
                 }
@@ -76,12 +76,12 @@ fun VaultImportScreen(onBack: () -> Unit = {}) {
         scope.launch {
             val content = withContext(Dispatchers.IO) { VaultImportStore.readText(ctx, uri) }
             working = false
-            if (content == null) error = "Vigil could not read that file. It must be a CSV text file of up to 10 MB."
+            if (content == null) error = "ShieldLark could not read that file. It must be a CSV text file of up to 10 MB."
             else read(content, false)
         }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Import passwords", modifier = Modifier.asHeading()) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } }) }) { pad ->
+    Scaffold(topBar = { TopAppBar(colors = app.vigil.security.ui.securityBarColors(), title = { Text("Import passwords", modifier = Modifier.asHeading()) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } }) }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val done = added
             val p = parsed
@@ -89,16 +89,16 @@ fun VaultImportScreen(onBack: () -> Unit = {}) {
                 !unlocked && done == null -> SectionCard("Your vault is locked") { Text("Unlock the vault, then choose the file again."); Button(onClick = onBack) { Text("Back to the vault") } }
                 done != null -> {
                     SectionCard("$done added to your vault") {
-                        if (p != null) p.notCarried.takeIf { it.isNotEmpty() }?.let { Text("Not brought over, because Vigil has no place for it: ${it.joinToString(", ")}.") }
+                        if (p != null) p.notCarried.takeIf { it.isNotEmpty() }?.let { Text("Not brought over, because ShieldLark has no place for it: ${it.joinToString(", ")}.") }
                     }
                     SectionCard("Now delete the file") {
                         Text("It holds your passwords as plain text. Anyone or any app that can open it can read them.", fontWeight = FontWeight.Bold)
                         when (deleted) {
                             true -> Text("The file was deleted. Check your trash, your computer and any cloud folder or email for other copies.")
-                            false -> Text("Vigil could not delete it. Open your Files app, delete it there, and empty the trash.", color = MaterialTheme.colorScheme.error)
+                            false -> Text("ShieldLark could not delete it. Open your Files app, delete it there, and empty the trash.", color = MaterialTheme.colorScheme.error)
                             null -> Button(onClick = { file?.let { u -> scope.launch { deleted = withContext(Dispatchers.IO) { VaultImportStore.deleteFile(ctx, u) } } } }) { Text("Delete the file") }
                         }
-                        Text("Vigil keeps no copy of it.")
+                        Text("ShieldLark keeps no copy of it.")
                     }
                     OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Done") }
                 }
@@ -128,7 +128,7 @@ fun VaultImportScreen(onBack: () -> Unit = {}) {
                     } else Button(onClick = { added = 0 }, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
                 }
                 else -> {
-                    SectionCard("Bring your logins to Vigil") {
+                    SectionCard("Bring your logins to ShieldLark") {
                         Bullet("In your old password manager or browser, export your passwords as a CSV file on this phone.")
                         Bullet("Choose that file here. It is read on this phone only.")
                         Bullet("Then delete the file. It is not protected.")

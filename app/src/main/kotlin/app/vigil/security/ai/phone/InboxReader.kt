@@ -110,7 +110,7 @@ internal object InboxReader {
             val message = when {
                 !Edition.FULL -> "This edition cannot read stored SMS."
                 !PhoneSources.has(ctx, Manifest.permission.READ_SMS) -> {
-                    button = PhoneAction(ActionKind.APP_SETTINGS, "Open Vigil permissions")
+                    button = PhoneAction(ActionKind.APP_SETTINGS, "Open ShieldLark permissions")
                     "Allow SMS in Android settings to read your texts."
                 }
                 else -> runCatching { report("text", PhoneSources.texts(ctx), since) }.getOrElse { "I couldn't read your SMS inbox." }

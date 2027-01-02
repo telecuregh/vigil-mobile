@@ -101,13 +101,14 @@ object FeatureHealth {
             if (Licensing.has(feature)) state else State.REQUIRES_LICENSE
         val locationActive = Edition.FULL && app.vigil.security.family.FamilyLocationService.running.value
         val accessibility = OverlayGuard.isAccessibilityEnabled(ctx)
+        val connected = app.vigil.security.overlay.VigilAccessibilityService.connected.value
         // Not null only when Android's Advanced Protection keeps Vigil from using accessibility at all.
         val screenBlocked = app.vigil.security.guardian.GuardianHealth.screenFeature(ctx)
         // ── Scam Shield ───────────────────────────────────────────────────
         val callRole = hasScreeningRole(ctx)
         val chatLicensed = Licensing.has(Licensing.Feature.NOTIFICATION_GUARD) && Licensing.has(Licensing.Feature.EMAIL)
         val overlayLicensed = Licensing.has(Licensing.Feature.OVERLAY_GUARD)
-        val notifsAllowed = runCatching { androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled() }.getOrDefault(false)
+        val notifsAllowed = Notifier.canAlert(ctx)
         items += Item(
             "call_screening", "Scam Shield", "Call screening",
             when {
@@ -118,8 +119,8 @@ object FeatureHealth {
             },
             when {
                 !Prefs.callScreening -> "Switched off in settings"
-                !callRole -> "Vigil is not the default call screening app"
-                !notifsAllowed -> "Android is blocking Vigil notifications"
+                !callRole -> "ShieldLark is not the default call screening app"
+                !notifsAllowed -> "Android is blocking ShieldLark notifications"
                 else -> "Role held · spam/scam number + name checks active"
             },
             "screening"
@@ -135,7 +136,7 @@ object FeatureHealth {
             when {
                 !Prefs.smsScreening -> "Switched off"
                 !hasPerm(ctx, Manifest.permission.RECEIVE_SMS) -> "RECEIVE_SMS permission missing"
-                !notifsAllowed -> "Android is blocking Vigil's notifications, so no scam alert can appear"
+                !notifsAllowed -> "Android is blocking ShieldLark's notifications, so no scam alert can appear"
                 else -> "Scam text model + name/sender + payment checks"
             },
             "screening"
@@ -155,7 +156,7 @@ object FeatureHealth {
                 !chatLicensed -> "Requires Personal or higher"
                 !OverlayGuard.isNotificationListenerEnabled(ctx) -> "Notification listener access off"
                 !app.vigil.security.screening.VigilNotificationListener.connected -> "Waiting for Android to reconnect notification screening"
-                !notifsAllowed -> "Android is blocking Vigil notifications"
+                !notifsAllowed -> "Android is blocking ShieldLark notifications"
                 else -> "Notification access enabled"
             },
             "screening"
@@ -210,20 +211,26 @@ object FeatureHealth {
         items += Item(
             "ai_gateway", "AI Shield", "AI Security Gateway",
             if (app.vigil.security.ai.AiScamCheck.available(ctx)) State.ACTIVE else State.AVAILABLE,
-            "Screens every message and email before Vigil's AI reads it, and checks the AI's answer",
+            "Screens every message and email before ShieldLark's AI reads it, and checks the AI's answer",
             "ai_gateway"
         )
         items += Item(
-            "assistant", "Ask Vigil", "Vigil Personal AI",
+            "assistant", "Ask ShieldLark", "ShieldLark Personal AI",
             licensed(Licensing.Feature.AI_ASSISTANT, State.AVAILABLE),
             "On-device assistant",
             "assistant"
         )
         items += Item(
-            "knowledge", "Ask Vigil", "Knowledge updates",
+            "knowledge", "Ask ShieldLark", "Knowledge updates",
             knowledgeState(Licensing.has(Licensing.Feature.AI_ASSISTANT)),
             knowledgeDetail(),
             "knowledge"
+        )
+
+        if (Edition.FULL) items += Item(
+            "outbox", "Ask ShieldLark", "Texts ShieldLark sent",
+            State.AVAILABLE, "Review approved texts and their delivery status",
+            "outbox"
         )
 
         // ── Internet Shield ───────────────────────────────────────────────
@@ -274,6 +281,17 @@ object FeatureHealth {
             "breach"
         )
         items += Item(
+            "hacked_sites", "Identity Shield", "Hacked companies",
+            licensed(Licensing.Feature.VAULT, State.AVAILABLE),
+            "Check companies in the breach directory",
+            "hacked_sites"
+        )
+        items += Item(
+            "safe_share", "Identity Shield", "Safe to share",
+            State.AVAILABLE, "Review sensitive details before sharing",
+            "safe_share"
+        )
+        items += Item(
             "vault", "Identity Shield", "Secure vault",
             licensed(Licensing.Feature.VAULT, if (app.vigil.security.vault.VaultStore.exists()) State.ACTIVE else State.OFF),
             "Encrypted vault store",
@@ -281,8 +299,8 @@ object FeatureHealth {
         )
         items += Item(
             "applock", "Identity Shield", "App lock",
-            licensed(Licensing.Feature.APP_LOCK, when { Prefs.lockedApps.isEmpty() -> State.OFF; !accessibility -> screenBlocked?.first ?: State.REQUIRES_PERMISSION; else -> State.MONITORING }),
-            screenBlocked?.second ?: "Biometric / PIN app lock",
+            licensed(Licensing.Feature.APP_LOCK, when { Prefs.lockedApps.isEmpty() -> State.OFF; !accessibility -> screenBlocked?.first ?: State.REQUIRES_PERMISSION; !connected -> State.WARNING; else -> State.MONITORING }),
+            screenBlocked?.second ?: if (accessibility && !connected) "Waiting for Android to reconnect app lock" else "Biometric / PIN app lock",
             "applock"
         )
 
@@ -307,6 +325,11 @@ object FeatureHealth {
             licensed(Licensing.Feature.FAMILY_LOCATION, State.AVAILABLE),
             "Phones on your Family plan",
             "family"
+        )
+        items += Item(
+            "codeword", "Family Shield", "Family code word",
+            State.AVAILABLE, "Set up or review your family code word",
+            "codeword"
         )
         items += Item(
             "parental", "Family Shield", "Parental controls",
@@ -363,10 +386,37 @@ object FeatureHealth {
                 State.REQUIRES_LICENSE -> "Check your plan for access"
                 State.NOT_VERIFIED -> "Open to check configuration and permissions"
                 State.OFF -> "Switched off"
-                State.WARNING -> "Service is not running"
+                State.WARNING -> if (route == "iot") "Home Guardian needs review" else "Service is not running"
                 else -> name
             }, route)
         }
+        advanced("brokers", "Data removal")
+        items += Item("live_traffic", "Internet Shield", "Live traffic", State.AVAILABLE,
+            "Incoming and outgoing data for this phone and ShieldLark", "live_traffic")
+        advanced("app_notices", "App privacy notices")
+        val ads = app.vigil.security.identity.AdNoticeWatch
+        val reports = ads.records.value.values
+        val adStatus = when {
+            !ads.enabled(ctx) -> State.OFF to "Automatic checks off"
+            app.vigil.security.identity.PrivacyActivity.paused.value -> State.OFF to "Paused in Privacy activity"
+            !notifsAllowed -> State.WARNING to "Alerts are blocked"
+            ads.busy.value -> State.MONITORING to "Checking notices"
+            reports.isEmpty() -> State.NOT_VERIFIED to "Waiting for the first check"
+            reports.any { it.unavailable } -> State.WARNING to "Some notices could not be checked"
+            reports.any { it.due(System.currentTimeMillis()) } -> State.WARNING to "Some notices need a fresh check"
+            else -> State.ACTIVE to "Public notices checked"
+        }
+        items += Item("ad_privacy", "Identity Shield", "Ad privacy", adStatus.first, adStatus.second, "ad_privacy")
+        val paused = app.vigil.security.identity.PrivacyActivity.paused.value
+        items += Item(
+            "privacy_activity", "Identity Shield", "Privacy activity",
+            if (paused) State.OFF else State.AVAILABLE,
+            if (paused) "Optional checks paused" else "Review checks on this phone",
+            "privacy_activity"
+        )
+        advanced("subscriptions", "Subscriptions", Licensing.Feature.AI_ASSISTANT)
+        advanced("detective", "ShieldLark Detective")
+        advanced("app_check", "Check installed apps", Licensing.Feature.FILE_SCAN)
         advanced("threat_radar", "Threat Radar", Licensing.Feature.THREAT_RADAR)
         val appWatch = app.vigil.security.files.AppWatch.status.value
         val appWatchAge = System.currentTimeMillis() - (appWatch?.at ?: 0L)
@@ -377,9 +427,9 @@ object FeatureHealth {
             else -> State.ACTIVE
         }, when {
             appWatch == null || appWatch.at == 0L -> "The first check has not finished yet"
-            appWatch.listDate.isEmpty() -> "Vigil could not read its list of known spy apps"
+            appWatch.listDate.isEmpty() -> "ShieldLark could not read its list of known spy apps"
             appWatchAge > 3 * 86_400_000L -> "No check has finished for more than 3 days"
-            !notifsAllowed -> "Android is blocking Vigil notifications"
+            !notifsAllowed -> "Android is blocking ShieldLark notifications"
             else -> "${appWatch.apps} apps compared with the stalkerware list of ${appWatch.listDate}"
         }, "scan")
         advanced("cell_guard", "Cell Guard", state = when {
@@ -400,7 +450,14 @@ object FeatureHealth {
             if (Prefs.ransomwareGuardEnabled) State.NOT_VERIFIED else State.OFF)
         advanced("honeypot", "Honeypot", Licensing.Feature.HONEYPOT,
             if (Prefs.honeypotEnabled) State.NOT_VERIFIED else State.OFF)
-        advanced("iot", "IoT scanner", Licensing.Feature.IOT_SCANNER)
+        val smartHome = app.vigil.security.iot.HomeGuardian.status.value
+        advanced("iot", "Home Guardian", Licensing.Feature.IOT_SCANNER, when {
+            smartHome.error -> State.WARNING
+            smartHome.home == null -> State.AVAILABLE
+            app.vigil.security.identity.PrivacyActivity.paused.value -> State.OFF
+            smartHome.home.pending > 0 -> State.WARNING
+            else -> State.AVAILABLE
+        })
         advanced("behavioral", "Behavioral auth", Licensing.Feature.BEHAVIORAL,
             if (Prefs.behavioralEnabled) State.NOT_VERIFIED else State.OFF)
         advanced("driving", "Driving safety", Licensing.Feature.DRIVE_SAFETY,
@@ -417,12 +474,14 @@ object FeatureHealth {
                 !Prefs.overlayGuard -> State.OFF
                 !overlayLicensed -> State.REQUIRES_LICENSE
                 !accessibility -> screenBlocked?.first ?: State.REQUIRES_PERMISSION
+                !connected -> State.WARNING
                 else -> State.ACTIVE
             },
             when {
                 !Prefs.overlayGuard -> "Switched off"
                 !overlayLicensed -> "Requires Personal or higher"
                 !accessibility -> "Accessibility service not enabled"
+                !connected -> "Waiting for Android to reconnect accessibility"
                 else -> "Accessibility access enabled"
             },
             "privacy"

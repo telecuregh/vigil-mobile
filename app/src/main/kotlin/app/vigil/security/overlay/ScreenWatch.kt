@@ -1,5 +1,6 @@
 package app.vigil.security.overlay
 
+import app.vigil.security.identity.PrivacyActivity
 import app.vigil.security.core.NewMessages
 import app.vigil.security.proof.ProofStore
 import app.vigil.security.proof.Proofs
@@ -42,8 +43,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 data class ScreenCheck(val app: String, val pkg: String, val at: Long, val level: Level = Level.OK, val reasons: List<String> = emptyList(), val cant: Cant? = null) {
     /** The verdict in words, in the person's language. */
     fun verdict(): String = when {
-        cant != null -> tr("Vigil could not read the screen.") + " " + tr(cant.why)
-        level == Level.RISK -> tr("This looks like a scam.")
+        cant != null -> tr("ShieldLark could not read the screen.") + " " + tr(cant.why)
+        level == Level.RISK -> tr("Strong warning signs")
         level == Level.CHECK -> tr("Be careful. Something here is worth checking.")
         else -> tr("Nothing risky was found.")
     }
@@ -65,8 +66,9 @@ object ScreenWatch {
     private class Seen<K>(private val max: Int) : LinkedHashMap<K, Finding>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, Finding>?) = size > max
     }
-    private val emails = Seen<Int>(200)
-    private val messages = Seen<Int>(300)
+    private var activeKey: String? = null
+    private val emails = Seen<String>(200)
+    private val messages = Seen<String>(300)
     private val links = Seen<String>(300)
     private val EMAIL_RX = Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}""")
 
@@ -101,6 +103,8 @@ object ScreenWatch {
     /** The service's own trigger, after the screen has stopped changing. Runs off the main thread. */
     @Synchronized
     fun onSettled(s: AccessibilityService) {
+        activeKey = null
+        if (PrivacyActivity.paused.value) return
         val pkg = s.rootInActiveWindow?.packageName?.toString() ?: return
         if (pkg == s.packageName || !unlocked(s) || isShell(s, pkg)) return
         val asked = armed()
@@ -127,6 +131,7 @@ object ScreenWatch {
      */
     @Synchronized
     fun check(s: AccessibilityService, asked: Boolean, expected: String? = null): ScreenCheck? {
+        activeKey = null
         if (!unlocked(s)) return null
         val root = s.rootInActiveWindow ?: return null
         val pkg = root.packageName?.toString() ?: return null
@@ -155,6 +160,8 @@ object ScreenWatch {
         val linksOn = linksInPlan && (asked || Prefs.linkScanOnScreen)
         if (!textOn && !linksOn) return record(cant = if (!textInPlan && !linksInPlan) Cant.PLAN else Cant.SWITCHED_OFF)
 
+        if (!asked && PrivacyActivity.paused.value) return null
+        PrivacyActivity.note(PrivacyActivity.Use.SCREEN)
         val read = read(s, root, pkg, app, visibleOnly = extra)
         if (extra && (!expanded() || !unlocked(s) || s.rootInActiveWindow?.packageName?.toString() != pkg)) return null
         ScreenRules.blocked(read.screen, s.packageName, Prefs.sensitiveApps, kind)?.let { return if (extra) null else record(cant = it) }
@@ -207,41 +214,52 @@ object ScreenWatch {
 
     /** The email the person has open, judged by the email scanner. */
     private fun email(s: AccessibilityService, app: String, pkg: String, body: String, whole: String): Finding {
-        emails[body.hashCode()]?.let { return it }
         val head = whole.substringBefore(body.take(40)).ifBlank { whole.take(600) }
+        val key = ScreenRules.reviewKey(pkg, Kind.MAIL, body, listOf(head))
+        activeKey = key
+        emails[key]?.let { return it }
         val from = EMAIL_RX.find(head)?.value ?: ""
         val subject = head.lines().map { it.trim() }.firstOrNull { it.length in 6..160 && !it.contains('@') } ?: ""
         val r = EmailScanner.scanRaw(s, subject, from, body)
         val hard = EmailAlertPolicy.hardProof(r.verdictStage, r.senderCheck, r.findings)
-        if (hard || !MailOriginal.possible(s)) return settle(s, app, pkg, body, subject, r, false)
+        if (hard || !MailOriginal.possible(s)) return settle(s, app, key, body, r, false)
         // The screen doesn't show who really sent it. The mailbox does, so that is checked before anything is said.
         val waiting = Finding(if (r.severity >= Severity.MEDIUM && r.evidence.isNotEmpty()) Level.CHECK else Level.OK, listOf(CONFIRMING))
-        emails[body.hashCode()] = waiting
-        AiScamCheck.later {
-            val o = MailOriginal.find(s, head, body)
-            val f = settle(s, app, pkg, body, subject, o ?: r, true)
-            val now = last.value
-            if (now != null && now.pkg == pkg && (now.level <= f.level || CONFIRMING in now.reasons)) last.value = ScreenCheck(app, pkg, System.currentTimeMillis(), f.level, f.reasons)
+        emails[key] = waiting
+        AiScamCheck.later(urgent = r.severity >= Severity.MEDIUM) {
+            if (PrivacyActivity.paused.value) {
+                synchronized(this) { emails.remove(key) }
+                return@later
+            }
+            val o = try {
+                MailOriginal.find(s, head, body)
+            } catch (e: Exception) {
+                report(e)
+                null
+            }
+            val f = settle(s, app, key, body, o ?: r, true)
+            update(key, f, CONFIRMING)
         }
         return waiting
     }
 
-    private const val CONFIRMING = "Vigil is confirming who really sent this email."
+    private const val CONFIRMING = "ShieldLark is confirming who really sent this email."
 
-    private fun settle(s: AccessibilityService, app: String, pkg: String, body: String, subject: String, r: EmailReport, resolved: Boolean): Finding {
+    private fun settle(s: AccessibilityService, app: String, key: String, body: String, r: EmailReport, resolved: Boolean): Finding {
         val proven = r.severity >= Severity.HIGH && r.confidence >= 0.5f && r.evidence.isNotEmpty()
         val level = when { proven -> Level.RISK; r.severity >= Severity.MEDIUM -> Level.CHECK; else -> Level.OK }
         val finding = Finding(level, if (level == Level.OK) listOfNotNull(r.senderNote.takeIf { it.startsWith("passed. ") }?.let { "Sender check " + it }) else r.evidence.take(3), r.severity, r.score)
-        emails[body.hashCode()] = finding
-        val threat = proven && AlertDedup.first(body)
+        synchronized(this) { emails[key] = finding }
+        val threat = proven && AlertDedup.firstMessage("Email", r.from.ifBlank { r.subject }, body, r.source?.mailbox.orEmpty().lowercase())
         if (threat) EmailScanner.confirm(s, r, app, body, fromScreen = true) {
-            val e = EventLog.add(EventKind.EMAIL, r.severity, "Scam email opened in $app", r.findings.joinToString("\n"), r.from, r.score, r.eventTags)
-            Notifier.alert(s, EmailScanner.WARNING,
+            val e = EventLog.add(EventKind.EMAIL, r.severity, "$app · ${EmailScanner.warning(r)}", r.findings.joinToString("\n"), r.from, r.score, r.eventTags + EventLog.TAG_READ_ON_SCREEN, r.basis)
+            Notifier.alert(s, EmailScanner.warning(r),
                 EmailScanner.notice(r, app), r.severity, route = ProofStore.route(e))
+            e
         }
         // What the rules did not alert about, the AI on this phone reads. Text from the screen never goes to a server.
-        if (!proven) EmailScanner.aiLook(s, r, app, body, phoneOnly = true, resolved = resolved) { d -> raise(app, pkg, d) }
-        ReceiptScanner.scanMessageText(s, body.take(4000), r.from.ifBlank { "the sender" }, app, "Email")
+        if (!proven) EmailScanner.aiLook(s, r, app, body, phoneOnly = true, resolved = resolved) { d -> raise(key, d) }
+        ReceiptScanner.scanMessageText(s, body.take(4000), r.from.ifBlank { "the sender" }, app, "Email", r.source?.mailbox.orEmpty().lowercase())
         EmailOAuthManager.incrementStats(s, 1, if (threat) 1 else 0)
         return finding
     }
@@ -251,8 +269,10 @@ object ScreenWatch {
         // A list of emails shows a few words of each. That is too little to judge, and real senders were flagged for it: an
         // email is judged once it is open. Asked by the person, everything on show is read.
         val chunks = ScreenRules.chunks(screen).filter { kind != Kind.MAIL || asked || it.length >= 250 }
-        val key = listOf(pkg, kind, chunks, screen.nodes.any { it.editable }).hashCode()
-        messages[key]?.let { if (asked && it.level != Level.RISK) aiMessages(s, app, pkg, kind, chunks, true); return it }
+        val key = ScreenRules.reviewKey(pkg, kind, ScreenRules.visibleText(screen),
+            listOf(screen.nodes.any { it.editable }.toString()) + chunks)
+        activeKey = key
+        messages[key]?.let { if (asked && it.level != Level.RISK) aiMessages(s, app, key, kind, chunks, true); return it }
         // A box to type in means one conversation is open.
         val finding = ScreenRules.judge(chunks, oneSender = kind in setOf(Kind.SMS, Kind.CHAT) && screen.nodes.any { it.editable }) {
             // One line of a screen is too little to judge by its wording: buttons and headings say "verify your account" too.
@@ -260,13 +280,13 @@ object ScreenWatch {
         }
         if (kind == Kind.OTHER && !asked && (!expanded() || !unlocked(s))) return Finding(Level.OK)
         messages[key] = finding.copy(flagged = "")
-        if (finding.level != Level.RISK && (kind != Kind.OTHER || asked)) aiMessages(s, app, pkg, kind, chunks, asked)
+        if (finding.level != Level.RISK && (kind != Kind.OTHER || asked)) aiMessages(s, app, key, kind, chunks, asked)
         if (finding.level == Level.RISK && runCatching { Feedback.override("", finding.flagged) }.getOrNull() != 0 &&
             AlertDedup.first(finding.flagged)) {
             val event = when (kind) { Kind.MAIL -> EventKind.EMAIL; Kind.SMS -> EventKind.SMS; else -> EventKind.MESSAGE }
-            val e = EventLog.add(event, finding.severity, "Scam wording on screen in $app", finding.reasons.joinToString("\n"), app, finding.score, finding.reasons + EventLog.TAG_READ_ON_SCREEN)
+            val e = EventLog.add(event, finding.severity, "Message pattern warning · $app", finding.reasons.joinToString("\n"), app, finding.score, finding.reasons + EventLog.TAG_READ_ON_SCREEN)
             ProofStore.keep(s, e) { Proofs.message(s, finding.flagged, ScamAnalyzer.analyze(s, finding.flagged, wordingAt = 0.9f)) }
-            Notifier.alert(s, "⚠ This message looks like a scam", "${finding.reasons.first()}. Don't click links or call numbers in it.", finding.severity, route = ProofStore.route(e))
+            Notifier.alert(s, "Message pattern warning", "${finding.reasons.first()}. Don't click links or call numbers in it.", finding.severity, route = ProofStore.route(e))
         }
         return finding
     }
@@ -277,19 +297,23 @@ object ScreenWatch {
     private val sites = LinkedHashMap<String, Long>()
     @Volatile private var aiAt = 0L
 
-    /** Shows what the AI added on the last check of the same app. It can raise a result, never lower it. */
-    private fun raise(app: String, pkg: String, d: ScamJudge.Decision) {
+    @Synchronized
+    private fun update(key: String, result: Finding, confirming: String? = null) {
+        ScreenRules.resolve(last.value, activeKey, key, result, PrivacyActivity.paused.value, confirming)?.let {
+            last.value = it.copy(at = System.currentTimeMillis())
+        }
+    }
+
+    private fun raise(key: String, d: ScamJudge.Decision) {
         val level = when (d.outcome) { ScamJudge.Outcome.ALERT -> Level.RISK; ScamJudge.Outcome.CHECK -> Level.CHECK; else -> return }
-        val now = last.value?.takeIf { it.pkg == pkg }
-        if (now != null && now.level >= level) return
-        last.value = ScreenCheck(app, pkg, System.currentTimeMillis(), level, (listOf(d.evidence) + now?.reasons.orEmpty()).take(3))
+        update(key, Finding(level, listOf(d.evidence)))
     }
 
     /**
      * The newest messages on show, each read on its own. Who wrote one cannot be seen from the screen, and the person's own
      * words are there too, so an alarm needs both the claim and the request in the message, as for a saved contact.
      */
-    private fun aiMessages(s: AccessibilityService, app: String, pkg: String, kind: Kind, chunks: List<String>, asked: Boolean) {
+    private fun aiMessages(s: AccessibilityService, app: String, key: String, kind: Kind, chunks: List<String>, asked: Boolean) {
         if (!AiScamCheck.available(s)) return
         val now = System.currentTimeMillis()
         if (!asked && now - aiAt < 10_000) return
@@ -298,7 +322,7 @@ object ScreenWatch {
         if (texts.isEmpty()) return
         aiAt = now
         texts.forEach { aiSeen[ScamJudge.key(it, app, true)] = Finding(Level.OK) }
-        AiScamCheck.later {
+        AiScamCheck.later(urgent = asked) {
             var read = false
             var worst: ScamJudge.Decision? = null
             var unread = false
@@ -308,16 +332,16 @@ object ScreenWatch {
                 if (d.unread) unread = true
                 if (d.outcome == ScamJudge.Outcome.NONE) continue
                 if (runCatching { Feedback.override("", t) }.getOrNull() == 0) continue
-                raise(app, pkg, d)
+                raise(key, d)
                 if (worst == null || d.outcome == ScamJudge.Outcome.ALERT) worst = d
                 if (d.outcome == ScamJudge.Outcome.ALERT && AlertDedup.first(t)) {
-                    val e = EventLog.add(if (kind == Kind.SMS) EventKind.SMS else EventKind.MESSAGE, Severity.HIGH, "Scam found by Vigil's AI on screen in $app", d.evidence, app, 0.8f,
+                    val e = EventLog.add(if (kind == Kind.SMS) EventKind.SMS else EventKind.MESSAGE, Severity.HIGH, "AI suggests a review · $app", d.evidence, app, 0.8f,
                         listOf("ai") + d.tags + EventLog.TAG_READ_ON_SCREEN)
                     ProofStore.keep(s, e) { Proofs.ai(t, d.evidence) }
-                    if (!asked) Notifier.alert(s, "⚠ This message looks like a scam", "${d.evidence}. Don't click links or call numbers in it.", Severity.HIGH, route = ProofStore.route(e))
+                    if (!asked) Notifier.alert(s, "AI assessment", "${d.evidence}. Don't click links or call numbers in it.", Severity.HIGH, route = ProofStore.route(e))
                 }
             }
-            if (asked && read) Notifier.alert(s, tr("Screen check:") + " " + app, worst?.evidence
+            if (asked && read && synchronized(this) { activeKey == key }) Notifier.alert(s, tr("Screen check:") + " " + app, worst?.evidence
                 ?: tr(AiScamCheck.nothing(unread)),
                 if (worst?.outcome == ScamJudge.Outcome.ALERT) Severity.HIGH else Severity.INFO, route = "screening")
         }
@@ -331,6 +355,8 @@ object ScreenWatch {
         val root = s.rootInActiveWindow ?: return
         if (root.packageName?.toString() != pkg) return
         val app = runCatching { s.packageManager.let { it.getApplicationLabel(it.getApplicationInfo(pkg, 0)).toString() } }.getOrDefault(pkg)
+        if (SensitiveRules.isMoneyOrSecretApp(pkg, app, Prefs.sensitiveApps) || PrivacyActivity.paused.value) return
+        PrivacyActivity.note(PrivacyActivity.Use.SCREEN)
         val read = read(s, root, pkg, app)
         if (ScreenRules.blocked(read.screen, s.packageName, Prefs.sensitiveApps, Kind.OTHER) != null) return
         val url = read.screen.nodes.firstOrNull { n -> val id = n.viewId.lowercase(); "url" in id || "location_bar" in id || "omnibar" in id }?.label?.trim().orEmpty()
@@ -343,16 +369,17 @@ object ScreenWatch {
         sites[host] = now
         if (sites.size > 200) sites.remove(sites.keys.first())
         AiScamCheck.later {
+            if (PrivacyActivity.paused.value || !reads(pkg)) return@later
             val whole = "Web page at $host\n$text"
             val d = AiScamCheck.look(s, whole, "web page") ?: return@later
             if (d.outcome != ScamJudge.Outcome.ALERT) return@later
-            raise(app, pkg, d.copy(outcome = ScamJudge.Outcome.CHECK))
+            // This background page review belongs to its own host, not the last message on screen.
             // News and help pages quote scams too, so an alarm needs a second sign: the address itself, or the rules.
             val link = runCatching { UrlAnalyzer.analyze(s, "https://$host") }.getOrNull()
             val second = (link != null && link.severity >= Severity.MEDIUM) || runCatching { ScamAnalyzer.analyze(s, text).evidence.isNotEmpty() }.getOrDefault(false)
             val e = EventLog.add(EventKind.LINK, if (second) Severity.HIGH else Severity.MEDIUM, "Check this web page: $host", d.evidence, host, 0.7f, listOf("ai") + d.tags + EventLog.TAG_READ_ON_SCREEN)
             ProofStore.keep(s, e) { Proofs.page(s, text, d.evidence, link ?: UrlAnalyzer.analyze(s, "https://$host")) }
-            if (second && AlertDedup.first(whole)) Notifier.alert(s, "⚠ This web page looks like a scam",
+            if (second && AlertDedup.first(whole)) Notifier.alert(s, "Web page warning",
                 "$host: ${d.evidence}. Don't type passwords or card numbers, pay, or call a number on it.", Severity.HIGH, route = ProofStore.route(e))
         }
     }
@@ -361,14 +388,14 @@ object ScreenWatch {
         var worst = Finding(Level.OK)
         for (u in ScamAnalyzer.extractUrls(text).distinct().take(40)) {
             if (extra && (!expanded() || !Prefs.linkScanOnScreen || !unlocked(s))) break
-            val key = "$pkg|$u"
+            val key = ScamJudge.key(u, pkg, false)
             val f = links[key] ?: run {
                 val v = UrlAnalyzer.analyze(s, u)
                 val found = if (v.severity >= Severity.HIGH) Finding(Level.RISK, listOf("${v.displayHost}: ${v.reasons.first()}"), v.severity, v.score) else Finding(Level.OK)
                 links[key] = found
                 if (found.level == Level.RISK) {
-                    val e = EventLog.add(EventKind.LINK, v.severity, "Dangerous link visible in $app", (if (extra) "" else "${v.url}\n") + v.reasons.joinToString("\n"), v.host, v.score, v.reasons + EventLog.TAG_READ_ON_SCREEN)
-                    if (!extra) ProofStore.keep(s, e) { Proofs.site(v) }
+                    val e = EventLog.add(EventKind.LINK, v.severity, "Dangerous link visible in $app", v.reasons.joinToString("\n"), v.host, v.score, v.reasons + EventLog.TAG_READ_ON_SCREEN)
+                    if (!extra) ProofStore.keep(s, e) { Proofs.site(v.copy(url = v.openHost, finalUrl = v.displayHost)) }
                     Notifier.alert(s, "⚠ Dangerous link on screen", "${v.displayHost}: ${v.reasons.first()}", v.severity, route = ProofStore.route(e))
                 }
                 found

@@ -72,7 +72,7 @@ class AnswerCardTest {
 
     @Test fun footerSaysWhereItCameFromAndHowOldItIs() {
         val builtIn = card("what is phishing").footer()
-        assertTrue(builtIn, builtIn.startsWith("Source: Vigil's built-in security guide; FTC: How To Recognize and Avoid Phishing Scams. Updated "))
+        assertTrue(builtIn, builtIn.startsWith("Source: ShieldLark's built-in security guide; FTC: How To Recognize and Avoid Phishing Scams. Updated "))
         assertTrue(builtIn.endsWith("Built-in knowledge."))
         assertTrue(card("what is phishing", version = 12).footer().endsWith("Knowledge version 12."))
         assertEquals("December 22, 2026", AnswerCards.date(1_797_897_600_000, ZoneId.of("UTC")))
@@ -82,7 +82,7 @@ class AnswerCardTest {
 
     @Test fun recencyIsStatedInPlainWords() {
         val seed = AnswerCards.recencyLine(0, pack.issuedAt)
-        assertTrue(seed, seed.contains("built into this version of Vigil") && seed.contains("No newer update has been downloaded yet"))
+        assertTrue(seed, seed.contains("built into this version of ShieldLark") && seed.contains("No newer update has been downloaded yet"))
         val updated = AnswerCards.recencyLine(7, pack.issuedAt)
         assertTrue(updated, updated.contains("last updated on") && updated.contains("version 7") && updated.contains("don't know about anything newer"))
         assertTrue(AnswerCards.recencyLine(0, 0).contains("stored on this phone"))

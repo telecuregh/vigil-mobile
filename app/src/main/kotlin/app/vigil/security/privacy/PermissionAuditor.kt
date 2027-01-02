@@ -102,14 +102,10 @@ object PermissionAuditor {
             score += 3
             flags += "Can install other apps on your phone. What this means: it could download and install apps without going through the Play Store. What to do: turn this off unless you specifically need it."
         }
-        if (hidden) {
-            score += 6
-            flags += "This app has no icon in your app drawer (hidden). What this means: someone may have installed it without your knowledge, or it could be spyware. What to do: if you don't recognize it, consider uninstalling it."
-        }
-        if (installer == null && !system) {
-            score += 4
-            flags += "Installed from outside an app store (sideloaded). What this means: it didn't go through Play Store safety checks. What to do: this is fine if you installed it yourself on purpose (like Vigil), but suspicious if you don't remember doing it."
-        }
+        // Plugins and companion services may have no launcher. Missing installer metadata
+        // also occurs after restores or a failed package query. Neither proves sideloading.
+        if (hidden) flags += "No launcher icon was found. This is common for plug-ins and background services."
+        if (installer.isNullOrBlank() && !system) flags += "Android did not provide the installation source."
         val sms = granted.any { it.id == "sms" }
         if (sms && (overlay || a11y)) {
             score += 10

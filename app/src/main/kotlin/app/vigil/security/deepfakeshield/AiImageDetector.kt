@@ -61,7 +61,7 @@ object AiImageDetector {
                 face = box != null
                 modelScore = DeepfakeModel.score(ctx, b)
                 val extra = ArrayList<String>()
-                modelScore?.let { extra += "On-device AI model: ${(it * 100).toInt()}% synthetic image score. This score cannot establish authenticity." } ?: run { extra += "The image classifier was unavailable." }
+                if (modelScore == null) extra += "The image classifier was unavailable."
                 if (box != null) runCatching {
                     val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
                     FaceConsistency.ratio(FaceConsistency.luma(px), b.width, b.height, box)?.let { r -> FaceConsistency.hint(listOf(r))?.let { extra += it } }
@@ -71,12 +71,12 @@ object AiImageDetector {
                 if (extra.isNotEmpty()) prov = prov.copy(facts = extra + prov.facts)
             } finally { b.recycle() }
         }
-        if (prov.origin == MediaProvenance.Origin.AI_LABELED) {
-            EventLog.add(EventKind.DEEPFAKE, Severity.MEDIUM, "A picture you checked is labeled as AI-made", prov.facts.joinToString(" "))
-        } else if ((modelScore ?: 0f) >= 0.85f) {
-            EventLog.add(EventKind.DEEPFAKE, Severity.MEDIUM, "A picture you checked looks AI-made or face-swapped to Vigil's model", prov.facts.joinToString(" "))
+        val result = ImageAnalysisResult(prov, face, modelScore = modelScore)
+        val review = ImpersonationReview.image(result)
+        if (review.level == ImpersonationReview.Level.ALTERATION || review.level == ImpersonationReview.Level.REVIEW) {
+            EventLog.add(EventKind.DEEPFAKE, Severity.MEDIUM, review.title, review.summary(), tags = listOf("ai", "image"))
         }
-        ImageAnalysisResult(prov, face, modelScore = modelScore)
+        result
     }
 
     /** Compare decoded, orientation-corrected pixels locally. No network or persistent image storage. */

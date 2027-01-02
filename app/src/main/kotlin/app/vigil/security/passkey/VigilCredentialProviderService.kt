@@ -54,7 +54,7 @@ class VigilCredentialProviderService : CredentialProviderService() {
             callback.onResult(BeginCreateCredentialResponse(createEntries = createEntries(request)))
         } catch (t: Throwable) {
             Passkeys.report("begin-create", t)
-            callback.onError(CreateCredentialUnknownException("Vigil could not prepare to save a passkey."))
+            callback.onError(CreateCredentialUnknownException("ShieldLark could not prepare to save a passkey."))
         }
     }
 
@@ -70,7 +70,7 @@ class VigilCredentialProviderService : CredentialProviderService() {
 
         val intent = Intent(this, PasskeyCreateActivity::class.java)
         val pending = PendingIntent.getActivity(this, REQUEST_CREATE, intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val entry = CreateEntry.Builder("Vigil vault", pending)
+        val entry = CreateEntry.Builder("ShieldLark vault", pending)
             .setDescription(tr("The passkey is saved in your encrypted vault."))
             .setIcon(Icon.createWithResource(this, R.drawable.ic_shield))
         if (Passkeys.vaultUnlocked()) {
@@ -89,7 +89,7 @@ class VigilCredentialProviderService : CredentialProviderService() {
             callback.onResult(signInResponse(request))
         } catch (t: Throwable) {
             Passkeys.report("begin-get", t)
-            callback.onError(GetCredentialUnknownException("Vigil could not look up your passkeys."))
+            callback.onError(GetCredentialUnknownException("ShieldLark could not look up your passkeys."))
         }
     }
 
@@ -105,7 +105,7 @@ class VigilCredentialProviderService : CredentialProviderService() {
             if (Passkeys.knownEmpty(this)) return nothing
             val intent = Intent(this, PasskeyUnlockActivity::class.java)
             val pending = PendingIntent.getActivity(this, REQUEST_UNLOCK, intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            return BeginGetCredentialResponse(authenticationActions = listOf(AuthenticationAction("Unlock Vigil to use your passkeys", pending)))
+            return BeginGetCredentialResponse(authenticationActions = listOf(AuthenticationAction("Unlock ShieldLark to use your passkeys", pending)))
         }
         Passkeys.rememberCount(this)
         return BeginGetCredentialResponse(credentialEntries = PasskeyEntries.forSignIn(this, request))

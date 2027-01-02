@@ -88,7 +88,7 @@ object CallWatch {
         if (!PhoneReader.has(app, Manifest.permission.READ_CONTACTS)) return Party(number, Who.UNKNOWN)
         // The people in the person's own SOS list are known, whether or not they are in the phone's contacts.
         if (NumberIntel.inContacts(app, number) || Prefs.sosContacts.any { NumberIntel.normalize(it) == number }) return Party(number, Who.SAVED)
-        val v = NumberIntel.assess(app, number)
+        val v = NumberIntel.assessCall(app, number)
         return Party(number, Who.UNSAVED, proof = if (v.severity >= Severity.HIGH) v.reasons.firstOrNull() else null)
     }
 

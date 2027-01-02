@@ -59,7 +59,7 @@ object PackSync {
         val manifestReply = try { transport.manifest() } catch (_: Exception) { return offline() }
         when (manifestReply.code) {
             200 -> Unit
-            404 -> return SyncResult(SyncOutcome.NOTHING_PUBLISHED, "No update has been published yet. Vigil is using its built-in knowledge.", current.version)
+            404 -> return SyncResult(SyncOutcome.NOTHING_PUBLISHED, "No update has been published yet. ShieldLark is using its built-in knowledge.", current.version)
             401, 402, 403 -> return SyncResult(SyncOutcome.NOT_IN_PLAN, "Knowledge updates are not included for this phone right now. The knowledge already on the phone keeps working.", current.version)
             else -> return serverError(manifestReply.code, current.version)
         }
@@ -83,9 +83,9 @@ object PackSync {
         }
     }
 
-    private fun offline() = SyncResult(SyncOutcome.OFFLINE, "Could not reach Vigil's server. The knowledge already on the phone keeps working; Vigil will try again later.")
+    private fun offline() = SyncResult(SyncOutcome.OFFLINE, "Could not reach ShieldLark's server. The knowledge already on the phone keeps working; ShieldLark will try again later.")
     private fun serverError(code: Int, version: Int) =
-        SyncResult(SyncOutcome.SERVER_ERROR, "Vigil's server had a problem (error $code). Vigil will try again later.", version, detail = "HTTP $code")
+        SyncResult(SyncOutcome.SERVER_ERROR, "ShieldLark's server had a problem (error $code). ShieldLark will try again later.", version, detail = "HTTP $code")
     private fun refused(r: PackCheck.Refused, version: Int) =
         SyncResult(SyncOutcome.REFUSED, r.reason.plain + " The knowledge already on the phone keeps working.", version, r.reason, r.detail)
 }

@@ -43,9 +43,9 @@ import java.time.LocalDate
 internal object LifeSettings {
     private val settings = FeatureLink("settings", listOf("vigil settings", "vigil preferences", "app settings"),
         facts = Life.facts { ctx ->
-            say(if (Notifier.canNotify(ctx)) "Vigil may show notifications." else "Android is blocking Vigil's notifications, so no warning can appear.")
+            say(if (Notifier.canNotify(ctx)) "ShieldLark may show notifications." else "Android is blocking ShieldLark's notifications, so no warning can appear.")
             say(when (ThemeState.mode.value) { ThemeMode.SYSTEM -> "The look follows the phone's light or dark setting."; ThemeMode.DARK -> "The look is always dark."; else -> "The look is always light." })
-            say("Things you told Vigil that it remembers: ${ConversationMemory.all(ctx).size}")
+            say("Things you told ShieldLark that it remembers: ${ConversationMemory.all(ctx).size}")
             say("Habits learned on this phone: ${LearningStore.all(ctx).habits.size}")
             say(if (Prefs.ownNumber.isBlank()) "Your own number is not saved, so calls that copy it cannot be spotted." else "Your own number is saved, to spot calls that copy it.")
         },
@@ -56,26 +56,26 @@ internal object LifeSettings {
                 listOf("background listening", "listening in the background", "hey vigil in the background", "hands free listening"),
                 { BackgroundListening.running.value || Life.starting("background") }, { ctx -> Life.closed("settings") ?: listen(ctx) },
                 { ctx -> Life.closed("settings") ?: run { Life.onMain { BackgroundListening.stop(ctx) }; Outcome.Done("Background listening is off.") } }),
-            if (!Edition.FULL) null else Life.preference("every_time", "Require \"Hey Vigil\" every time", listOf("hey vigil every time", "wake words every time", "wake phrase every time"),
+            if (!Edition.FULL) null else Life.preference("every_time", "Require \"Hey ShieldLark\" every time", listOf("hey vigil every time", "wake words every time", "wake phrase every time"),
                 { BackgroundPrefs.everyTime(it) }) { ctx, v -> BackgroundPrefs.setEveryTime(ctx, v) },
-            Life.preference("talk_over", "Interrupt Vigil by talking", listOf("talk over", "talking over you", "interrupting by voice", "barge in", "voice interruption"),
+            Life.preference("talk_over", "Interrupt ShieldLark by talking", listOf("talk over", "talking over you", "interrupting by voice", "barge in", "voice interruption"),
                 { VoicePrefs.talkOver(it) }) { ctx, v -> VoicePrefs.setTalkOver(ctx, v) },
-            Life.preference("greet", "Greet me when I open Vigil", listOf("greeting", "voice greeting", "welcome greeting", "greetings"),
+            Life.preference("greet", "Greet me when I open ShieldLark", listOf("greeting", "voice greeting", "welcome greeting", "greetings"),
                 { VoicePrefs.greetOnOpen(it) }) { ctx, v -> VoicePrefs.setGreetOnOpen(ctx, v) },
             if (!Edition.FULL) null else FeatureSwitch("natural_voice", "Use the natural voice", listOf("natural voice", "human voice", "natural sounding voice"),
                 { NeuralVoice.installed(it) && NeuralVoice.on(it) },
                 { ctx -> Life.closed("settings") ?: if (!NeuralVoice.installed(ctx)) Outcome.NeedsYou("The natural voice is not on this phone yet. Download it here first.", "settings")
                     else { NeuralVoice.setOn(ctx, true); Outcome.Done("The natural voice is on.") } },
                 { ctx -> Life.closed("settings") ?: run { NeuralVoice.setOn(ctx, false); Outcome.Done("The natural voice is off. The phone's own voice is used.") } }),
-            Life.preference("memory", "Remember what I tell Vigil", listOf("conversation memory", "remembering", "remembering what i say", "vigil memory", "your memory"),
+            Life.preference("memory", "Remember what I tell ShieldLark", listOf("conversation memory", "remembering", "remembering what i say", "vigil memory", "your memory"),
                 { ConversationMemory.enabled(it) }) { ctx, v -> ConversationMemory.setEnabled(ctx, v) },
             Life.preference("learning", "Learn from how I use it", listOf("learning", "learning my habits", "habit learning", "learning from me"),
                 { LearningStore.enabled(it) }) { ctx, v -> LearningStore.setEnabled(ctx, v) },
-            if (!Edition.FULL) null else Life.yours("control", "Let Vigil control this phone", listOf("phone control", "controlling my phone", "control of my phone", "controlling this phone"), "settings",
-                "Phone control lets Vigil tap and type for you. Only you can turn that on, here.",
+            if (!Edition.FULL) null else Life.yours("control", "Let ShieldLark control this phone", listOf("phone control", "controlling my phone", "control of my phone", "controlling this phone"), "settings",
+                "Phone control lets ShieldLark tap and type for you. Only you can turn that on, here.",
                 off = { ctx -> Life.onMain { ControlStore.setEnabled(ctx, false); ControlDriver.stop(ctx) }; Outcome.Done("Phone control is off.") }) { ControlStore.enabled(it) },
             Life.yours("advanced", "Advanced brain", listOf("the stronger ai", "server ai", "advanced ai", "cloud brain"), "assistant",
-                "Advanced brain sends your requests and the words on the screen to your Vigil server. Read that and decide yourself, under Assistant tasks and advanced brain.",
+                "Advanced brain sends your requests and the words on the screen to your ShieldLark server. Read that and decide yourself, under Assistant tasks and advanced brain.",
                 off = { ctx -> Brain.set(ctx, false); Outcome.Done("Advanced brain is off.") }) { Brain.enabled(it) },
         ))
 
@@ -84,7 +84,7 @@ internal object LifeSettings {
         BackgroundListening.blocked(ctx)?.let { return Outcome.NeedsYou(it, "settings") }
         return Life.service("background", { BackgroundListening.running.value },
             { BackgroundPrefs.setOn(ctx, true); BackgroundListening.start(ctx); BackgroundListening.problem.value.isEmpty() },
-            "Background listening is on. Say Hey Vigil at any time. It uses more battery, and Android shows its microphone sign.",
+            "Background listening is on. Say Hey ShieldLark at any time. It uses more battery, and Android shows its microphone sign.",
             { Outcome.NeedsYou(BackgroundListening.problem.value.ifEmpty { "Background listening has not started. Check it here." }, "settings") })
     }
 
@@ -93,27 +93,27 @@ internal object LifeSettings {
             val c = Life.crashes(CrashReporter.report(ctx))
             if (c.latest.isEmpty()) say("No crashes recorded.") else {
                 say("Crashes recorded: ${c.crashes}")
-                say("Times Android says it closed Vigil: ${c.exits}")
-                say("Errors Vigil recovered from: ${c.caught}")
+                say("Times Android says it closed ShieldLark: ${c.exits}")
+                say("Errors ShieldLark recovered from: ${c.caught}")
                 say("Newest entry: ${c.latest}")
                 if (CrashReporter.unseen(ctx)) say("There is a report you have not looked at yet.")
             }
         },
         actions = listOf(FeatureAction("check", "Check for crashes", listOf("check for vigil crashes", "crash check", "crash summary", "why did vigil close")) { ctx ->
             val c = Life.crashes(CrashReporter.report(ctx))
-            Outcome.Done(if (c.latest.isEmpty()) "No crashes recorded." else Life.lines("Crashes recorded: ${c.crashes}", "Times Android says it closed Vigil: ${c.exits}",
-                "Errors Vigil recovered from: ${c.caught}", "Newest entry: ${c.latest}", "Open Crash reports to read or share them. Nothing is sent by itself."))
+            Outcome.Done(if (c.latest.isEmpty()) "No crashes recorded." else Life.lines("Crashes recorded: ${c.crashes}", "Times Android says it closed ShieldLark: ${c.exits}",
+                "Errors ShieldLark recovered from: ${c.caught}", "Newest entry: ${c.latest}", "Open Crash reports to read or share them. Nothing is sent by itself."))
         }))
 
     private val train = FeatureLink("train", listOf("train vigil", "training", "vigil training"),
         facts = Life.facts { ctx ->
             say("Examples of scams and real messages you taught: ${runCatching { app.vigil.security.core.Feedback.examples().size }.getOrDefault(0)}")
             app.vigil.security.train.Library.all(ctx).filter(app.vigil.security.train.Library::counts).partition { it.from == 0L }.let { (own, sent) ->
-                say("Files you had Vigil learn: ${own.size}"); own.takeLast(5).forEach { say(it.name) }
-                say("Files Vigil's makers sent: ${sent.size}"); sent.takeLast(5).forEach { say(it.name) }
+                say("Files you had ShieldLark learn: ${own.size}"); own.takeLast(5).forEach { say(it.name) }
+                say("Files ShieldLark's makers sent: ${sent.size}"); sent.takeLast(5).forEach { say(it.name) }
             }
             say("Answers you taught: ${ConversationMemory.all(ctx).count { it.ask.isNotEmpty() }}")
-            if (Edition.FULL && app.vigil.security.voice.neural.WakeTraining.available(ctx)) say(if (app.vigil.security.voice.neural.WakeTraining.trained(ctx)) "Vigil has learned how you say Hey Vigil." else "Vigil has not learned your voice yet.")
+            if (Edition.FULL && app.vigil.security.voice.neural.WakeTraining.available(ctx)) say(if (app.vigil.security.voice.neural.WakeTraining.trained(ctx)) "ShieldLark has learned how you say Hey ShieldLark." else "ShieldLark has not learned your voice yet.")
         })
 
     // ── Updates ──────────────────────────────────────────────────────
@@ -122,7 +122,7 @@ internal object LifeSettings {
         is UpdateState.Available -> "A newer version is available: ${s.m.versionName}"
         is UpdateState.Downloading -> "The update is being downloaded."
         is UpdateState.Ready -> "An update is downloaded, checked and ready to install."
-        is UpdateState.NeedsPermission -> "An update is ready. Android first needs you to allow Vigil to install it."
+        is UpdateState.NeedsPermission -> "An update is ready. Android first needs you to allow ShieldLark to install it."
         UpdateState.Installing -> "The update is being installed."
         UpdateState.UpToDate -> "You have the latest version."
         else -> null
@@ -132,7 +132,7 @@ internal object LifeSettings {
         facts = Life.facts { ctx ->
             say("Installed version: ${BuildConfig.VERSION_NAME}")
             say(if (UpdateManager.channelUrl().isBlank()) "This phone is not paired for updates yet." else if (PhoneUpdates.paired(ctx)) "This phone is paired for private updates." else "Updates come from your own signed channel.")
-            say(if (Prefs.lastUpdateCheck > 0) "Last checked for an update: ${PersonalAi.time(Prefs.lastUpdateCheck)}" else "Vigil has not checked for an update yet.")
+            say(if (Prefs.lastUpdateCheck > 0) "Last checked for an update: ${PersonalAi.time(Prefs.lastUpdateCheck)}" else "ShieldLark has not checked for an update yet.")
             updateLine(UpdateManager.state.value)?.let { say(it) }
         },
         switches = listOf(
@@ -142,11 +142,11 @@ internal object LifeSettings {
                 { Prefs.updateWifiOnly }, route = "updates") { ctx, v -> Prefs.updateWifiOnly = v; UpdateScheduler.ensureScheduled(ctx) },
         ),
         actions = listOf(FeatureAction("check", "Check for updates", listOf("check for an update", "check for a new version", "check for vigil updates", "look for updates", "update check", "is there an update", "are you up to date")) { ctx ->
-            if (UpdateManager.channelUrl().isBlank()) Outcome.NeedsYou("Pair this phone here first. Then Vigil can check for updates.", "updates")
+            if (UpdateManager.channelUrl().isBlank()) Outcome.NeedsYou("Pair this phone here first. Then ShieldLark can check for updates.", "updates")
             else {
                 // As the background job asks: it only finds out. Downloading and installing stay with the screen and the schedule.
                 UpdateManager.check(ctx, manual = true, backgroundTransfer = true)
-                updateLine(UpdateManager.state.value)?.let { Outcome.Done(it) } ?: Outcome.Cannot("Vigil could not check for updates. Open Updates to see why.", "updates")
+                updateLine(UpdateManager.state.value)?.let { Outcome.Done(it) } ?: Outcome.Cannot("ShieldLark could not check for updates. Open Updates to see why.", "updates")
             }
         }))
 
@@ -176,13 +176,13 @@ internal object LifeSettings {
                 say(when (FleetCommandVerifier.enrollment(ctx)) {
                     Enrollment.ORGANIZATION -> "An organization can manage this phone."
                     Enrollment.PERSONAL -> "This is a personal phone, registered for your plan only. Nobody can control it from a console."
-                    else -> "Vigil needs to know whether an organization manages this phone. Until you answer here, nobody can control it."
+                    else -> "ShieldLark needs to know whether an organization manages this phone. Until you answer here, nobody can control it."
                 })
                 Prefs.orgName.takeIf { it.isNotBlank() }?.let { outside("Registered with: ${raw(it)}") }
                 say(EnterpriseClient.lastOk.value.let { if (it > 0) "Last check-in: ${PersonalAi.time(it)}" else "Not checked in yet." })
                 say("Settings your administrator keeps on: ${EnterpriseClient.policy.value.forceSettings.count { it.value }}")
             }
-            say(if (DeviceAdmin.isActive(ctx)) "Device admin is active for Vigil." else "Device admin is not active for Vigil.")
+            say(if (DeviceAdmin.isActive(ctx)) "Device admin is active for ShieldLark." else "Device admin is not active for ShieldLark.")
         })
 
     // ── Subscriptions ────────────────────────────────────────────────
@@ -204,20 +204,20 @@ internal object LifeSettings {
         switches = listOf(FeatureSwitch("detect", "Find them automatically", listOf("finding subscriptions", "subscription finder", "finding my bills", "automatic subscription finding", "bill reminders"),
             { Subscriptions.enabled(it) },
             { ctx -> if (!Licensing.has(Feature.AI_ASSISTANT)) Life.noPlan(Feature.AI_ASSISTANT)
-                else { Subscriptions.enable(ctx, true); MoneyWorker.sync(ctx); MoneyWorker.scanNow(ctx); Outcome.Done("Vigil now looks for subscriptions and bills by itself, on this phone.") } },
-            { ctx -> Subscriptions.enable(ctx, false); MoneyWorker.sync(ctx); Outcome.Done("Vigil no longer looks for subscriptions. What it found stays.") })),
+                else { Subscriptions.enable(ctx, true); MoneyWorker.sync(ctx); MoneyWorker.scanNow(ctx); Outcome.Done("ShieldLark now looks for subscriptions and bills by itself, on this phone.") } },
+            { ctx -> Subscriptions.enable(ctx, false); MoneyWorker.sync(ctx); Outcome.Done("ShieldLark no longer looks for subscriptions. What it found stays.") })),
         actions = listOf(FeatureAction("total", "Add up my subscriptions", listOf("add up my bills", "check my subscriptions", "check my bills", "subscription total", "subscription check")) { ctx ->
             if (!Licensing.has(Feature.AI_ASSISTANT)) Life.noPlan(Feature.AI_ASSISTANT)
-            else money(Money.items(ctx), LocalDate.now()).let { l -> Outcome.Done(if (Money.items(ctx).isEmpty()) "Nothing found yet. Connect email in Vigil, or add one yourself." else l.joinToString("\n")) }
+            else money(Money.items(ctx), LocalDate.now()).let { l -> Outcome.Done(if (Money.items(ctx).isEmpty()) "Nothing found yet. Connect email in ShieldLark, or add one yourself." else l.joinToString("\n")) }
         }))
 
     private val knowledge = FeatureLink("knowledge", listOf("security knowledge updates", "vigil's knowledge", "your security knowledge"),
         facts = Life.facts(Feature.AI_ASSISTANT) {
             val k = KnowledgeHub.status.value
             if (!k.loaded) say("The knowledge on this phone has not been read yet.") else {
-                say(if (k.version > 0) "Knowledge version: ${k.version}" else "Vigil uses the knowledge that came with the app. No update has been downloaded yet.")
+                say(if (k.version > 0) "Knowledge version: ${k.version}" else "ShieldLark uses the knowledge that came with the app. No update has been downloaded yet.")
                 say("Playbooks: ${k.playbooks} · Wording patterns: ${k.patterns} · Indicators: ${k.indicators}")
-                say(if (k.lastCheck > 0) "Last checked for new knowledge: ${PersonalAi.time(k.lastCheck)}" else "Vigil has not checked for new knowledge yet.")
+                say(if (k.lastCheck > 0) "Last checked for new knowledge: ${PersonalAi.time(k.lastCheck)}" else "ShieldLark has not checked for new knowledge yet.")
                 if (k.lastFailure.isNotEmpty()) say(k.lastFailure)
             }
         },
@@ -230,7 +230,7 @@ internal object LifeSettings {
                 } },
                 { ctx -> KnowledgeHub.setMobileData(ctx, false); Outcome.Done("New knowledge now waits for Wi-Fi.") }),
             Life.yours("improve", "Share pattern counts", listOf("sharing pattern counts", "help improve detection", "helping improve detection", "pattern sharing"), "knowledge",
-                "This sends counts of matched wording patterns to Vigil's server, and no message text. Turn it on here if you agree.", Feature.AI_ASSISTANT,
+                "This sends counts of matched wording patterns to ShieldLark's server, and no message text. Turn it on here if you agree.", Feature.AI_ASSISTANT,
                 off = { ctx -> KnowledgeHub.setImproveDetection(ctx, false); Outcome.Done("Pattern counts are no longer shared, and the ones on this phone are deleted.") }) { KnowledgeHub.status.value.improveDetection },
         ),
         actions = listOf(FeatureAction("check", "Check for new knowledge", listOf("check for knowledge updates", "check knowledge updates", "update your knowledge", "knowledge check", "check for new scams")) { ctx ->

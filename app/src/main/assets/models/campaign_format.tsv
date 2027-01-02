@@ -1,0 +1,127 @@
+list	unsubscribe	6
+list	opt out	3
+list	opt-out	6
+list	remove yourself	6
+list	stop receiving	4
+list	email preferences	-4
+list	manage preferences	-1
+list	manage your preferences	5
+list	update your preferences	6
+list	email settings	-6
+delivery	subscribed	6
+delivery	signed up	6
+delivery	you are receiving	4
+delivery	you received this	3
+delivery	receiving these	-4
+delivery	receiving this	3
+delivery	sent to you	-6
+delivery	mailing list	6
+delivery	email list	6
+delivery	fewer emails	6
+delivery	fewer messages	6
+format	view in browser	0
+format	view this email	6
+format	view online	-6
+format	privacy policy	3
+format	all rights reserved	-2
+format	forward this email	4
+format	forward to a friend	6
+format	having trouble viewing	6
+format	contact us	-5
+news	newsletter	5
+news	weekly digest	6
+news	weekly update	6
+news	this edition	6
+news	this issue	-1
+news	in this email	1
+news	read more	5
+news	latest news	6
+news	this week	6
+news	weekly roundup	6
+news	full story	6
+sale	% off	6
+sale	discount	1
+sale	promo code	6
+sale	coupon	6
+sale	free shipping	6
+sale	on sale	6
+sale	special offer	1
+sale	clearance	-1
+sale	save big	6
+sale	exclusive offer	6
+sale	limited time offer	6
+sale	off your order	6
+shop	shop now	6
+shop	shop the	0
+shop	our store	3
+shop	online store	-2
+shop	our shop	6
+shop	new arrivals	6
+shop	at checkout	6
+shop	our collection	6
+shop	merchandise	6
+shop	buy now	6
+shop	your purchase	-2
+shop	your order	-6
+shop	gift shop	0
+paid	your subscription	6
+paid	subscription renewal	0
+paid	subscription fee	6
+paid	monthly subscription	0
+paid	membership renewal	6
+paid	your membership	-1
+paid	your monthly	-6
+paid	annual membership	6
+paid	recurring donation	6
+paid	monthly donation	6
+paid	monthly contribution	6
+paid	recurring contribution	6
+cycle	will renew	6
+cycle	automatically renew	0
+cycle	auto-renew	0
+cycle	billing cycle	0
+cycle	billing date	0
+cycle	next payment	6
+cycle	each month	6
+cycle	every month	6
+cycle	monthly payment	-6
+cycle	per month	6
+cycle	recurring payment	0
+cycle	will be charged	-6
+campaign	paid for by	6
+campaign	authorized by	6
+campaign	sent by	1
+campaign	sponsored by	6
+campaign	campaign update	6
+campaign	sent on behalf	6
+campaign	you can also	4
+campaign	on behalf of	5
+appeal	donate	6
+appeal	chip in	6
+appeal	contribute	6
+appeal	contribution	6
+appeal	your support	6
+appeal	fundraising	6
+appeal	join us	6
+appeal	volunteer	6
+appeal	support our	6
+appeal	make a gift	6
+pressure	today only	6
+pressure	right now	6
+pressure	act now	6
+pressure	last chance	6
+pressure	before midnight	6
+pressure	time is running out	6
+pressure	final hours	6
+pressure	urgent	1
+pressure	immediately	2
+account	password	-6
+account	verification code	0
+account	your account	-6
+account	sign in	-6
+account	login	-6
+account	log in	-6
+account	verify your	-6
+account	confirm your	-6
+account	security alert	-6
+account	update your payment	0

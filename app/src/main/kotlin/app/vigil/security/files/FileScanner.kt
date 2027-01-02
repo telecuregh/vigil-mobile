@@ -1,5 +1,7 @@
 package app.vigil.security.files
 
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -25,15 +27,16 @@ import java.util.zip.ZipInputStream
 object FileScanner {
     enum class Level { CLEAN, SUSPICIOUS, DANGEROUS }
     /** [supporting]: worth telling the person, but it can't make a file suspicious without another finding. */
-    data class Finding(val text: String, val severity: Severity, val supporting: Boolean = false)
+    data class Finding(val text: String, val severity: Severity, val supporting: Boolean = false, val incomplete: Boolean = false)
     data class Verdict(
         val name: String, val size: Long, val type: String, val sha256: String,
         val level: Level, val findings: List<Finding>, val knownMalware: String? = null,
     ) {
+        val partial: Boolean get() = findings.any { it.incomplete } || sha256.isBlank()
         val summary: String get() = when (level) {
             Level.DANGEROUS -> "Dangerous: ${findings.firstOrNull { it.severity >= Severity.HIGH }?.text ?: findings.firstOrNull()?.text ?: "malware found"}"
             Level.SUSPICIOUS -> "Be careful: ${findings.firstOrNull()?.text ?: "something unusual"}"
-            Level.CLEAN -> if (weakReport) "No proof of a threat, but: ${findings.first { it.severity > Severity.INFO }.text}" else "No threats found"
+            Level.CLEAN -> if (partial) "Not fully checked. Some checks could not finish." else if (weakReport) "No proof of a threat, but: ${findings.first { it.severity > Severity.INFO }.text}" else "No threat detected by the completed checks"
         }
         /** Nothing proves the file is dangerous, but something about it is worth reading. */
         val weakReport: Boolean get() = level == Level.CLEAN && findings.any { it.severity > Severity.INFO }
@@ -69,7 +72,7 @@ object FileScanner {
         val name = displayName ?: nameOf(ctx, uri)
         val read = ctx.contentResolver.openInputStream(uri)?.use { FileHash.read(it, MAX_BYTES) } ?: throw IllegalStateException("Can't open this file")
         val v = scanBytes(ctx, name, read.head, read)
-        return if (maybeApk(name, read.head)) withCopy(ctx, uri, read) { withApk(v, ApkReader.read(ctx, it, read.sha256)) } ?: v else v
+        return if (maybeApk(name, read.head)) withCopy(ctx, uri, read) { withApk(v, ApkReader.read(ctx, it, read.sha256)) } ?: withApk(v, null) else v
     }
 
     fun scanFile(ctx: Context, f: java.io.File): Verdict {
@@ -108,14 +111,16 @@ object FileScanner {
      * reminder stays a caution. An update signed by the maker of the app already on this phone (Vigil's included) loses it.
      */
     internal fun withApk(v: Verdict, facts: ApkFacts?): Verdict {
-        if (facts == null) return v
+        if (facts == null) return v.copy(findings = v.findings + Finding(
+            "Android could not verify this app's permissions and signer. Check the source before installing.",
+            Severity.LOW, supporting = true, incomplete = true))
         val (quiet, notes) = ApkRules.notes(facts).partition { it.quiet }.let { (q, n) ->
             q.map { Finding(it.text, Severity.LOW, supporting = true) } to n.map { Finding(it.text, if (it.proof) Severity.CRITICAL else Severity.MEDIUM) } }
         val base = if (facts.sameMaker == SameMaker.YES && facts.installedAs != null)
             trustedUpdate(v, "Update for ${facts.installedAs}, signed by the same developer as the version already on this phone.")
         else v.copy(findings = v.findings.filterNot { it.text.startsWith(APK_NOTE) } +
-            if (notes.isEmpty() && quiet.isNotEmpty()) listOf(Finding("$APK_NOTE Vigil found nothing known against it. What it can do is listed here. That is normal for some apps and wrong for others, so only install it if that fits what the app is for.", Severity.LOW, supporting = true))
-            else if (notes.isEmpty()) listOf(Finding("$APK_NOTE Vigil read what it asks for and who signed it, and found no known warning sign. That is not proof that it is safe. Only install apps from stores or makers you trust.", Severity.LOW, supporting = true)) else emptyList())
+            if (notes.isEmpty() && quiet.isNotEmpty()) listOf(Finding("$APK_NOTE ShieldLark found nothing known against it. What it can do is listed here. That is normal for some apps and wrong for others, so only install it if that fits what the app is for.", Severity.LOW, supporting = true))
+            else if (notes.isEmpty()) listOf(Finding("$APK_NOTE ShieldLark read what it asks for and who signed it, and found no known warning sign. That is not proof that it is safe. Only install apps from stores or makers you trust.", Severity.LOW, supporting = true)) else emptyList())
         val others = notes + base.findings + quiet
         val all = others.map { if (it.supporting && it.text.startsWith("This exact file is")) supportFinding(it.text, others) else it }
         return base.copy(level = levelOf(all, v.knownMalware != null), findings = all.sortedByDescending { it.severity })
@@ -124,7 +129,7 @@ object FileScanner {
     internal fun trustedUpdate(v: Verdict, note: String): Verdict {
         val others = v.findings.filterNot { it.text.startsWith(APK_NOTE) }
         // Without the APK note a threat-list entry may be the only finding left.
-        val rest = others.map { if (it.supporting) supportFinding(it.text, others) else it }
+        val rest = others.map { if (it.supporting && !it.incomplete) supportFinding(it.text, others) else it }
         return v.copy(level = levelOf(rest, v.knownMalware != null), findings = listOf(Finding(note, Severity.INFO)) + rest)
     }
 
@@ -140,13 +145,13 @@ object FileScanner {
         if (Eicar.isIn(b, read.size)) f += Finding(EICAR_NOTE, Severity.CRITICAL)
         when (type) {
             "PDF" -> pdf(ctx, b, f)
-            "ZIP" -> zipBased(b, name, ext, f, depth = 0, whole = read.whole)
+            "ZIP" -> zipBased(b, ext, f, DocumentLinks(ctx, f), depth = 0, whole = read.whole)
             "OLE" -> ole(b, f)
             "RTF" -> rtf(b, f)
             "JPEG", "PNG", "GIF" -> if (read.whole) image(b, type, f)   // needs the real end of the picture
             "SVG", "HTML" -> markup(b, type, f)
             "EXE", "ELF", "MACHO" -> f += Finding("This is a computer program (${type.lowercase()}), not a document. Don't open it unless you know exactly what it is.", if (ext in DOC_EXT) Severity.CRITICAL else Severity.MEDIUM)
-            "RAR", "7Z" -> f += Finding("Compressed archive (${type}). Vigil can't look inside this kind; only open it if you expected it.", Severity.LOW)
+            "RAR", "7Z" -> f += Finding("Compressed archive (${type}). ShieldLark can't look inside this kind; only open it if you expected it.", Severity.LOW, incomplete = true)
         }
         if (type == "TEXT" && ext in SCRIPT_EXT) f += when {
             // A script dressed up as a bill or document is the classic email-malware trick; a plain script is often just code.
@@ -155,17 +160,28 @@ object FileScanner {
             else -> Finding("Script file (.$ext): it runs commands when opened on a computer. Only open it if you expected it.", Severity.MEDIUM)
         }
         // Scam wording inside documents (fake invoices, call-back scams...).
-        textOf(b, type)?.takeIf { it.length > 40 }?.let { txt ->
-            val ev = ctx?.let { c -> runCatching { app.vigil.security.ml.ScamAnalyzer.analyze(c, txt.take(20_000), forDocument = true).evidence }.getOrNull() } ?: emptyList()
+        // Without a context neither consumer runs. Skip otherwise unused PDF
+        // inflation and document extraction in the bounded mail scanner.
+        if (ctx != null) textOf(b, type)?.takeIf { it.length > 40 }?.let { txt ->
+            val ev = runCatching { app.vigil.security.ml.ScamAnalyzer.analyze(ctx, txt.take(20_000), forDocument = true).evidence }.getOrNull().orEmpty()
             ev.take(3).forEach { f += Finding("Scam content: $it", Severity.HIGH) }
             // The AI on this phone reads what the rules passed. A document can quote a scam, so it only asks for care.
-            if (ev.isEmpty() && ctx != null && app.vigil.security.ml.ScamJudge.worthAsking(txt)) {
+            if (ev.isEmpty() && app.vigil.security.ml.ScamJudge.worthAsking(txt)) {
                 val shown = txt.take(20_000)
                 runCatching { app.vigil.security.ai.AiScamCheck.look(ctx, shown, "document") }.getOrNull()
                     ?.takeIf { it.outcome != app.vigil.security.ml.ScamJudge.Outcome.NONE }?.let { f += Finding(it.evidence, Severity.MEDIUM) }
             }
         }
-        val known = ctx?.takeIf { sha.isNotEmpty() }?.let { FileIntel.lookup(it, sha) }
+        if (read.whole && (type != "ZIP" || ext == "apk" && lastIndexOf(b, "AndroidManifest.xml".toByteArray()) >= 0) &&
+            app.vigil.security.ml.ThreatSignals.file(ctx, type, ext, b, read.size)) {
+            f += supportFinding("This file's byte pattern resembles malware samples. That alone can't confirm malware.", f)
+        }
+        val reputation = ctx?.takeIf { sha.isNotEmpty() }?.let { FileIntel.ask(it, sha) }
+        if (reputation != null && !reputation.answered) f += Finding(
+            "Online file reputation was unavailable. Recheck when connected.",
+            Severity.LOW, supporting = true, incomplete = true)
+        reputation?.hint?.let { f += Finding("Unconfirmed file report: $it", Severity.LOW, supporting = true) }
+        val known = reputation?.malware
         if (known != null) f.add(0, Finding("Known malware: $known. This exact file is on a malware list.", Severity.CRITICAL))
         if (ctx != null && sha.isNotEmpty()) app.vigil.security.malware.AppCheck.publishedName(ctx, sha)?.let { f.add(0, Finding(it, Severity.CRITICAL)) }
         // Threat intelligence by SHA-256, answered from memory (no network, no context needed). Proof is treated like a
@@ -179,9 +195,9 @@ object FileScanner {
             }
         }
         if (!read.whole) f += Finding(
-            if (read.sha256 != null) "Not fully checked: this file is bigger than ${MAX_BYTES shr 20} MB. Vigil took the fingerprint of the whole file, but only looked inside the first ${MAX_BYTES shr 20} MB."
-            else "Not fully checked: this file is too large for Vigil. Only the first ${MAX_BYTES shr 20} MB was looked at, and the file could not be compared with malware lists.",
-            Severity.LOW, supporting = true)
+            if (read.sha256 != null) "Not fully checked: this file is bigger than ${MAX_BYTES shr 20} MB. ShieldLark took the fingerprint of the whole file, but only looked inside the first ${MAX_BYTES shr 20} MB."
+            else "Not fully checked: this file is too large for ShieldLark. Only the first ${MAX_BYTES shr 20} MB was looked at, and the file could not be compared with malware lists.",
+            Severity.LOW, supporting = true, incomplete = true)
         return Verdict(name, read.size, typeLabel(type, ext), sha, levelOf(f, known != null), f.sortedByDescending { it.severity }, known)
     }
 
@@ -242,31 +258,38 @@ object FileScanner {
     private fun pdf(ctx: Context?, b: ByteArray, f: MutableList<Finding>) {
         val raw = String(b, Charsets.ISO_8859_1)
         val t = decodePdfNames(raw)
-        val js = Regex("/(JS|JavaScript)\\b").containsMatchIn(t)
-        val open = Regex("/(OpenAction|AA)\\b").containsMatchIn(t)
-        if (js && open) f += Finding("PDF runs JavaScript automatically when opened.", Severity.HIGH)
+        // A word boundary also matches arbitrary bytes and prefixes of a longer
+        // PDF name. Only a PDF delimiter or end of input terminates a name.
+        val actions = pdfAction.findAll(t).map { it.groupValues[1] }.toSet()
+        val js = "JS" in actions || "JavaScript" in actions
+        val open = "OpenAction" in actions || "AA" in actions
+        if (js && open) f += Finding("PDF contains JavaScript and an automatic action.", Severity.HIGH)
         else if (js) f += Finding("PDF contains JavaScript.", Severity.MEDIUM)
-        if (Regex("/Launch\\b").containsMatchIn(t)) f += Finding("PDF tries to launch a program or command.", Severity.CRITICAL)
-        if (Regex("/EmbeddedFile\\b").containsMatchIn(t)) {
+        if ("Launch" in actions) f += Finding("PDF tries to launch a program or command.", Severity.CRITICAL)
+        if ("EmbeddedFile" in actions) {
             val exe = Regex("/F\\s*\\(([^)]{1,120})\\)").findAll(t).map { it.groupValues[1].lowercase() }.firstOrNull { n -> EXEC_EXT.any { n.endsWith(".$it") } }
             f += if (exe != null) Finding("PDF has a hidden program attached: \"$exe\".", Severity.CRITICAL) else Finding("PDF has another file attached inside it.", Severity.MEDIUM)
         }
-        if (Regex("/(RichMedia|XFA)\\b").containsMatchIn(t)) f += Finding("PDF uses Flash/XFA forms, often abused by exploits.", Severity.MEDIUM)
-        if (Regex("/SubmitForm\\b").containsMatchIn(t)) f += Finding("PDF form sends what you type to a website.", Severity.MEDIUM)
-        if (t.length != raw.length && Regex("#[0-9A-Fa-f]{2}").findAll(raw).count() > 10) f += Finding("PDF hides its commands with encoded names (an evasion trick).", Severity.MEDIUM)
-        // Links in the PDF: check each with the link checker.
-        Regex("/URI\\s*\\(([^)]{6,500})\\)").findAll(t).map { it.groupValues[1] }.distinct().take(15).forEach { u ->
-            val v = ctx?.let { c -> runCatching { app.vigil.security.ml.UrlAnalyzer.analyze(c, u) }.getOrNull() }
-            if (v != null && v.severity >= Severity.HIGH) f += Finding("PDF links to a dangerous site: ${v.displayHost}", Severity.HIGH)
+        if ("RichMedia" in actions || "XFA" in actions) f += Finding("PDF uses Flash/XFA forms, often abused by exploits.", Severity.MEDIUM)
+        if ("SubmitForm" in actions) f += Finding("PDF form sends what you type to a website.", Severity.MEDIUM)
+        // Only actual action names qualify. A MIME type such as application#2Fmsword
+        // and unrelated hash sequences in compressed streams are not commands.
+        if (t.length != raw.length && actions.isNotEmpty()) {
+            val plain = pdfAction.findAll(raw).map { it.groupValues[1] }.toSet()
+            if (!plain.containsAll(actions)) f += Finding("PDF uses an encoded action name.", Severity.LOW, supporting = true)
         }
+        DocumentLinks(ctx, f).pdf(t)
     }
-    private fun decodePdfNames(s: String) = Regex("/([A-Za-z0-9#]+)").replace(s) { m ->
-        "/" + Regex("#([0-9A-Fa-f]{2})").replace(m.groupValues[1]) { it.groupValues[1].toInt(16).toChar().toString() }
+    private val pdfAction = Regex("""/(JS|JavaScript|OpenAction|AA|Launch|EmbeddedFile|RichMedia|XFA|SubmitForm)(?=$|[\x00\t\n\f\r ()<>\[\]{}/%])""")
+    private val encodedPdfName = Regex("/[A-Za-z0-9]*+#[A-Za-z0-9#]*+")
+    private val pdfHex = Regex("#([0-9A-Fa-f]{2})")
+    private fun decodePdfNames(s: String) = if ('#' !in s) s else encodedPdfName.replace(s) { m ->
+        pdfHex.replace(m.value) { it.groupValues[1].toInt(16).toChar().toString() }
     }
 
     // ---------------- ZIP / Office Open XML / APK ----------------
-    private fun zipBased(b: ByteArray, name: String, ext: String, f: MutableList<Finding>, depth: Int, whole: Boolean = true) {
-        if (depth == 0 && b.size > 8 && (b[6].toInt() and 1) == 1) f += Finding("The archive is password-protected, so nothing can check what's inside. Malware is often sent this way.", Severity.MEDIUM)
+    private fun zipBased(b: ByteArray, ext: String, f: MutableList<Finding>, links: DocumentLinks, depth: Int, whole: Boolean = true) {
+        if (depth == 0 && b.size > 8 && (b[6].toInt() and 1) == 1) f += Finding("The archive is password-protected, so nothing can check what's inside. Malware is often sent this way.", Severity.MEDIUM, incomplete = true)
         val entries = ArrayList<String>(); val small = HashMap<String, String>()
         runCatching {
             ZipInputStream(ByteArrayInputStream(b)).use { z ->
@@ -277,12 +300,13 @@ object FileScanner {
                     if (!e.isDirectory && (lower.endsWith(".xml") || lower.endsWith(".rels")) && (lower.contains("word/") || lower.contains("xl/") || lower.contains("ppt/") || lower.startsWith("[content_types]")) )
                         small[lower] = String(z.readNBytesCompat(2_000_000), Charsets.UTF_8)
                     else if (depth == 0 && !e.isDirectory && (lower.endsWith(".zip") || lower.endsWith(".docx") || lower.endsWith(".docm") || lower.endsWith(".xlsm")))
-                        zipBased(z.readNBytesCompat(20_000_000), en, lower.substringAfterLast('.'), f, depth + 1)
+                        zipBased(z.readNBytesCompat(20_000_000), lower.substringAfterLast('.'), f, links, depth + 1)
                     else if (!e.isDirectory) z.readNBytesCompat(129).let { if (Eicar.isIn(it, it.size.toLong())) f += Finding(EICAR_NOTE, Severity.CRITICAL) }
                     e = z.nextEntry
                 }
+                if (e != null) f += Finding("Archive entry limit reached.", Severity.LOW, incomplete = true)
             }
-        }
+        }.onFailure { f += Finding("Could not finish reading the archive.", Severity.LOW, incomplete = true) }
         val low = entries.map { it.lowercase() }
         val isOffice = low.any { it.startsWith("word/") || it.startsWith("xl/") || it.startsWith("ppt/") }
         val isApk = low.contains("androidmanifest.xml") && low.any { it.endsWith(".dex") }
@@ -291,12 +315,7 @@ object FileScanner {
             if (low.any { it.contains("/macrosheets/") }) f += Finding("Excel 4.0 macro sheet inside (an old trick to run hidden code).", Severity.HIGH)
             if (low.any { it.contains("activex") }) f += Finding("Contains ActiveX controls (can run code).", Severity.MEDIUM)
             if (low.any { it.contains("oleobject") || it.contains("/embeddings/") && (it.endsWith(".bin") || it.endsWith(".exe")) }) f += Finding("Has another file or program embedded inside it.", Severity.MEDIUM)
-            small.filterKeys { it.endsWith(".rels") }.values.forEach { rel ->
-                Regex("Target=\"(https?://[^\"]+)\"[^>]*TargetMode=\"External\"|TargetMode=\"External\"[^>]*Target=\"(https?://[^\"]+)\"").findAll(rel).forEach { m ->
-                    val u = m.groupValues[1].ifBlank { m.groupValues[2] }
-                    if (rel.contains("attachedTemplate") || rel.contains("oleObject") || rel.contains("frame")) f += Finding("Downloads extra code from the internet when opened (remote template): ${u.take(80)}", Severity.CRITICAL)
-                }
-            }
+            small.filterKeys { it.endsWith(".rels") }.values.forEach(links::office)
             small.values.firstOrNull { Regex("DDEAUTO|\\bDDE\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) && it.contains("instrText", true) }
                 ?.let { f += Finding("Uses a DDE field to run a command automatically.", Severity.HIGH) }
             if (ext == "docx" || ext == "xlsx" || ext == "pptx") {
@@ -429,33 +448,41 @@ object FileScanner {
 
 /** Known-malware lookup by SHA-256 on Vigil's server (MalwareBazaar / VirusTotal behind it). Cached; null if unknown/offline. */
 object FileIntel {
-    private val cache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String>>()
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Answer>>()
     /** [answered] is false when nobody was asked or the server has no malware source, so "no malware" would be a guess. */
-    class Answer(val malware: String?, val answered: Boolean)
+    class Answer(val malware: String?, val answered: Boolean, val hint: String? = null)
     private val NOT_ASKED = Answer(null, false)
 
     fun lookup(ctx: Context, sha: String): String? = ask(ctx, sha).malware
 
+    internal fun parse(j: kotlinx.serialization.json.JsonObject): Answer {
+        val raw = j["malware"] as? kotlinx.serialization.json.JsonPrimitive ?: return NOT_ASKED
+        if (!raw.isString && raw != kotlinx.serialization.json.JsonNull) return NOT_ASKED
+        val name = raw.content.trim().takeIf { it.isNotEmpty() && !it.equals("null", true) }
+        // A previously cached result may omit configured. Explicitly unconfigured is never a negative check.
+        if (j["configured"] != null && j["configured"] != kotlinx.serialization.json.JsonPrimitive(true)) return NOT_ASKED
+        val hint = (j["hint"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }
+            ?.content?.trim()?.takeIf { it.isNotBlank() }?.take(300)
+        return Answer(name, true, hint)
+    }
+
     fun ask(ctx: Context, sha: String): Answer {
-        cache[sha]?.let { (t, v) -> if (System.currentTimeMillis() - t < 6 * 3_600_000L) return Answer(v.ifBlank { null }, true) }
+        cache[sha]?.let { (t, v) -> if (System.currentTimeMillis() - t in 0L until 6 * 3_600_000L) return v }
         if (!app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.FILE_SCAN)) return NOT_ASKED
         val r = runCatching {
-            val c = (java.net.URL(app.vigil.security.enterprise.EnterpriseClient.baseUrl() + "/api/files/check").openConnection() as java.net.HttpURLConnection).apply {
+            val c = (java.net.URL(app.vigil.security.enterprise.EnterpriseClient.baseUrl() + "/api/files/check").openObservedConnection("File reputation") as java.net.HttpURLConnection).apply {
                 requestMethod = "POST"; connectTimeout = 6000; readTimeout = 10000; doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 app.vigil.security.enterprise.EnterpriseClient.authHeaders(ctx).forEach { (k, v) -> setRequestProperty(k, v) }
             }
-            c.outputStream.use { it.write("{\"sha256\":\"$sha\"}".toByteArray()) }
-            if (c.responseCode != 200) return NOT_ASKED
-            val j = kotlinx.serialization.json.Json.parseToJsonElement(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }) as kotlinx.serialization.json.JsonObject
-            // JSON null means "not known malware". (Reading it as text gave the name "null" and flagged clean files.)
-            val name = (j["malware"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content?.trim()
-                ?.takeIf { it.isNotEmpty() && !it.equals("null", true) }.orEmpty()
-            // The server says so when it has no malware source set up; a remembered answer leaves the field out.
-            if (name.isEmpty() && (j["configured"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "false") return NOT_ASKED
-            name
+            try {
+                c.outputStream.use { it.write("{\"sha256\":\"$sha\"}".toByteArray()) }
+                if (c.responseCode != 200) return NOT_ASKED
+                val j = kotlinx.serialization.json.Json.parseToJsonElement(c.inputStream.bufferedReader().use { it.readText() })
+                parse(j as? kotlinx.serialization.json.JsonObject ?: return NOT_ASKED)
+            } finally { c.disconnect() }
         }.getOrNull() ?: return NOT_ASKED
-        cache[sha] = System.currentTimeMillis() to r
-        return Answer(r.ifBlank { null }, true)
+        if (r.answered) cache[sha] = System.currentTimeMillis() to r
+        return r
     }
 }

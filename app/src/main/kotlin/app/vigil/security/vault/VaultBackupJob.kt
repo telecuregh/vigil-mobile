@@ -78,7 +78,7 @@ internal object VaultBackupJob {
         scope.launch {
             val told = withContext(files) {
                 val made = made(app)
-                if (!made.isFile) return@withContext Step.Told("The backup was not saved, because Android closed Vigil meanwhile. If an empty file is left at the place you chose, delete it. Then try again.", false)
+                if (!made.isFile) return@withContext Step.Told("The backup was not saved, because Android closed ShieldLark meanwhile. If an empty file is left at the place you chose, delete it. Then try again.", false)
                 val about = runCatching { about(app).readText() }.getOrDefault("")
                 runCatching { writing(app).writeText("") }
                 val end = try { BackupCopy.put(made, place(app, uri), File(dir(app), "old"), dir(app).usableSpace - 50_000_000L) } catch (_: Exception) { BackupCopy.End.OLD_DAMAGED }
@@ -109,7 +109,7 @@ internal object VaultBackupJob {
                 // The picker may still be open in front of a Vigil that was started again, so a fresh one is left alone.
                 else { if (dir(app).exists() && System.currentTimeMillis() - maxOf(made.lastModified(), dir(app).lastModified()) > 3_600_000L) clean(app); false }
             }
-            if (cut && step is Step.None) step = Step.Told("Android closed Vigil while it was saving a backup. The file you chose may be damaged, so do not rely on it. The finished backup is still here: save it to another place now.", true)
+            if (cut && step is Step.None) step = Step.Told("Android closed ShieldLark while it was saving a backup. The file you chose may be damaged, so do not rely on it. The finished backup is still here: save it to another place now.", true)
         }
     }
 

@@ -38,7 +38,7 @@ class RiskScoreTest {
             val k = RiskScore.card(file(t))
             assertTrue("$t $k", k.score >= 60)
             for (x in listOf(k.saw, k.why, k.wants, k.next)) assertTrue("$t $k", x.isNotBlank())
-            assertFalse("$t $k", k.wants.startsWith("Vigil cannot tell"))
+            assertFalse("$t $k", k.wants.startsWith("ShieldLark cannot tell"))
         }
     }
     @Test fun moreMarksOfOneTrickAddALittle() {

@@ -11,7 +11,7 @@ import java.io.File
 internal object OwnPrompt {
     const val MAX = 4000
     /** What Vigil starts with, written by its owner. It can be changed, cleared and brought back in AI settings. */
-    const val STANDARD = "You are Vigil, a local-first personal assistant running on-device with access to local mail memory, files, and browser/device tools. Answer directly, concisely, and accurately using only verified tool outputs and explicit user facts.\n" +
+    const val STANDARD = "You are ShieldLark, a local-first personal assistant running on-device with access to local mail memory, files, and browser/device tools. Answer directly, concisely, and accurately using only verified tool outputs and explicit user facts.\n" +
         "\n" +
         "Operating rules:\n" +
         "1. Evidence first: Check local encrypted mail/notes/calendar indexes and active browser context before answering. Cite source, account, sender, date, or URL. If missing, say \"Not found\"—never fabricate.\n" +
@@ -67,7 +67,7 @@ internal object OwnPrompt {
 
     /** Only from the person's own words: never from a file, an email or a message. */
     fun command(said: String): Command? {
-        val t = said.trim().replace('’', '\'').replace(Regex("(?i)^(?:(?:hey|ok|okay) )?vigil[, ]+|^please "), "")
+        val t = said.trim().replace('’', '\'').replace(Regex("(?i)^(?:(?:hey|ok|okay) )?(?:shield ?lark|vigil)[, ]+|^please "), "")
         fun hit(r: Regex) = r.matchEntire(t)?.groupValues?.drop(1)?.firstOrNull { it.isNotBlank() }?.trim()
         if (SHOW.matches(t)) return Command.Show
         if (CLEAR.matches(t)) return Command.Clear

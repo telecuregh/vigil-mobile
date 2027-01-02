@@ -24,6 +24,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import app.vigil.security.i18n.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import app.vigil.security.ui.expands
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,6 +85,7 @@ fun OnboardingScreen(done: () -> Unit) {
     val ctx = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
     rememberOnResume { tick++ }
+    var showOptions by rememberSaveable { mutableStateOf(false) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
     val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { tick++ }
     Column(
@@ -92,33 +95,31 @@ fun OnboardingScreen(done: () -> Unit) {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Spacer(Modifier.height(32.dp))
-        // App icon placeholder
-        Box(
-            Modifier
-                .size(64.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Mint.copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            app.vigil.security.ui.BrandMark()
+        app.vigil.security.ui.SecurityPanel {
+            app.vigil.security.ui.VigilShield(Modifier.size(104.dp))
+            Text("ShieldLark", modifier = Modifier.asHeading(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+            Text("Check calls, texts, email and apps for scams, phishing, cloned voices and spyware.", style = MaterialTheme.typography.bodyLarge)
         }
-        Spacer(Modifier.height(4.dp))
-        Text("Vigil", modifier = Modifier.asHeading(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
         Text(
-            if (!Edition.FULL) "Protection against scams, phishing, voice cloning and spyware. Calls, texts, email and apps are checked on this phone. Vigil goes online for its threat lists and license, and for features you choose, such as caller ID lookups, breach checks, connecting an email account or remote help."
-            else "Private protection against scams, phishing, voice cloning and spyware. Calls, texts, email and apps are checked on this phone. Vigil goes online for its threat lists, updates and license, to look up unfamiliar sites and senders by name, and for features you choose. The privacy policy lists all of it.",
-            style = MaterialTheme.typography.bodyLarge,
+            if (!Edition.FULL) "ShieldLark checks on this phone. It goes online for threat lists, license checks and optional services such as caller ID, breach checks, connected email and remote help."
+            else "ShieldLark checks on this phone. It goes online for threat lists, updates, license checks, unfamiliar site and sender domain lookups, and optional services.",
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         LegalLinks(listOf(LegalPage.PRIVACY, LegalPage.TERMS))
         app.vigil.security.i18n.LanguageChips()
-        Spacer(Modifier.height(8.dp))
+        Button(done, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("Continue without permissions") }
+        OutlinedButton({ showOptions = !showOptions }, Modifier.fillMaxWidth().expands(showOptions)) {
+            Text(if (showOptions) "Hide setup options" else "Choose protections now")
+        }
+        Text("You can change these choices later in Protect.", style = MaterialTheme.typography.bodySmall)
+        if (!showOptions) return@Column
         SectionCard("1 · Permissions") {
-            Text("Calls, SMS, contacts (to recognise people you know), microphone (voice-clone analysis), notifications (alerts).", style = MaterialTheme.typography.bodySmall)
+            Text(if (Edition.FULL) "Allow call and text screening, contact recognition, microphone access for voice checks and notifications for alerts. Skip any permission you don’t need."
+                else "Notifications let ShieldLark send you alerts.", style = MaterialTheme.typography.bodySmall)
             // Google Play asks apps to say what is read, what for and where it goes before Android's own question appears.
             if (!Edition.FULL) {
-                Bullet("Call log and phone state: to tell you when a number has called before and to warn you about scam calls. Read on this phone. If you turn on online caller ID, the number of an unknown caller is looked up on Vigil's server.")
+                Bullet("Call log and phone state: to tell you when a number has called before and to warn you about scam calls. Read on this phone. If you turn on online caller ID, the number of an unknown caller is looked up on ShieldLark's server.")
                 Bullet("Incoming texts: to warn you about scam messages. Read on this phone.")
                 Bullet("Contacts: only to know which numbers you saved. They stay on this phone.")
                 Bullet("Microphone: only while you run a voice check. Nothing is recorded in the background.")
@@ -134,8 +135,8 @@ fun OnboardingScreen(done: () -> Unit) {
                 ) { Text(if (missing.isEmpty()) "Granted ✓" else "Grant ${missing.size} permissions") }
             }
         }
-        SectionCard("2 · Call screening role") {
-            Text("Lets Vigil see incoming calls before they ring and block scam patterns.", style = MaterialTheme.typography.bodySmall)
+        SectionCard("2 · Call screening") {
+            Text("Lets ShieldLark see incoming calls before they ring and block scam patterns.", style = MaterialTheme.typography.bodySmall)
             key(tick) {
                 Button(
                     onClick = {
@@ -150,7 +151,7 @@ fun OnboardingScreen(done: () -> Unit) {
             }
         }
         SectionCard("3 · Message & email screening") {
-            Text("Notification access lets Vigil read incoming chat/email notifications locally and flag scams in WhatsApp, Telegram, Gmail, Outlook and more.", style = MaterialTheme.typography.bodySmall)
+            Text("Notification access lets ShieldLark read incoming chat/email notifications locally and flag scams in WhatsApp, Telegram, Gmail, Outlook and more.", style = MaterialTheme.typography.bodySmall)
             key(tick) {
                 Button(
                     onClick = { ctx.safeStart(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
@@ -160,20 +161,20 @@ fun OnboardingScreen(done: () -> Unit) {
                 ) { Text(if (OverlayGuard.isNotificationListenerEnabled(ctx)) "Enabled ✓" else "Allow notification access") }
             }
         }
-        SectionCard("4 · Overlay protection & on-screen link scanning") {
-            Text("The accessibility service detects windows drawn over your banking apps and scans links visible in mail apps. What it reads is checked on this phone. Vigil explains the details before you turn it on.", style = MaterialTheme.typography.bodySmall)
+        SectionCard("4 · Screen protection") {
+            Text("The accessibility service detects windows drawn over your banking apps and scans links visible in mail apps. What it reads is checked on this phone. ShieldLark explains the details before you turn it on.", style = MaterialTheme.typography.bodySmall)
             key(tick) {
                 Button(
                     onClick = { app.vigil.security.core.A11y.open(ctx) },
                     enabled = !OverlayGuard.isAccessibilityEnabled(ctx),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                ) { Text(if (OverlayGuard.isAccessibilityEnabled(ctx)) "Enabled ✓" else "Enable Vigil in Accessibility") }
+                ) { Text(if (OverlayGuard.isAccessibilityEnabled(ctx)) "Enabled ✓" else "Enable ShieldLark in Accessibility") }
             }
         }
         SectionCard("5 · Your phone number (optional)") {
             var n by remember { mutableStateOf(Prefs.ownNumber) }
-            Text("Used only to detect 'neighbour spoofing' — scam calls faked to look like your own area/prefix.", style = MaterialTheme.typography.bodySmall)
+            Text("Helps detect callers who fake a number similar to yours.", style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(n, { n = it; Prefs.ownNumber = it }, label = { Text("+1 555 123 4567") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
         }
         Spacer(Modifier.height(8.dp))
@@ -183,7 +184,7 @@ fun OnboardingScreen(done: () -> Unit) {
                 .fillMaxWidth()
                 .heightIn(min = 56.dp),
             shape = RoundedCornerShape(16.dp),
-        ) { Text("Finish setup — you can change everything later", fontWeight = FontWeight.SemiBold) }
+        ) { Text("Finish setup", fontWeight = FontWeight.SemiBold) }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -202,7 +203,9 @@ private enum class LogView(val label:String) {
 }
 
 @Composable
-fun LogScreen() {
+fun LogScreen(changes: Boolean = false) {
+    val phoneReview by app.vigil.security.ai.PhoneDetection.review.collectAsState()
+    LaunchedEffect(Unit) { app.vigil.security.ai.PhoneDetection.whileVisible() }
     val savedEvents by EventLog.events.collectAsState()
     val events = savedEvents.filter { app.vigil.security.core.NewMessages.visible(it) }
     val scope = rememberCoroutineScope()
@@ -213,7 +216,7 @@ fun LogScreen() {
     val rows = remember(events,report) { report?.visible(events).orEmpty() }
     val full = app.vigil.security.edition.Edition.FULL
     var reviewDetails by remember { mutableStateOf(false) }
-    var view by remember { mutableStateOf(if (full) LogView.CURRENT else LogView.HISTORY) }
+    var view by remember { mutableStateOf(if (full && changes) LogView.CHANGED else if (full) LogView.CURRENT else LogView.HISTORY) }
     val current=remember(events,report) { UpdateReview.current(events,report).filter { it.isThreat && it.severity>=Severity.MEDIUM } }
     val uncertain=remember(events,report) { events.filter { report?.unverified(it)==true } }
     Column(Modifier.fillMaxSize().padding(20.dp)) {
@@ -240,6 +243,24 @@ fun LogScreen() {
         }.filter { filter==null || it.severity>=filter!! }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (filter == null && view == (if (full) LogView.CURRENT else LogView.HISTORY)) item {
+                SectionCard("ShieldLark AI · On-device review") {
+                    val analysis = phoneReview
+                    if (analysis == null || !analysis.ids.all { id -> events.any { it.id == id } }) {
+                        Text("Waiting for the local review.")
+                    } else {
+                        Text("Records in 24 hours · ${analysis.count}    Warnings in 10 min · ${analysis.warnings}",
+                            style = MaterialTheme.typography.bodyMedium)
+                        analysis.reason?.let {
+                            Text(it, fontWeight = FontWeight.SemiBold)
+                            Text("Timing alone cannot confirm a connection.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        analysis.guidance?.let { Text(it) }
+                        Text("Only activity recorded by enabled protections is available.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton({ app.vigil.security.ui.EventNav.request.value = "protect" }) { Text("Check protection access") }
+                }
+            }
             if (full) item {
                 SectionCard {
                     if (status.isNotEmpty()) Text(status)
@@ -259,7 +280,7 @@ fun LogScreen() {
                     if (reviewDetails) {
                         Text("Update review · ${app.vigil.security.BuildConfig.VERSION_NAME}",fontWeight=FontWeight.Bold)
                         if (report!=null) Text(UpdateReview.summary(rows.values))
-                        Text("Needs review shows older warnings Vigil couldn’t verify. All history keeps the original ratings. A lower rating does not prove safety.",style=MaterialTheme.typography.bodySmall)
+                        Text("Needs review shows older warnings ShieldLark couldn’t verify. All history keeps the original ratings. A lower rating does not prove safety.",style=MaterialTheme.typography.bodySmall)
                         TextButton({
                             UpdateReview.schedule(ctx,System.currentTimeMillis())
                             view=LogView.CURRENT
@@ -278,11 +299,30 @@ fun LogScreen() {
                 SectionCard {
                     EventRow(e, onDismiss = { scope.launch(Dispatchers.IO) { EventLog.dismiss(e.id) } })
                     if (full) rows[e.id]?.let { row ->
+                        row.research?.let { DomainReviewNote(it) }
                         Text(row.label,style=MaterialTheme.typography.bodySmall,
                             color=if (changedRating(e.id)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun DomainReviewNote(finding: app.vigil.security.core.DomainFinding) {
+    val stamp = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+        .format(java.util.Date(finding.at))
+    val labels = buildList {
+        add(finding.domain)
+        finding.days?.let { add("$it " + app.vigil.security.i18n.tr("days registered")) }
+        if (finding.listed == false) add(app.vigil.security.i18n.tr("No phishing list match"))
+        if (finding.community > 0) add(app.vigil.security.i18n.tr("Reports") + " " + finding.community)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(app.vigil.security.i18n.raw(app.vigil.security.i18n.tr("Domain review") + " · " + stamp),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Text(finding.reason, style = MaterialTheme.typography.bodyMedium)
+        Text(app.vigil.security.i18n.raw(labels.joinToString(" · ")), style = MaterialTheme.typography.bodySmall)
     }
 }

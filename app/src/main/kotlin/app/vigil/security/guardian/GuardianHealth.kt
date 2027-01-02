@@ -9,7 +9,7 @@ object GuardianHealth {
         val stops = Guardian.stops.value
         return when {
             stops.isNotEmpty() -> Health.WARNING to "Stopped: ${GuardianText.list(stops.map { it.protection.label })}"
-            !PhoneReader.has(ctx, android.Manifest.permission.POST_NOTIFICATIONS) && android.os.Build.VERSION.SDK_INT >= 33 -> Health.WARNING to "On, but Android is blocking Vigil's notifications"
+            !PhoneReader.has(ctx, android.Manifest.permission.POST_NOTIFICATIONS) && android.os.Build.VERSION.SDK_INT >= 33 -> Health.WARNING to "On, but Android is blocking ShieldLark's notifications"
             else -> Health.ACTIVE to "Tells you once if a protection stops working"
         }
     }

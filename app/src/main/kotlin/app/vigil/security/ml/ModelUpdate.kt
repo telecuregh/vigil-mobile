@@ -338,14 +338,14 @@ internal object ModelUpdate {
         when (result) {
             is ModelUpdater.Result.Updated -> {
                 MessageModel.refresh(app)
-                EventLog.add(EventKind.UPDATE, Severity.INFO, "Scam detection updated to version ${result.version}", "Vigil tested it on this phone before using it.", source = "model", tags = listOf("model"))
+                EventLog.add(EventKind.UPDATE, Severity.INFO, "Scam detection updated to version ${result.version}", "ShieldLark tested it on this phone before using it.", source = "model", tags = listOf("model"))
             }
             is ModelUpdater.Result.TakenBack -> if (result.wasInUse) {
                 MessageModel.refresh(app)
-                EventLog.add(EventKind.UPDATE, Severity.INFO, "Vigil went back to its built-in scam detection", "The makers of Vigil took back version ${result.version}. Your phone is still protected.", source = "model", tags = listOf("model"))
+                EventLog.add(EventKind.UPDATE, Severity.INFO, "ShieldLark went back to its built-in scam detection", "The makers of ShieldLark took back version ${result.version}. Your phone is still protected.", source = "model", tags = listOf("model"))
             }
             is ModelUpdater.Result.Refused -> if (result.why == ModelRules.Why.FORGED && once(app))
-                EventLog.add(EventKind.UPDATE, Severity.LOW, "Refused a detection update without Vigil's signature", "Nothing was changed. The scam detection on this phone keeps working.", source = "model", tags = listOf("model"))
+                EventLog.add(EventKind.UPDATE, Severity.LOW, "Refused a detection update without ShieldLark's signature", "Nothing was changed. The scam detection on this phone keeps working.", source = "model", tags = listOf("model"))
             else -> Unit
         }
         result

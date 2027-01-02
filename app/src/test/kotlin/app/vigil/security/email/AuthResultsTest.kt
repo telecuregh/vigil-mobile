@@ -8,6 +8,17 @@ class AuthResultsTest {
     private val planted = "dmarc=pass header.from=chase.com"
     private fun check(auth: String) = EmailScanner.checkSender("Chase <a@chase.com>", auth).first
 
+    @Test fun failedAuthenticationWarnsWithoutInferringTheSendersPolicy() {
+        val (verdict, reasons) = EmailScanner.checkSender("a@example.org", "mx.google.com; dmarc=fail (p=none) header.from=example.org")
+        assertEquals(SenderCheck.FORGED,verdict)
+        assertTrue(reasons.single().startsWith("DMARC failed"))
+        assertFalse(reasons.single().contains("rejected"))
+        val report = EmailScanner.scanRaw(null,"","a@example.org","",senderCheck=verdict,extraFindings=reasons)
+        assertTrue(report.severity >= app.vigil.security.core.Severity.MEDIUM)
+        assertTrue(report.summary,report.summary.startsWith("Sender verification failed"))
+        assertFalse(EmailScanner.headerFacts(report).any { it.contains("is forged") })
+    }
+
     @Test fun wordsOfTheSenderInsideTheLineProveNothing() {
         assertEquals(SenderCheck.UNCHECKED, check("mx.x.net; spf=pass (a; $planted) smtp.mailfrom=x@evil.top"))
         assertEquals(SenderCheck.UNCHECKED, check("mx.x.net; spf=pass smtp.mailfrom=\"x; $planted;\"@evil.top"))

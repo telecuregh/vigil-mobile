@@ -4,7 +4,7 @@ package app.vigil.security.voice
 
 /** Whether words heard while Vigil talks are somebody stopping it, and not its own voice coming back, half understood. */
 object TalkOver {
-    private val STOP = setOf("stop", "wait", "vigil", "no", "hold", "cancel", "enough", "quiet", "actually", "para", "espera", "basta")
+    private val STOP = setOf("stop", "wait", "shieldlark", "vigil", "no", "hold", "cancel", "enough", "quiet", "actually", "para", "espera", "basta")
     /** The filter that takes Vigil's voice out needs a moment in every reply. */
     const val SETTLE_MS = 900L
     private const val OPEN_WORDS = 4
@@ -40,11 +40,11 @@ object TalkOver {
             words.filter { it !in own && it.length > 1 }.distinct().size >= 2
         if (words.size == 1) return final && first in short && first !in own
         // In conversation people do not start with a command word: "I think that's wrong, it was Friday".
-        if (open && final && words.filter { it !in own && it.length > 1 }.distinct().size >= OPEN_WORDS) return true
+        if (open && final && phrase.startsWith("i think thats wrong") && words.filter { it !in own && it.length > 1 }.distinct().size >= OPEN_WORDS) return true
         // Don't cut off a reply for a changing partial transcript or a couple of stray words.
         if (first !in addressed && first !in STOP && phrase !in setOf("i meant","go on","one second") &&
             !phrase.startsWith("i meant ") && !phrase.startsWith("i said ") &&
-            !phrase.startsWith("hey vigil") && !phrase.startsWith("please ") &&
+            !phrase.startsWith("hey shieldlark") && !phrase.startsWith("hey vigil") && !phrase.startsWith("please ") &&
             !phrase.startsWith("i already ") && !phrase.startsWith("i didnt ") &&
             !phrase.startsWith("i paid") && !phrase.startsWith("i shared ")) return false
         if (!final && (words.size < 3 || first !in addressed)) return false
@@ -80,24 +80,15 @@ class OwnTail(private val said: String, private val endedAt: Long) {
  * is worse than missing it once. After [MANY] of them the speech model has to have heard the words too before Vigil makes a sound.
  */
 object CallGuard {
-    /**
-     * The small ear alone is never enough to speak: the speech model has to have heard the words too. Before 2.36.0 a clear hit was enough,
-     * and a television made Vigil say "Yes?" to nobody. Somebody who was not answered says it again, so a second clear hit soon after counts.
-     */
-    fun needsConfirmation(sure: Boolean, confirmed: Boolean, now: Long): Boolean {
-        if (confirmed) return false
-        return !(sure && doubted != 0L && now - doubted in 0..AGAIN_MS && !careful(now))
-    }
-    private const val AGAIN_MS = 9_000L
-    @Volatile private var doubted = 0L
-    /** A clear hit was not confirmed, and Vigil stayed quiet. */
-    fun doubt(now: Long) { doubted = now }
+    /** Repeated sounds cannot substitute for a second recognition of the wake phrase. */
+    fun needsConfirmation(sure: Boolean, confirmed: Boolean, now: Long): Boolean =
+        !confirmed || (!sure && careful(now))
 
     const val MANY = 2
     private const val WITHIN_MS = 5 * 60_000L
     private val empty = ArrayDeque<Long>()
     @Synchronized fun nobody(now: Long) { empty.addLast(now); while (empty.size > 8) empty.removeFirst() }
-    @Synchronized fun somebody() { empty.clear(); doubted = 0L }
+    @Synchronized fun somebody() { empty.clear() }
     @Synchronized fun careful(now: Long): Boolean { while (empty.isNotEmpty() && now - empty.first() > WITHIN_MS) empty.removeFirst(); return empty.size >= MANY }
 }
 
@@ -135,7 +126,8 @@ internal object FollowUp {
         val all = spokenWords(text)
         if (all.isEmpty()) return false
         // By name. "A candlelight vigil" on the news is not a name.
-        if (all.first() == "vigil" || all.last() == "vigil" && all.getOrNull(all.size - 2) !in setOf("a", "the", "candlelight", "prayer", "night") || Conversation.isGoodbye(text)) return true
+        if (all.first() == "shieldlark" || all.last() == "shieldlark" || all.first() == "vigil" || all.last() == "vigil" && all.getOrNull(all.size - 2) !in setOf("a", "the", "candlelight", "prayer", "night") || Conversation.isGoodbye(text)) return true
+        if (sinceMs > (if (onScreen) ASKED_MS else NEAR_MS)) return false
         val asks = text.trimEnd().endsWith("?")
         val words = all.dropWhile { it in FILLERS }
         if (words.isEmpty()) return false
@@ -152,7 +144,8 @@ internal object FollowUp {
         val said = spokenWords(previous).filter { it.length >= 4 && it !in PLAIN }.toSet()
         if (all.size <= 40 && all.distinct().count { it in said } >= 2) return true
         // On screen, soon after an answer, a plain remark is part of the conversation. Only one in a row, or a television would go on for ever.
-        return onScreen && sinceMs <= NEAR_MS && left == 0 && all.size in 2..30
+        return onScreen && sinceMs <= NEAR_MS && left == 0 && all.size in 2..30 &&
+            core.firstOrNull() in OWN && core.any { it in setOf("bank","message","text","payment","account","password","momo","wallet","email","link","scam") }
     }
 }
 
@@ -163,21 +156,23 @@ internal object SpokenContext {
     private val independent = Regex("""^(who is|who was|where is|what is|what are|how do|how does|how many|why is|why does|tell me about|write|translate|calculate|open|call|search|show me|check my|new question|change the subject)\b""")
 
     fun follows(question: String, previous: String): Boolean {
-        val q = spokenWordsOf(question).replaceFirst(Regex("""^(?:(?:okay|ok|um+|uh+|so|well|hey vigil) )+"""),"")
+        val q = spokenWordsOf(question).replaceFirst(Regex("""^(?:(?:okay|ok|um+|uh+|so|well|hey shield ?lark|hey vigil) )+"""),"")
         if (q.isBlank() || previous.isBlank()) return false
-        if (q in setOf("yesterday","today","and yesterday","and today","say more","keep going","why is that","can you explain",
+        if (q in setOf("shorter","keep it short","plain english","say it simply","i dont get it","i dont understand","simplify it",
+                "i tried that","still nothing","same problem","next","next step","one more","can you go deeper",
+                "yesterday","today","and yesterday","and today","say more","keep going","why is that","can you explain",
                 "explain that","go deeper","in simple terms","give me an example","give me another example","what do you mean","the other one","the second one")) return true
         if (continuation.containsMatchIn(q) || q in setOf("why","how","where","when","which one","yes","no","more","go ahead","what now")) return true
         if (q.startsWith("new question") || q.startsWith("change the subject")) return false
         if (reference.containsMatchIn(q)) return true
         return !independent.containsMatchIn(q) && previous.trimEnd().endsWith("?") &&
-            q.split(' ').size <= 8 && !question.trimEnd().endsWith("?")
+            q.split(' ').size <= 18 && !question.trimEnd().endsWith("?")
     }
 
     fun noise(text: String): Boolean {
         val words = spokenWords(text)
-        return words.isEmpty() || words.all { it in setOf("uh","um","umm","hmm","erm","mm","ah","uhm") } ||
-            words.joinToString(" ") in setOf("thank you for watching","thanks for watching","like and subscribe","background music","applause")
+        return words.isEmpty() || words.all { it in setOf("uh","um","umm","hmm","erm","mm","ah","uhm","mmm","huh","shh") } ||
+            words.joinToString(" ") in setOf("thank you for watching","thanks for watching","like and subscribe","background music","applause","background noise","music","silence","inaudible","unintelligible","laughter","static","background speech","indistinct chatter")
     }
 
     fun fresh(at: Long, start: Long, now: Long) = at >= start && now-at in 0L..300_000L

@@ -1,6 +1,7 @@
 package app.vigil.security.ai.features
 
 import app.vigil.security.ai.FeatureGuide
+import app.vigil.security.edition.Edition
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -30,8 +31,10 @@ class FeatureWordsTest {
         for (s in listOf("turn on wifi", "open chrome", "check my email", "what's in my email", "anything in my email", "how is my family", "call mom", "show me the map",
             "show me my subscriptions", "tell me about ransomware", "tell me about vpn", "scan my phone", "check this screen", "start a timer", "stop", "how is mom doing", "lock the vault"))
             assertNull(s, FeatureBrain.ask(s))
-        for (s in listOf("is email working", "is my honeypot working", "status of vpn", "turn on snatch lock", "scan for trackers", "check for updates", "check for spy apps", "what did cell guard find"))
+        for (s in listOf("is email working", "is my honeypot working", "status of vpn", "turn on snatch lock", "scan for trackers", "check for spy apps", "what did cell guard find"))
             assertNotNull(s, FeatureBrain.ask(s))
+        if (Edition.FULL) assertNotNull(FeatureBrain.ask("check for updates"))
+        else assertNull(FeatureBrain.ask("check for updates"))
     }
 
     // ── What every connected feature must keep to ────────────────────

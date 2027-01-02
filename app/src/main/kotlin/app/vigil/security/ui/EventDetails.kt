@@ -34,39 +34,25 @@ object EventNav { val request = mutableStateOf<String?>(null) }
 private fun isRemoteHelp(e: SecurityEvent) = e.kind == EventKind.SECURITY && "remote" in e.tags
 
 private fun plainMeaning(e: SecurityEvent): String = when {
-    "story" in e.tags -> "Several warning signs on this phone belong together, so Vigil counts them as one attack. Open Attack stories to see what happened, in order, and what to do now."
+    "story" in e.tags -> "ShieldLark grouped related signals. Review their order before assuming they have the same cause."
     "command-refused" in e.tags -> "A command arrived from your organization's console and this phone did not carry it out. The reason is below. If you were expecting it, ask your administrator to send it again."
     "command" in e.tags -> "Your organization's console sent this phone a command. What the phone did with it is below. If you did not expect it, ask your administrator. Open Organization to see how this phone is managed."
     isRemoteHelp(e) -> when {
-        "remote:blocked" in e.tags -> "A phone tried to connect to this one with nobody here to approve it, and Vigil refused. Open Remote help to see which phones may connect, and switch off any you do not know."
-        "remote:notice" in e.tags -> "Vigil ended a remote connection because it could not keep the notice on screen that shows someone is connected. Open Remote help to check which phones may connect."
+        "remote:blocked" in e.tags -> "A phone tried to connect to this one with nobody here to approve it, and ShieldLark refused. Open Remote help to see which phones may connect, and switch off any you do not know."
+        "remote:notice" in e.tags -> "ShieldLark ended a remote connection because it could not keep the notice on screen that shows someone is connected. Open Remote help to check which phones may connect."
         else -> "This is a record of unattended access to this phone from a phone you approved. Open Remote help to see or change which phones may connect."
     }
     "payee:verified" in e.tags -> "You called the number you had saved and the request was real."
     "payee" in e.tags -> "A message asked you to pay somewhere new, or said a number or account changed. Call the person on the number you saved before the message arrived, not a number from the message. Open Trusted payees to see who to call."
-    "drift" in e.tags -> "Something on this phone changed since Vigil learned what is normal here. Open Change Watch and say whether it was you."
-    e.kind == EventKind.EMAIL && e.severity >= Severity.MEDIUM -> meaningByKind(e) + " " + if ("ai" in e.tags) "Found by: Vigil's AI." else "Found by: Vigil's rules, not the AI."
+    "drift" in e.tags -> "Something on this phone changed since ShieldLark learned what is normal here. Open Change Watch and say whether it was you."
+    e.severity >= Severity.MEDIUM -> app.vigil.security.i18n.tr(e.basis.guidance)
     else -> meaningByKind(e)
 }
 
 private fun meaningByKind(e: SecurityEvent): String = if (e.severity < Severity.MEDIUM && app.vigil.security.ml.ScamAnalyzer.TAG_TWICE in e.tags)
-    "It reads very much like known scams, but Vigil could not prove it. Check with the sender another way before you do what it asks."
-    else if (e.severity < Severity.MEDIUM && app.vigil.security.ml.ScamAnalyzer.TAG_PART in e.tags) "This message is very long and Vigil read only part of it. Be careful with anything it asks you to do."
-    else when (e.kind) {
-    EventKind.CALL -> "Vigil checked this call. " + if (e.severity >= Severity.MEDIUM) "The number or call pattern matches scam calls. Don't share codes, passwords or payment details, and don't call back numbers they give you." else "Nothing risky was found."
-    EventKind.SMS, EventKind.MESSAGE -> if (e.severity >= Severity.MEDIUM) "This message has signs of a scam (urgent wording, money requests, suspicious links or numbers). Don't reply, click links or send money. If it claims to be your bank or a company, contact them using the number on their official website." else "Vigil checked this message and found nothing risky."
-    EventKind.EMAIL -> if (e.severity >= Severity.HIGH) "This email looks like phishing or a fake invoice. Don't click links, open attachments or call numbers in it. Check your real account by typing the company's website yourself."
-        else if (e.severity == Severity.MEDIUM) "Vigil is not calling this email a scam. One thing in it is worth a look, shown below. If you know the sender and expected it, tap Not a scam." else "Vigil checked this email and found nothing risky."
-    EventKind.LINK -> "Vigil checked this link. " + if (e.severity >= Severity.MEDIUM) "It looks dangerous (phishing, malware or a fake site). Don't open it or enter any passwords." else "It looks safe."
-    EventKind.OVERLAY -> "Another app drew a window on top of a sensitive app. That is how screen-overlay malware steals passwords. Check which app did it and remove it if you don't trust it."
-    EventKind.RADAR, EventKind.PERMISSION -> "Vigil found an app or device that could be used to track or spy on you. Open Threat Radar to see it and turn off its permissions or uninstall it."
-    EventKind.NETWORK -> "Vigil saw a risk on your Wi-Fi or mobile network. Avoid logging in to accounts on this network, or turn on the VPN."
-    EventKind.IDENTITY -> "Your details may have appeared in a data breach. Change that password and turn on 2-step verification."
-    EventKind.DEEPFAKE -> "The voice on this call may be AI-generated or cloned. Hang up and call the person back on a number you already know."
-    EventKind.HONEYPOT -> "A decoy that Vigil planted was touched, which suggests an app is snooping on your data."
-    EventKind.RANSOMWARE -> "Vigil saw behavior that looks like ransomware (mass file changes). Disconnect from the internet and review recent apps."
-    else -> "Details recorded by Vigil."
-}
+    "It reads very much like known scams, but ShieldLark could not prove it. Check with the sender another way before you do what it asks."
+    else if (e.severity < Severity.MEDIUM && app.vigil.security.ml.ScamAnalyzer.TAG_PART in e.tags) "This message is very long and ShieldLark read only part of it. Be careful with anything it asks you to do."
+    else "Details recorded by ShieldLark."
 
 /** Where to go to act on this kind of event. */
 /** Opens the place an alert is about: the feature's screen, or the live map centered on the tracker it's about. */
@@ -105,7 +91,7 @@ private fun routeFor(e: SecurityEvent): Pair<String, String>? = when {
     else -> null
 }
 
-internal fun looksLikePhone(s: String) = s.count { it.isDigit() } >= 7 && s.all { it.isDigit() || it in "+-() ." }
+internal fun looksLikePhone(s: String) = app.vigil.security.screening.PhoneNumbers.canBlock(s)
 
 @Composable
 fun EventDetailDialog(e: SecurityEvent, onClose: () -> Unit) {
@@ -117,8 +103,10 @@ fun EventDetailDialog(e: SecurityEvent, onClose: () -> Unit) {
     }
     var blocked by remember(e.id) { mutableStateOf(looksLikePhone(e.source) && NumberIntel.normalize(e.source) in NumberIntel.blocklist()) }
     var copied by remember(e.id) { mutableStateOf(false) }
+    val reason = if (e.isThreat && e.severity >= Severity.MEDIUM) app.vigil.security.i18n.tr(e.basis.label) else null
     val full = buildString {
         appendLine(e.title)
+        if (reason != null) appendLine(reason + " · " + plainMeaning(e))
         if (e.source.isNotBlank()) appendLine("From: ${e.source}")
         appendLine(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(e.ts)))
         if (e.detail.isNotBlank()) { appendLine(); appendLine(shownDetail(e)) }
@@ -139,17 +127,17 @@ fun EventDetailDialog(e: SecurityEvent, onClose: () -> Unit) {
                 }
                 if (e.source.isNotBlank()) Text("From: ${e.source}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
 
-                Text("What this means", fontWeight = FontWeight.SemiBold)
+                Text(reason ?: "What this means", fontWeight = FontWeight.SemiBold)
                 Text(plainMeaning(e), style = MaterialTheme.typography.bodyMedium)
 
                 if (e.detail.isNotBlank()) {
-                    Text("Why Vigil flagged it", fontWeight = FontWeight.SemiBold)
+                    Text("What ShieldLark observed", fontWeight = FontWeight.SemiBold)
                     e.detail.lines().filter { it.isNotBlank() }.take(20).forEach { Text("• " + shownDetail(e, it), style = MaterialTheme.typography.bodySmall) }
                 }
-                if (e.score > 0f) Text("Risk score: ${(e.score * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (e.score > 0f) Text(app.vigil.security.i18n.tr("Risk score") + " " + (e.score * 100).toInt().coerceIn(0, 100) + "/100", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                 Spacer(Modifier.height(4.dp))
-                if (e.severity >= Severity.MEDIUM && e.isThreat) Button({ EventNav.request.value = app.vigil.security.proof.ProofStore.route(e); onClose() }, Modifier.fillMaxWidth()) { Text("Show me the proof") }
+                if (e.severity >= Severity.MEDIUM && e.isThreat) Button({ EventNav.request.value = app.vigil.security.proof.ProofStore.route(e); onClose() }, Modifier.fillMaxWidth()) { Text("Review evidence") }
                 routeFor(e)?.let { (route, label) ->
                     OutlinedButton({ openEvent(e); onClose() }, Modifier.fillMaxWidth()) { Text(label) }
                 }
@@ -157,7 +145,7 @@ fun EventDetailDialog(e: SecurityEvent, onClose: () -> Unit) {
                     if (blocked) NumberIntel.unblock(e.source) else NumberIntel.block(e.source); blocked = !blocked
                 }, Modifier.fillMaxWidth()) { Text(if (blocked) "Unblock this number" else "Block this number") }
                 if (looksLikePhone(e.source) && blocked) {
-                    Text("Vigil now rejects every call from this number. Android only lets your phone's own Messages app block texts, so add it there too.",
+                    Text("ShieldLark now rejects every call from this number. Android only lets your phone's own Messages app block texts, so add it there too.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton({
                         (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Number", e.source))
@@ -166,12 +154,12 @@ fun EventDetailDialog(e: SecurityEvent, onClose: () -> Unit) {
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedButton({
-                        (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Vigil alert", tr(full))); copied = true
+                        (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("ShieldLark alert", tr(full))); copied = true
                     }) { Text(if (copied) "Copied" else "Copy") }
                     OutlinedButton({
                         runCatching {
                             ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                                .putExtra(Intent.EXTRA_TEXT, tr("Vigil alert:\n$full")), tr("Share alert")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                .putExtra(Intent.EXTRA_TEXT, tr("ShieldLark alert:\n$full")), tr("Share alert")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }
                     }) { Text("Share") }
                 }

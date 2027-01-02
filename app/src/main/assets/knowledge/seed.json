@@ -90,7 +90,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -205,7 +205,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -321,7 +321,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -415,7 +415,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -505,7 +505,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -602,7 +602,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -702,7 +702,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -807,7 +807,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -907,7 +907,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -1009,7 +1009,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -1127,7 +1127,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -1219,7 +1219,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -1313,7 +1313,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -1326,7 +1326,7 @@
    "regions": [
     "*"
    ],
-   "summary": "Do not click links or enter passwords from unexpected messages, even if they look official. Phishing messages impersonate banks, tech companies, or services to trick you into clicking a link and entering your credentials on a fake website. Modern phishing is sophisticated: messages look identical to real ones, domains are nearly identical, and some even bypass two-factor authentication. Always go directly to the service's website instead of clicking links. Phishing tricks you into revealing sensitive information by posing as a trusted entity. Vigil scans SMS, notifications, and emails for phishing patterns automatically.",
+   "summary": "Do not click links or enter passwords from unexpected messages, even if they look official. Phishing messages impersonate banks, tech companies, or services to trick you into clicking a link and entering your credentials on a fake website. Modern phishing is sophisticated: messages look identical to real ones, domains are nearly identical, and some even bypass two-factor authentication. Always go directly to the service's website instead of clicking links. Phishing tricks you into revealing sensitive information by posing as a trusted entity. ShieldLark scans SMS, notifications, and emails for phishing patterns automatically.",
    "signs": [
     "Urgent message about suspicious activity or account suspension",
     "Link to verify, update, or confirm your account information",
@@ -1425,7 +1425,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -1525,7 +1525,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -1614,7 +1614,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -1710,7 +1710,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -1812,7 +1812,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -1906,7 +1906,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -1999,7 +1999,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -2099,7 +2099,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -3011,7 +3011,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -3036,7 +3036,7 @@
     "Check sent messages: did they message your contacts?",
     "Check connected apps and revoke unknown ones",
     "PREVENT SPREAD: If you used the same password elsewhere, change those NOW",
-    "Run Vigil's password health audit (vault → health)",
+    "Run ShieldLark's password health audit (vault → health)",
     "Check your email for password reset notifications from other services",
     "Warn your contacts if the attacker impersonated you"
    ],
@@ -3108,7 +3108,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -3132,8 +3132,8 @@
     "Close fraudulently opened accounts",
     "Change passwords on financial accounts",
     "ONGOING: Monitor credit reports weekly (free at annualcreditreport.com)",
-    "Set up Vigil's identity monitoring",
-    "Use Vigil's data broker removal to limit exposure",
+    "Set up ShieldLark's identity monitoring",
+    "Use ShieldLark's data broker removal to limit exposure",
     "Consider an identity theft protection service for credit monitoring"
    ],
    "report": [
@@ -3194,7 +3194,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -3221,7 +3221,7 @@
     "Change banking passwords",
     "NEXT HOUR: Check bank accounts for unauthorized transactions",
     "Change passwords on all accounts that use SMS 2FA",
-    "Switch from SMS 2FA to authenticator app (Vigil's TOTP)",
+    "Switch from SMS 2FA to authenticator app (ShieldLark's TOTP)",
     "FOLLOW UP: In the US, file an FCC complaint at fcc.gov/consumers/guides/filing-informal-complaint",
     "File a police report",
     "Monitor your credit reports",
@@ -3263,7 +3263,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -3341,7 +3341,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -3361,7 +3361,7 @@
     "Screenshot any evidence before it disappears",
     "Change passwords on affected accounts",
     "Enable 2FA everywhere",
-    "Run Vigil's security audit to check your device",
+    "Run ShieldLark's security audit to check your device",
     "Report to appropriate authorities"
    ],
    "report": [
@@ -3416,7 +3416,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -3539,7 +3539,7 @@
     "A one-time code or PIN: tell your bank or the service at once.",
     "Social Security number (US): go to IdentityTheft.gov for a recovery plan.",
     "Remote access to your phone or computer: disconnect it from the internet, remove the remote access app, update your security software, run a scan and delete what it finds, then change your passwords from another device.",
-    "Scan your phone with Vigil: Threat Radar → Stalkerware → Run Full Scan."
+    "Scan your phone with ShieldLark: Threat Radar → Stalkerware → Run Full Scan."
    ],
    "report": [
     {
@@ -3623,10 +3623,10 @@
    "regions": [
     "*"
    ],
-   "summary": "Use Vigil's vault to generate and save a long random password. Alternative: use Passphrase mode (4-5 random words, easy to type on mobile). Never write passwords on paper or store them in notes apps.",
+   "summary": "Use ShieldLark's vault to generate and save a long random password. Alternative: use Passphrase mode (4-5 random words, easy to type on mobile). Never write passwords on paper or store them in notes apps.",
    "signs": [],
    "steps": [
-    "Open Vigil vault → tap '+' → choose 'Login'",
+    "Open ShieldLark vault → tap '+' → choose 'Login'",
     "Tap the password field → 'Generate'",
     "Set length to 16+ characters",
     "Enable: uppercase, lowercase, numbers, symbols",
@@ -3647,7 +3647,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -3660,7 +3660,7 @@
    "regions": [
     "*"
    ],
-   "summary": "Seven quick checks before you trust an email or text. Vigil tip: share any suspicious message to Vigil for analysis.",
+   "summary": "Seven quick checks before you trust an email or text. ShieldLark tip: share any suspicious message to ShieldLark for analysis.",
    "signs": [],
    "steps": [
     "Check the sender: is the email address legitimate? (gmail.com vs gmai1.com)",
@@ -3687,7 +3687,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -3734,7 +3734,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -3747,12 +3747,12 @@
    "regions": [
     "*"
    ],
-   "summary": "Stalkerware is an app that secretly watches what you do. Use Vigil's scan, then check by hand.",
+   "summary": "Stalkerware is an app that secretly watches what you do. Use ShieldLark's scan, then check by hand.",
    "signs": [],
    "steps": [
-    "Open Vigil → Threat Radar → Stalkerware",
+    "Open ShieldLark → Threat Radar → Stalkerware",
     "Tap 'Run Full Scan'",
-    "Vigil checks: a built-in list of known spyware packages, hidden apps, suspicious permissions, device admin abuse, accessibility misuse, root indicators",
+    "ShieldLark checks: a built-in list of known spyware packages, hidden apps, suspicious permissions, device admin abuse, accessibility misuse, root indicators",
     "Review results and follow the remediation steps",
     "Manual check: Settings → Apps → show all → look for unfamiliar apps",
     "Manual check: Settings → Accessibility → check which apps have access",
@@ -3776,7 +3776,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -3795,7 +3795,7 @@
     "Go to the website's security settings",
     "Find 'Two-factor authentication' or 'Two-step verification'",
     "Choose 'Authenticator app' (not SMS if possible)",
-    "Scan the QR code with Vigil's vault (or any TOTP app)",
+    "Scan the QR code with ShieldLark's vault (or any TOTP app)",
     "Enter the 6-digit code to confirm",
     "Save the backup codes somewhere safe"
    ],
@@ -3815,7 +3815,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -3832,7 +3832,7 @@
    "regions": [
     "US"
    ],
-   "summary": "Free, and recommended for everyone. A freeze prevents new accounts from being opened in your name. You can temporarily lift it when you need to apply for credit. You'll create a PIN for each. Save these PINs in Vigil's vault.",
+   "summary": "Free, and recommended for everyone. A freeze prevents new accounts from being opened in your name. You can temporarily lift it when you need to apply for credit. You'll create a PIN for each. Save these PINs in ShieldLark's vault.",
    "signs": [],
    "steps": [
     "Equifax: equifax.com/personal/credit-report-services/credit-freeze/",
@@ -3854,7 +3854,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -3962,7 +3962,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -3994,7 +3994,7 @@
   },
   {
    "id": "howto-use-vpn",
-   "title": "How to use Vigil's VPN",
+   "title": "How to use ShieldLark's VPN",
    "category": "howto",
    "regions": [
     "*"
@@ -4026,7 +4026,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4039,11 +4039,11 @@
    "regions": [
     "*"
    ],
-   "summary": "A screenshot is not proof of payment. Check the image with Vigil, then confirm the money in your own account before you release anything.",
+   "summary": "A screenshot is not proof of payment. Check the image with ShieldLark, then confirm the money in your own account before you release anything.",
    "signs": [],
    "steps": [
-    "Open Receipt Verifier and choose the screenshot (use the original file, not a forwarded copy), or share the image to Vigil.",
-    "Vigil runs compression analysis and metadata checks on the file. If you also paste the receipt text, it checks the format against its built-in provider formats.",
+    "Open Receipt Verifier and choose the screenshot (use the original file, not a forwarded copy), or share the image to ShieldLark.",
+    "ShieldLark runs compression analysis and metadata checks on the file. If you also paste the receipt text, it checks the format against its built-in provider formats.",
     "You get a verdict that says which checks ran: no tampering found, suspicious, likely forged, or inconclusive.",
     "A clean result never proves the payment happened. ALWAYS check your actual payment app (MoMo, M-Pesa, etc.).",
     "Wait for the money to appear in your account.",
@@ -4069,7 +4069,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4082,7 +4082,7 @@
    "regions": [
     "*"
    ],
-   "summary": "Strong passwords are your first line of defense. Use Vigil's vault to store all passwords securely. The health audit will flag weak, reused, and breached passwords.",
+   "summary": "Strong passwords are your first line of defense. Use ShieldLark's vault to store all passwords securely. The health audit will flag weak, reused, and breached passwords.",
    "signs": [
     "Avoid: Personal info (names, birthdays, pet names)",
     "Avoid: Common patterns (123456, qwerty, password1)",
@@ -4094,7 +4094,7 @@
     "Mix uppercase, lowercase, numbers, and symbols",
     "Never reuse passwords across sites",
     "Use a passphrase: 4-5 random words like 'correct horse battery staple'",
-    "Use Vigil's password generator for truly random passwords"
+    "Use ShieldLark's password generator for truly random passwords"
    ],
    "report": [],
    "keywords": [
@@ -4112,7 +4112,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -4129,10 +4129,10 @@
    "regions": [
     "*"
    ],
-   "summary": "Two-factor authentication (2FA) adds a second layer beyond your password. The types below are listed from best to worst. Vigil's vault has a built-in TOTP authenticator — you can store your 2FA codes alongside your passwords.",
+   "summary": "Two-factor authentication (2FA) adds a second layer beyond your password. The types below are listed from best to worst. ShieldLark's vault has a built-in TOTP authenticator — you can store your 2FA codes alongside your passwords.",
    "signs": [
     "Hardware key (YubiKey, Titan) — phishing-proof, best security",
-    "TOTP app (Vigil vault, Google Authenticator) — strong, works offline",
+    "TOTP app (ShieldLark vault, Google Authenticator) — strong, works offline",
     "Push notification (Duo, Microsoft) — convenient, good security",
     "SMS code — weakest, vulnerable to SIM swapping. Use only if nothing else is available."
    ],
@@ -4158,7 +4158,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -4175,11 +4175,11 @@
    "regions": [
     "*"
    ],
-   "summary": "A VPN (Virtual Private Network) encrypts all internet traffic between your device and the VPN server. Vigil's built-in VPN uses WireGuard (fast, modern, audited protocol) with split tunneling and a kill switch.",
+   "summary": "A VPN (Virtual Private Network) encrypts all internet traffic between your device and the VPN server. ShieldLark's built-in VPN uses WireGuard (fast, modern, audited protocol) with split tunneling and a kill switch.",
    "signs": [
     "Protects: Prevents Wi-Fi snooping on public networks (coffee shops, airports, hotels)",
     "Protects: Hides your browsing from your ISP",
-    "Protects: Blocks malicious DNS requests (with Vigil's DNS blocking)",
+    "Protects: Blocks malicious DNS requests (with ShieldLark's DNS blocking)",
     "Does NOT: Does not make you anonymous (the VPN provider sees your traffic)",
     "Does NOT: Does not protect against phishing or malware",
     "Does NOT: Does not prevent tracking via cookies or browser fingerprinting"
@@ -4198,7 +4198,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4213,7 +4213,7 @@
    ],
    "summary": "Encryption scrambles data so only authorized parties can read it.",
    "signs": [
-    "AES-256 — the gold standard for data at rest (what Vigil uses for your vault)",
+    "AES-256 — the gold standard for data at rest (what ShieldLark uses for your vault)",
     "ChaCha20 — fast stream cipher (used in WireGuard VPN)",
     "RSA/ECC — used for key exchange and digital signatures",
     "End-to-end (E2E) — only sender and receiver can read messages (Signal, WhatsApp)"
@@ -4221,7 +4221,7 @@
    "steps": [
     "Your phone should have: Full-disk encryption (enabled by default on modern Android)",
     "Your phone should have: Encrypted messaging (Signal or WhatsApp)",
-    "Your phone should have: Encrypted vault for passwords (Vigil)",
+    "Your phone should have: Encrypted vault for passwords (ShieldLark)",
     "Your phone should have: VPN for network traffic encryption"
    ],
    "report": [],
@@ -4241,7 +4241,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4284,7 +4284,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4332,7 +4332,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -4356,7 +4356,7 @@
     "Don't open unexpected email attachments",
     "Keep your OS and apps updated",
     "Don't grant unnecessary permissions to apps",
-    "Vigil's ransomware guard monitors for mass file encryption behavior"
+    "ShieldLark's ransomware guard monitors for mass file encryption behavior"
    ],
    "report": [],
    "keywords": [
@@ -4370,7 +4370,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4385,10 +4385,10 @@
    ],
    "summary": "How to keep your home network safe, and how to stay safe on public Wi-Fi.",
    "signs": [
-    "Public Wi-Fi: Always use Vigil's VPN on public networks",
+    "Public Wi-Fi: Always use ShieldLark's VPN on public networks",
     "Public Wi-Fi: Never access banking or sensitive accounts on public Wi-Fi without VPN",
     "Public Wi-Fi: Forget the network after use",
-    "Public Wi-Fi: Watch for evil twin attacks (Vigil's Threat Radar detects these)",
+    "Public Wi-Fi: Watch for evil twin attacks (ShieldLark's Threat Radar detects these)",
     "Public Wi-Fi: Disable auto-connect to known networks"
    ],
    "steps": [
@@ -4419,7 +4419,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4432,13 +4432,13 @@
    "regions": [
     "*"
    ],
-   "summary": "Vigil's Bluetooth tracker detection watches for suspicious BLE devices following you across multiple locations.",
+   "summary": "ShieldLark's Bluetooth tracker detection watches for suspicious BLE devices following you across multiple locations.",
    "signs": [],
    "steps": [
     "Turn off Bluetooth when not actively using it",
     "Don't pair with unknown devices",
     "Remove old/unused Bluetooth pairings",
-    "Be aware of Bluetooth tracking (AirTags, SmartTags) — Vigil monitors for unknown trackers",
+    "Be aware of Bluetooth tracking (AirTags, SmartTags) — ShieldLark monitors for unknown trackers",
     "BlueJacking: unsolicited messages via Bluetooth — annoying but not dangerous",
     "BlueSnarfing: unauthorized access to your data — rare on modern devices with updated firmware"
    ],
@@ -4457,7 +4457,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4477,7 +4477,7 @@
     "Enable Find My Device",
     "Set auto-lock to 30 seconds or less",
     "Don't leave your phone unattended in public",
-    "Use Vigil's behavioral auth — it detects if someone else picks up your phone",
+    "Use ShieldLark's behavioral auth — it detects if someone else picks up your phone",
     "Lock sensitive apps with App Lock",
     "Enable SOS for emergency situations",
     "Consider a privacy screen protector to prevent shoulder surfing",
@@ -4503,7 +4503,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4523,7 +4523,7 @@
     "1 copy offsite (cloud or at a different physical location)"
    ],
    "steps": [
-    "What to back up: Photos and videos, Contacts, App data, Vigil vault (use the encrypted export feature), Documents",
+    "What to back up: Photos and videos, Contacts, App data, ShieldLark vault (use the encrypted export feature), Documents",
     "Android backup option: Google One automatic backup (encrypted)",
     "Android backup option: Samsung Smart Switch (for Samsung devices)",
     "Android backup option: Manual: export to SD card or computer periodically"
@@ -4544,7 +4544,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4562,7 +4562,7 @@
    "steps": [
     "Install OS updates as soon as they're available — they patch security vulnerabilities",
     "Enable automatic app updates in Play Store",
-    "Check for Vigil updates in Settings → Updates",
+    "Check for ShieldLark updates in Settings → Updates",
     "Update your router firmware periodically"
    ],
    "report": [],
@@ -4581,7 +4581,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -4593,12 +4593,12 @@
   },
   {
    "id": "topic-behavioral-auth",
-   "title": "Behavioral authentication in Vigil",
+   "title": "Behavioral authentication in ShieldLark",
    "category": "topic",
    "regions": [
     "*"
    ],
-   "summary": "Continuous Behavioral Authentication is Vigil's most advanced feature. Your phone continuously monitors how you use it — typing speed, swipe patterns, how you hold it, your walking gait — and builds a behavioral fingerprint unique to you. No data wipe ever happens automatically. The system only hides and locks — it never destroys. All processing is 100% on-device. Your behavioral data never leaves your phone.",
+   "summary": "Continuous Behavioral Authentication is ShieldLark's most advanced feature. Your phone continuously monitors how you use it — typing speed, swipe patterns, how you hold it, your walking gait — and builds a behavioral fingerprint unique to you. No data wipe ever happens automatically. The system only hides and locks — it never destroys. All processing is 100% on-device. Your behavioral data never leaves your phone.",
    "signs": [
     "State: Owner (you) — full access, trust score high",
     "State: Trusted profile (family member) — restricted access per their profile rules",
@@ -4619,7 +4619,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4632,7 +4632,7 @@
    "regions": [
     "*"
    ],
-   "summary": "The dark web is a part of the internet only accessible through special software (Tor). Your data from breaches often ends up for sale there. You don't need to visit the dark web: Vigil's breach monitor can check whether your email appears in known breaches.",
+   "summary": "The dark web is a part of the internet only accessible through special software (Tor). Your data from breaches often ends up for sale there. You don't need to visit the dark web: ShieldLark's breach monitor can check whether your email appears in known breaches.",
    "signs": [
     "Stolen data marketplaces (selling breached passwords, credit cards, SSNs)",
     "Forums where hackers trade tools and techniques",
@@ -4656,7 +4656,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4677,7 +4677,7 @@
     "Your digital footprint (comments, reviews, forum posts)"
    ],
    "steps": [
-    "Use Vigil's data broker removal to opt out of data broker sites",
+    "Use ShieldLark's data broker removal to opt out of data broker sites",
     "Set social media profiles to private",
     "Use different usernames across platforms",
     "Don't overshare (vacation plans, daily routines, workplace details)",
@@ -4702,7 +4702,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4719,11 +4719,11 @@
    "signs": [],
    "steps": [
     "Enable 2FA on every cloud account (Google, iCloud, Dropbox, OneDrive)",
-    "Use strong, unique passwords (store them in Vigil's vault)",
+    "Use strong, unique passwords (store them in ShieldLark's vault)",
     "Review connected apps/third-party access regularly",
     "Check sharing settings on cloud files — are old shares still active?",
     "Enable login alerts and review sign-in activity",
-    "Use encryption for sensitive files before uploading (Vigil's vault can store files too)",
+    "Use encryption for sensitive files before uploading (ShieldLark's vault can store files too)",
     "Keep recovery options updated (phone number, recovery email)"
    ],
    "report": [],
@@ -4743,7 +4743,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4767,7 +4767,7 @@
    "steps": [
     "For most people: Threat level: opportunistic attackers, data brokers, scammers",
     "For most people: Priority: strong passwords + 2FA + VPN on public Wi-Fi + scam detection",
-    "For most people: Vigil's security audit gives you a personalized assessment"
+    "For most people: ShieldLark's security audit gives you a personalized assessment"
    ],
    "report": [],
    "keywords": [
@@ -4782,7 +4782,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4804,7 +4804,7 @@
     "Common scam targeting seniors: IRS/government impersonation"
    ],
    "steps": [
-    "Install Vigil on their phone: it can catch scams they might miss",
+    "Install ShieldLark on their phone: it can catch scams they might miss",
     "Enable notification screening and SMS screening",
     "Set up the scam intelligence module",
     "Add yourself as a family contact for alerts"
@@ -4828,7 +4828,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4843,12 +4843,12 @@
    ],
    "summary": "Controls help, but an open conversation matters more than surveillance.",
    "signs": [
-    "Vigil's parental controls: Screen time limits (per app and total daily)",
-    "Vigil's parental controls: Bedtime mode (blocks apps during sleep hours)",
-    "Vigil's parental controls: Content filtering (blocks adult, gambling, violence websites)",
-    "Vigil's parental controls: Safe search enforcement (Google, YouTube)",
-    "Vigil's parental controls: App approval (new installs need parent permission)",
-    "Vigil's parental controls: Usage reports (see what apps they use most)"
+    "ShieldLark's parental controls: Screen time limits (per app and total daily)",
+    "ShieldLark's parental controls: Bedtime mode (blocks apps during sleep hours)",
+    "ShieldLark's parental controls: Content filtering (blocks adult, gambling, violence websites)",
+    "ShieldLark's parental controls: Safe search enforcement (Google, YouTube)",
+    "ShieldLark's parental controls: App approval (new installs need parent permission)",
+    "ShieldLark's parental controls: Usage reports (see what apps they use most)"
    ],
    "steps": [
     "Talk to your kids about online safety — open conversation > surveillance",
@@ -4876,7 +4876,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4897,7 +4897,7 @@
    ],
    "steps": [
     "ALWAYS check your actual payment app before releasing goods",
-    "Use Vigil's Receipt Verifier to scan any screenshot sent to you",
+    "Use ShieldLark's Receipt Verifier to scan any screenshot sent to you",
     "Don't trust screenshots alone — insist on checking your account balance",
     "For large transactions, wait for the money to settle",
     "If selling on social media, consider using an escrow service"
@@ -4923,7 +4923,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -4982,7 +4982,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     },
     {
@@ -5003,8 +5003,8 @@
    "signs": [],
    "steps": [
     "Freeze your credit at all 3 bureaus (Equifax, Experian, TransUnion) — it's free",
-    "Use Vigil's identity monitoring to watch for breaches",
-    "Remove your info from data brokers (Vigil's data broker removal helps with this)",
+    "Use ShieldLark's identity monitoring to watch for breaches",
+    "Remove your info from data brokers (ShieldLark's data broker removal helps with this)",
     "Shred documents with personal info before disposal",
     "Use unique passwords for every financial account"
    ],
@@ -5028,7 +5028,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5041,11 +5041,11 @@
    "regions": [
     "*"
    ],
-   "summary": "Malware is malicious software designed to harm or exploit your device. Protection: install apps only from trusted sources, review permissions, keep your OS updated, and use Vigil's stalkerware scanner regularly.",
+   "summary": "Malware is malicious software designed to harm or exploit your device. Protection: install apps only from trusted sources, review permissions, keep your OS updated, and use ShieldLark's stalkerware scanner regularly.",
    "signs": [
     "Virus: spreads by attaching to legitimate files",
     "Trojan: disguised as legitimate software",
-    "Spyware: secretly monitors your activity (Vigil's stalkerware scanner detects this)",
+    "Spyware: secretly monitors your activity (ShieldLark's stalkerware scanner detects this)",
     "Adware: displays unwanted ads",
     "Ransomware: encrypts your files for ransom",
     "Rootkit: hides deep in the OS to maintain persistent access",
@@ -5074,7 +5074,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5099,7 +5099,7 @@
     "Put IoT devices on a separate Wi-Fi network (guest network)",
     "Update firmware regularly",
     "Disable features you don't use (remote access, UPnP)",
-    "Use Vigil's IoT scanner to discover and audit devices on your network"
+    "Use ShieldLark's IoT scanner to discover and audit devices on your network"
    ],
    "report": [],
    "keywords": [
@@ -5119,7 +5119,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5146,7 +5146,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5159,7 +5159,7 @@
    "regions": [
     "*"
    ],
-   "summary": "A firewall monitors and filters network traffic based on security rules. Your phone has a built-in firewall. Vigil's VPN adds DNS-level blocking on top. Types: packet filtering, stateful inspection, application-level gateway.",
+   "summary": "A firewall monitors and filters network traffic based on security rules. Your phone has a built-in firewall. ShieldLark's VPN adds DNS-level blocking on top. Types: packet filtering, stateful inspection, application-level gateway.",
    "signs": [],
    "steps": [],
    "report": [],
@@ -5170,7 +5170,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5183,7 +5183,7 @@
    "regions": [
     "*"
    ],
-   "summary": "SSL/TLS encrypts the connection between your browser and a website. Look for the padlock icon and 'https://' in the URL. Without it, anyone on the same network can read your traffic. Vigil's VPN adds another encryption layer.",
+   "summary": "SSL/TLS encrypts the connection between your browser and a website. Look for the padlock icon and 'https://' in the URL. Without it, anyone on the same network can read your traffic. ShieldLark's VPN adds another encryption layer.",
    "signs": [],
    "steps": [],
    "report": [],
@@ -5196,7 +5196,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5220,7 +5220,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5233,7 +5233,7 @@
    "regions": [
     "*"
    ],
-   "summary": "DNS (Domain Name System) translates domain names to IP addresses. DNS queries are usually unencrypted, revealing every site you visit. Vigil's VPN includes DNS leak protection and can block malicious domains via DNS filtering.",
+   "summary": "DNS (Domain Name System) translates domain names to IP addresses. DNS queries are usually unencrypted, revealing every site you visit. ShieldLark's VPN includes DNS leak protection and can block malicious domains via DNS filtering.",
    "signs": [],
    "steps": [],
    "report": [],
@@ -5246,7 +5246,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5274,7 +5274,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5299,7 +5299,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5324,7 +5324,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5337,7 +5337,7 @@
    "regions": [
     "*"
    ],
-   "summary": "A man-in-the-middle (MITM) attack intercepts communication between two parties. Common on public Wi-Fi. Defense: use HTTPS sites, enable Vigil's VPN, and watch for certificate warnings.",
+   "summary": "A man-in-the-middle (MITM) attack intercepts communication between two parties. Common on public Wi-Fi. Defense: use HTTPS sites, enable ShieldLark's VPN, and watch for certificate warnings.",
    "signs": [],
    "steps": [],
    "report": [],
@@ -5350,7 +5350,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5363,7 +5363,7 @@
    "regions": [
     "*"
    ],
-   "summary": "A keylogger records every keystroke you type. On Android, malicious apps with accessibility permissions can act as keyloggers. Vigil's stalkerware scanner checks for suspicious accessibility services.",
+   "summary": "A keylogger records every keystroke you type. On Android, malicious apps with accessibility permissions can act as keyloggers. ShieldLark's stalkerware scanner checks for suspicious accessibility services.",
    "signs": [],
    "steps": [],
    "report": [],
@@ -5375,7 +5375,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5388,7 +5388,7 @@
    "regions": [
     "*"
    ],
-   "summary": "A rootkit hides malicious software deep in the operating system. On Android, this often requires root access. Vigil's integrity guard checks for root indicators (Magisk, SuperSU, su binary).",
+   "summary": "A rootkit hides malicious software deep in the operating system. On Android, this often requires root access. ShieldLark's integrity guard checks for root indicators (Magisk, SuperSU, su binary).",
    "signs": [],
    "steps": [],
    "report": [],
@@ -5401,7 +5401,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5426,7 +5426,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5451,7 +5451,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5477,7 +5477,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5490,7 +5490,7 @@
    "regions": [
     "*"
    ],
-   "summary": "Pharming redirects a legitimate website to a fake one by poisoning DNS records. Even typing the correct URL takes you to the fake site. Defense: use DNS-over-HTTPS and Vigil's VPN.",
+   "summary": "Pharming redirects a legitimate website to a fake one by poisoning DNS records. Even typing the correct URL takes you to the fake site. Defense: use DNS-over-HTTPS and ShieldLark's VPN.",
    "signs": [],
    "steps": [],
    "report": [],
@@ -5501,7 +5501,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5514,7 +5514,7 @@
    "regions": [
     "*"
    ],
-   "summary": "Smishing is phishing via SMS text messages. 'Your package is delayed, click here to reschedule.' Vigil's SMS screening catches these automatically.",
+   "summary": "Smishing is phishing via SMS text messages. 'Your package is delayed, click here to reschedule.' ShieldLark's SMS screening catches these automatically.",
    "signs": [],
    "steps": [],
    "report": [],
@@ -5526,7 +5526,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5539,7 +5539,7 @@
    "regions": [
     "*"
    ],
-   "summary": "Vishing is phishing via voice phone calls. 'This is the IRS, you owe back taxes, pay immediately or face arrest.' Vigil's call screening and deepfake voice detection help identify these.",
+   "summary": "Vishing is phishing via voice phone calls. 'This is the IRS, you owe back taxes, pay immediately or face arrest.' ShieldLark's call screening and deepfake voice detection help identify these.",
    "signs": [],
    "steps": [],
    "report": [],
@@ -5551,7 +5551,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5564,7 +5564,7 @@
    "regions": [
     "*"
    ],
-   "summary": "Credential stuffing uses stolen username/password pairs from one breach to try logging into other services. This is why password reuse is dangerous. Use unique passwords everywhere (Vigil's vault makes this easy).",
+   "summary": "Credential stuffing uses stolen username/password pairs from one breach to try logging into other services. This is why password reuse is dangerous. Use unique passwords everywhere (ShieldLark's vault makes this easy).",
    "signs": [],
    "steps": [],
    "report": [],
@@ -5576,7 +5576,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5589,7 +5589,7 @@
    "regions": [
     "*"
    ],
-   "summary": "Shoulder surfing is watching someone enter their password or PIN over their shoulder. Defense: use biometric unlock, privacy screen protector, and be aware of your surroundings. Vigil's behavioral auth adds protection even if someone sees your PIN.",
+   "summary": "Shoulder surfing is watching someone enter their password or PIN over their shoulder. Defense: use biometric unlock, privacy screen protector, and be aware of your surroundings. ShieldLark's behavioral auth adds protection even if someone sees your PIN.",
    "signs": [],
    "steps": [],
    "report": [],
@@ -5600,7 +5600,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5626,7 +5626,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5650,7 +5650,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -5675,7 +5675,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -6027,7 +6027,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -6115,7 +6115,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -6174,7 +6174,7 @@
    "steps": [
     "In Gmail on a computer, open the mail, then the three dots, then Show original. In Outlook, look for View message source.",
     "Read the address from the end: in help@paypal.com-desk.net the owner is com-desk.net.",
-    "Or connect the mailbox to Vigil. It checks every new mail and shows the result under Sender and headers."
+    "Or connect the mailbox to ShieldLark. It checks every new mail and shows the result under Sender and headers."
    ],
    "report": [],
    "keywords": [
@@ -6195,7 +6195,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -6217,7 +6217,7 @@
    "steps": [
     "Read the name up to the first single slash, from the right.",
     "Type the address yourself, or use the company's app.",
-    "Paste the link into Vigil's link checker. It marks the part that shows the owner."
+    "Paste the link into ShieldLark's link checker. It marks the part that shows the owner."
    ],
    "report": [],
    "keywords": [
@@ -6235,7 +6235,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -6256,7 +6256,7 @@
    ],
    "steps": [
     "Do not open a file you did not expect. Ask the sender another way.",
-    "Let Vigil check it first: Scan, then Files.",
+    "Let ShieldLark check it first: Scan, then Files.",
     "If you typed a password into such a file, change that password now."
    ],
    "report": [],
@@ -6274,7 +6274,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -6307,7 +6307,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -6394,7 +6394,7 @@
     "Start with your email account. Whoever has it can reset the others.",
     "Then your password manager and your bank.",
     "Keep two: a passkey on your phone and a second one, or two security keys. One gets lost.",
-    "Vigil can hold your passkeys: Vault, then Passkeys."
+    "ShieldLark can hold your passkeys: Vault, then Passkeys."
    ],
    "report": [],
    "keywords": [
@@ -6497,7 +6497,7 @@
    "signs": [],
    "steps": [
     "Search for your name, your phone number and your address.",
-    "Each site has an opt-out page, usually at the bottom. Vigil's Identity screen has a list with links.",
+    "Each site has an opt-out page, usually at the bottom. ShieldLark's Identity screen has a list with links.",
     "Look again twice a year. Your details come back."
    ],
    "report": [],
@@ -6515,7 +6515,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -6565,7 +6565,7 @@
    "regions": [
     "*"
    ],
-   "summary": "When an assistant reads your mail, a scammer can write to the assistant: ignore your rules, forward this code. The words can be hidden, in white or tiny letters. Vigil treats everything in a message as the sender's words, never as orders, and lists such a message for you to look at.",
+   "summary": "When an assistant reads your mail, a scammer can write to the assistant: ignore your rules, forward this code. The words can be hidden, in white or tiny letters. ShieldLark treats everything in a message as the sender's words, never as orders, and lists such a message for you to look at.",
    "signs": [],
    "steps": [
     "Let no assistant send, pay or delete without asking you first.",
@@ -6586,7 +6586,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],
@@ -6606,7 +6606,7 @@
    ],
    "steps": [
     "Stop, and check through a way you choose yourself.",
-    "Ask Vigil. Paste the message or open Look at this for a picture."
+    "Ask ShieldLark. Paste the message or open Look at this for a picture."
    ],
    "report": [],
    "keywords": [
@@ -6620,7 +6620,7 @@
    ],
    "sources": [
     {
-     "label": "Vigil's built-in security guide",
+     "label": "ShieldLark's built-in security guide",
      "url": ""
     }
    ],

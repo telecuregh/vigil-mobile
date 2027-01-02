@@ -26,7 +26,7 @@ enum class SosProblem { NO_PERMISSION, NO_CONTACTS, NO_SMS, BAD_NUMBER, BLOCKED,
     val id: Long, val at: Long, val source: SosSource, val from: String, val message: String, val wantsPlace: Boolean,
     val battery: Int = -1, val place: SosPlace? = null, val texts: List<SosSending> = emptyList(), val problem: SosProblem? = null,
     /** The watch that asked, and whether it is still owed the news that a text left after all. */
-    val watch: String = "", val owesWatch: Boolean = false,
+    val watch: String = "", val owesWatch: Boolean = false, val watchRequest: String = "",
 )
 
 /** [parts]: when each piece was handed over, to stay under Android's own limit. */

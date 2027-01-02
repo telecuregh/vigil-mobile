@@ -48,7 +48,7 @@ internal fun ExpiryField(value: String, label: String, onChange: (String) -> Uni
             supportingText = when {
                 value.isBlank() -> { { Text("Month, day, year. Or tap the calendar.") } }
                 read is DocDates.Read.On -> { { Text(if (read.wholeMonth) "The end of ${DocDates.show(read)}" else DocDates.show(read)) } }
-                read is DocDates.Read.None -> { { Text("Vigil can't read this as a date, so it can't remind you.") } }
+                read is DocDates.Read.None -> { { Text("ShieldLark can't read this as a date, so it can't remind you.") } }
                 else -> null
             })
         if (read is DocDates.Read.Unclear) WhichDate(read) { onChange(DocDates.store(it)) }
@@ -85,7 +85,7 @@ internal fun ExpirySection(item: VaultItem) {
     Spacer(Modifier.height(12.dp))
     SectionCard {
         when (read) {
-            DocDates.Read.None -> Text("Vigil can't read the expiry as a date, so it can't remind you. Edit the item and pick the date.")
+            DocDates.Read.None -> Text("ShieldLark can't read the expiry as a date, so it can't remind you. Edit the item and pick the date.")
             is DocDates.Read.Unclear -> WhichDate(read) { d -> save { it.copy(fields = it.fields + (DocItems.EXPIRY to if (item.type == ItemType.CARD) "%02d/%02d".format(java.util.Locale.US, d.monthValue, d.year % 100) else DocDates.store(d))) } }
             is DocDates.Read.On -> {
                 val left = ChronoUnit.DAYS.between(LocalDate.now(), read.date)
@@ -100,7 +100,7 @@ internal fun ExpirySection(item: VaultItem) {
                 if (leads != null) {
                     Text("Before the date: ${leads.joinToString(", ") { tr(it.label) }}. Also on the day and once after.", style = MaterialTheme.typography.bodySmall)
                     if (!Prefs.expiryReminders) Text("Document reminders are off in the vault's settings, so none will come.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    else if (!Notifier.canNotify(ctx)) Text("Notifications are off for Vigil on this phone, so no reminder can show. The vault still lists it here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    else if (!Notifier.canNotify(ctx)) Text("Notifications are off for ShieldLark on this phone, so no reminder can show. The vault still lists it here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     TextButton({ editing = true }) { Text("Change the times") }
                 }
             }
@@ -188,6 +188,6 @@ internal fun OpenPointedItem(items: List<VaultItem>, busy: Boolean, open: (Vault
         val id = found.getOrNull()
         val item = items.firstOrNull { it.id == id }
         ReminderTap.id = null
-        if (item != null) open(item) else Toast.makeText(ctx, tr(if (found.isSuccess) "That document is no longer in the vault." else "Vigil could not tell which document this was. Look under Expiring soon."), Toast.LENGTH_LONG).show()
+        if (item != null) open(item) else Toast.makeText(ctx, tr(if (found.isSuccess) "That document is no longer in the vault." else "ShieldLark could not tell which document this was. Look under Expiring soon."), Toast.LENGTH_LONG).show()
     }
 }

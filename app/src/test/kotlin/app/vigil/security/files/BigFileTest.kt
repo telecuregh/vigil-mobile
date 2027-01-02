@@ -76,12 +76,15 @@ class BigFileTest {
         assertEquals(Level.CLEAN, FileScanner.withApk(apk, facts()).level)
         assertTrue(FileScanner.withApk(apk, facts()).weakReport)
         assertEquals(Level.SUSPICIOUS, FileScanner.withApk(apk, facts(theft, a11y = true)).level)
-        assertEquals(apk, FileScanner.withApk(apk, null))
+        val unreadable = FileScanner.withApk(apk, null)
+        assertEquals(apk.level, unreadable.level)
+        assertTrue(unreadable.partial)
+        assertTrue(unreadable.findings.containsAll(apk.findings))
     }
 
     @Test fun `the maker's own update is clean and a listed file stays dangerous`() {
-        val update = facts(theft, a11y = true, installed = "Vigil", maker = SameMaker.YES)
-        assertEquals(listOf("Update for Vigil, signed by the same developer as the version already on this phone."), FileScanner.withApk(apk, update).findings.map { it.text })
+        val update = facts(theft, a11y = true, installed = "ShieldLark", maker = SameMaker.YES)
+        assertEquals(listOf("Update for ShieldLark, signed by the same developer as the version already on this phone."), FileScanner.withApk(apk, update).findings.map { it.text })
         assertEquals(Level.CLEAN, FileScanner.withApk(apk, update).level)
         val listed = apk.copy(level = Level.DANGEROUS, findings = apk.findings + Finding("Known malicious file, listed", Severity.CRITICAL))
         for (f in listOf(update, facts())) assertEquals(Level.DANGEROUS, FileScanner.withApk(listed, f).level)

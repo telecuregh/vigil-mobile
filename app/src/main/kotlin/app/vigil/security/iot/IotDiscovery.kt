@@ -318,7 +318,7 @@ object IotDiscovery {
                 if (port == 80 || port == 8080) {
                     // Same request a browser makes to open the page. No credentials are ever sent.
                     sock.soTimeout = 800
-                    sock.getOutputStream().write("GET / HTTP/1.0\r\nHost: $ip\r\nUser-Agent: Vigil-Scan\r\n\r\n".toByteArray())
+                    sock.getOutputStream().write("GET / HTTP/1.0\r\nHost: $ip\r\nUser-Agent: ShieldLark-Scan\r\n\r\n".toByteArray())
                     val reader = InputStreamReader(sock.getInputStream())
                     val sb = StringBuilder(); val buf = CharArray(2048)
                     while (sb.length < 8192) { val n = runCatching { reader.read(buf) }.getOrDefault(-1); if (n <= 0) break; sb.append(buf, 0, n) }

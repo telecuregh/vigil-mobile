@@ -1,5 +1,10 @@
 package app.vigil.security.ai
 
+import app.vigil.security.traffic.Outbound
+import app.vigil.security.traffic.observedStatus
+
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import app.vigil.security.BuildConfig
 import app.vigil.security.core.Prefs
@@ -28,15 +33,15 @@ object CloudAssistant {
                 put("context", deviceContext.take(600))
                 putJsonArray("history") { turns.takeLast(8).forEach { (u, t) -> addJsonObject { put("role", if (u) "user" else "assistant"); put("text", redact(t).take(1200)) } } }
             }
-            val c = (URL(EnterpriseClient.baseUrl() + "/api/assistant/chat").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"; connectTimeout = 10_000; readTimeout = 45_000; doOutput = true
-                setRequestProperty("Content-Type", "application/json"); setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}")
+            val c = (URL(EnterpriseClient.baseUrl() + "/api/assistant/chat").openObservedConnection("Online assistant") as HttpURLConnection).apply {
+                instanceFollowRedirects = false; requestMethod = "POST"; connectTimeout = 10_000; readTimeout = 45_000; doOutput = true
+                setRequestProperty("Content-Type", "application/json"); setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}")
                 Prefs.orgToken.takeIf { it.isNotBlank() }?.let { setRequestProperty("Authorization", "Bearer $it") }
                 Prefs.licenseKey.takeIf { it.isNotBlank() }?.let { setRequestProperty("X-License-Key", it) }
                 setRequestProperty("X-Device-Hash", EnterpriseClient.deviceUid(ctx))
             }
             c.outputStream.use { it.write(body.toString().toByteArray()) }
-            if (c.responseCode != 200) return null
+            if (c.observedStatus(Outbound.CHAT) != 200) return null
             val txt = c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
             Json.parseToJsonElement(txt).jsonObject["answer"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotBlank() }
         }.getOrNull()

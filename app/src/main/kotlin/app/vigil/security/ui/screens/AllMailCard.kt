@@ -10,6 +10,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vigil.security.core.Prefs
+import app.vigil.security.email.memory.EverydayMail
 import app.vigil.security.email.memory.MailAsk
 import app.vigil.security.email.memory.MailBoxes
 import app.vigil.security.email.memory.MailQuestion
@@ -31,7 +32,7 @@ import kotlinx.coroutines.withContext
 internal fun AllMailCard(mailboxes: Any) {
     val ctx = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    var on by remember { mutableStateOf(Prefs.mailMemory) }
+    val on = Prefs.mailMemory
     val changed by MailSync.changed.collectAsStateWithLifecycle()
     val failed by MailSync.failed.collectAsStateWithLifecycle()
     var known by remember { mutableStateOf<List<Pair<String, MailStore.Known>>>(emptyList()) }
@@ -39,23 +40,31 @@ internal fun AllMailCard(mailboxes: Any) {
     var mailView by remember { mutableStateOf<app.vigil.security.email.memory.MailPresentation?>(null) }
     var answer by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var sure by remember { mutableStateOf(false) }
     // A mailbox that was just added is read at once.
     LaunchedEffect(mailboxes, on) { if (on) withContext(Dispatchers.IO) { if (MailSync.ready(ctx)) { MailSync.schedule(ctx); MailSync.refresh(ctx, 60_000) } } }
     LaunchedEffect(mailboxes, changed, on) { known = withContext(Dispatchers.IO) { runCatching { MailBoxes.accounts(ctx).map { it to MailStore.get(ctx).known(it, app.vigil.security.core.NewMessages.since(it), System.currentTimeMillis()) } }.getOrDefault(emptyList()) } }
 
-    SectionCard("New mail · Last 24 hours") {
-        Text("Vigil shows new mail from each connected account. Earlier emails stay encrypted on this phone so Vigil can highlight changes from the same sender. Only optional sender lookups and backup AI checks use the server.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth().toggleRow(on) { v -> on = v; Prefs.mailMemory = v; if (!v) { mailView = null; answer = ""; scope.launch(Dispatchers.IO) { MailSync.forgetAll(ctx) } } }.spoken("Remember my mail"), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f)) {
-                Text("Remember my mail", fontWeight = FontWeight.Medium)
-                Text("Turning this off erases what was remembered. Your mailboxes are not changed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    var patterns by remember(mailboxes, on, changed) {
+        mutableStateOf<Map<String, List<EverydayMail.Pattern>>>(emptyMap())
+    }
+    LaunchedEffect(mailboxes, on, changed) {
+        if (on && MailSync.ready(ctx)) {
+            val local = withContext(Dispatchers.IO) {
+                runCatching {
+                    val now = System.currentTimeMillis()
+                    val store = MailStore.get(ctx)
+                    MailBoxes.accounts(ctx).associateWith { account ->
+                        val recent = store.recentForComparison(account, now - 90 * EverydayMail.DAY, now)
+                        EverydayMail.summarize(ctx, account, recent, now)
+                    }
+                }.getOrDefault(emptyMap())
             }
-            Switch(checked = on, onCheckedChange = null)
+            if (MailSync.ready(ctx)) patterns = local
         }
+    }
+
+    SectionCard("New mail · Last 24 hours") {
         if (on) {
-            if (known.isEmpty()) Text("Connect a mailbox above to start.", style = MaterialTheme.typography.bodySmall)
             for ((account, k) in known) Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 androidx.compose.material3.Text(account, fontWeight = FontWeight.Medium)
                 val why = failed[account]
@@ -65,6 +74,8 @@ internal fun AllMailCard(mailboxes: Any) {
                     else -> "${k.count} " + tr("emails") + " · ${k.unread} " + tr("unread") +
                         (if (why != null) "\n" + tr("New mail could not be checked just now.") else "")
                 }, style = MaterialTheme.typography.bodySmall)
+                val frequent = patterns[account].orEmpty()
+                if (frequent.isNotEmpty() && Prefs.mailMemory) FrequentSenders(account, frequent)
             }
             if (known.any { it.second.count > 0 }) {
                 OutlinedButton({
@@ -97,12 +108,71 @@ internal fun AllMailCard(mailboxes: Any) {
                 }, Modifier.fillMaxWidth(), enabled = !busy && ask.trim().length >= 3) { Text(if (busy) "Looking through your mail…" else "Ask") }
                 if (mailView != null) MailCards(mailView!!) else if (answer.isNotEmpty()) SelectionContainer { androidx.compose.material3.Text(answer, Modifier.announced(), style = MaterialTheme.typography.bodyMedium) }
             }
+        }
+    }
+}
+
+@Composable
+internal fun MailPrivacySettings() {
+    val ctx = LocalContext.current.applicationContext
+    var on by remember { mutableStateOf(Prefs.mailMemory) }
+    var sure by remember { mutableStateOf(false) }
+    fun clear() {
+        sure = false
+        on = false
+        Prefs.mailMemory = false
+        java.util.concurrent.Executors.newSingleThreadExecutor().apply {
+            execute { MailSync.forgetAll(ctx) }
+            shutdown()
+        }
+    }
+    SectionCard("Mail privacy") {
+        Text("ShieldLark shows new mail from each connected account. Earlier emails stay encrypted on this phone so ShieldLark can highlight changes from the same sender. Only optional sender lookups and backup AI checks use the server.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().toggleRow(on) { v ->
+            if (!v) sure = true
+            else { on = true; Prefs.mailMemory = true; MailSync.schedule(ctx) }
+        }.spoken("Remember my mail"), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text("Remember my mail", fontWeight = FontWeight.Medium)
+                Text("Turning this off erases what was remembered. Your mailboxes are not changed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = on, onCheckedChange = null)
+        }
+        if (on) {
             if (!sure) TextButton({ sure = true }) { Text("Forget all my mail") }
             else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ sure = false; mailView = null; answer = ""; on = false; Prefs.mailMemory = false; scope.launch(Dispatchers.IO) { MailSync.forgetAll(ctx) } }) { Text("Yes, forget it") }
+                Button({ clear() }) { Text("Yes, forget it") }
                 OutlinedButton({ sure = false }) { Text("Cancel") }
             }
         }
+    }
+}
+
+@Composable
+internal fun FrequentSenders(account: String, patterns: List<EverydayMail.Pattern>) {
+    var expanded by remember(account) { mutableStateOf(false) }
+    val changed = patterns.any { it.changedTo.isNotBlank() }
+    TextButton(onClick = { expanded = !expanded }) {
+        Text(when {
+            expanded -> "Hide frequent senders"
+            changed -> "Frequent senders · New payment wording"
+            else -> "Frequent senders"
+        })
+    }
+    if (expanded) {
+        for (entry in patterns) {
+            HorizontalDivider(Modifier.padding(vertical = 5.dp))
+            androidx.compose.material3.Text(entry.sender, style = MaterialTheme.typography.bodyMedium)
+            androidx.compose.material3.Text(tr(entry.kind) + " · " + entry.days + " " + tr("days seen"),
+                style = MaterialTheme.typography.labelMedium)
+            if (entry.changedTo.isNotBlank()) {
+                androidx.compose.material3.Text(tr("New wording") + " · " + tr(entry.changedTo),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Text("Up to 250 recent messages over 90 days on this phone. Frequency does not verify identity.",
+            style = MaterialTheme.typography.bodySmall)
     }
 }
 

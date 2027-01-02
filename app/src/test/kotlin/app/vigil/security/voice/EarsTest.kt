@@ -76,7 +76,7 @@ class EarsTest {
     }
 
     @Test fun soundsCanBeTurnedOffInOrdinaryWords() {
-        for (s in listOf("turn off the notification sound", "Vigil, turn off that notification sound please", "stop the beeping", "turn that noise off", "can you turn off the sound", "stop making that noise", "mute the notification sounds", "disable the listening sound"))
+        for (s in listOf("turn off the notification sound", "ShieldLark, turn off that notification sound please", "stop the beeping", "turn that noise off", "can you turn off the sound", "stop making that noise", "mute the notification sounds", "disable the listening sound"))
             assertEquals(s, Quiet.Ask.OFF, Quiet.ask(s))
         assertEquals(Quiet.Ask.ON, Quiet.ask("turn the notification sound back on"))
         assertEquals(Quiet.Ask.ON, Quiet.ask("turn on the notification sounds"))
@@ -85,7 +85,7 @@ class EarsTest {
     }
 
     @Test fun trainingAndMailboxesAreFoundByVoice() {
-        for (s in listOf("train yourself", "I want to train Vigil myself", "teach you something", "train vigil", "how do I train you")) assertEquals(s, "train", OwnWords.place(s)?.route)
+        for (s in listOf("train yourself", "I want to train ShieldLark myself", "teach you something", "train vigil", "how do I train you")) assertEquals(s, "train", OwnWords.place(s)?.route)
         for (s in listOf("connect another Gmail account", "add my second gmail", "connect multiple gmails at the same time", "add another email", "I want to connect to multiple emails at the same time")) assertEquals(s, "email", OwnWords.place(s)?.route)
         for (s in listOf("what time is the train", "teach me about phishing", "open my email", "read my last email")) assertNull(s, OwnWords.place(s))
     }

@@ -207,6 +207,20 @@ object AiSecurityGateway {
             (it.type == FindingType.CONTEXT_POISONING && it.severity == "HIGH")
     }
 
+    /** Only fixed application labels, never tool arguments, a model-supplied name or identity values. */
+    internal enum class UserEvent(val label: String) {
+        IDENTITY("Server check withheld for privacy"),
+        UNTRUSTED("Server check withheld by screening"),
+        SERVER("Redacted server check requested"),
+        LOOKUP_DENIED("Local AI lookup refused"),
+        SCORE("Security score lookup"), ALERTS("Alert summary lookup"), PROTECTION("Protection status lookup"),
+        CHECK("Local text check"), GUIDES("Local guide lookup"), FEATURE("Feature lookup")
+    }
+    internal fun userEvent(ctx: Context, event: UserEvent, allowed: Boolean) {
+        record(ctx, makeDecision(event.name, event.label, "user_control", 0f, emptyList(),
+            if (allowed) Action.ALLOW else Action.BLOCK, "ShieldLark"))
+    }
+
     fun getRecentDecisions(): List<GatewayDecision> {
         ensureLoaded(null)
         return recentDecisions.values.sortedByDescending { it.timestamp }.take(100)

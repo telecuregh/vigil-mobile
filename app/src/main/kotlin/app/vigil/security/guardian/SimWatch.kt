@@ -69,7 +69,7 @@ object SimWatch {
 
     internal fun notice(n: SimNews): Notice = when (n) {
         is SimNews.Added -> Notice("A new SIM is active on this phone", "If you or your carrier just set it up, nothing is wrong. If not, call your carrier from another phone and ask what changed.",
-            Severity.MEDIUM, listOf("A SIM or eSIM Vigil had not seen before is active" + if (n.line.carrier.isBlank()) "" else ": ${n.line.carrier}"), Sure.POSSIBLE)
+            Severity.MEDIUM, listOf("A SIM or eSIM ShieldLark had not seen before is active" + if (n.line.carrier.isBlank()) "" else ": ${n.line.carrier}"), Sure.POSSIBLE)
         is SimNews.Removed -> Notice("A SIM is gone from this phone", "If you took it out or changed carriers, nothing is wrong. If not, someone may have moved your number. Call your carrier from another phone.",
             Severity.MEDIUM, listOf("A SIM that was active is not there any more" + if (n.line.carrier.isBlank()) "" else ": ${n.line.carrier}"), Sure.POSSIBLE)
         SimNews.Silent -> Notice("Your phone line may have been taken over", "Your line has had no signal while sign-in codes you did not ask for came in. Call your carrier from another phone now and ask if your number was moved. Then secure your email and your bank.",

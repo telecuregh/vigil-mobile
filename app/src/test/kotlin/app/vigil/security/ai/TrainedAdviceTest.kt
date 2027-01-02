@@ -46,7 +46,9 @@ class TrainedAdviceTest {
         assertNull(TrainedAdvice.answer("send it",a.guideKey))
     }
     @Test fun exportedTopicChecks() {
-        val cases=java.io.File("../ml/vigil_brain/validation.tsv").readLines()
+        val corpus = java.io.File("../ml/vigil_brain/validation.tsv")
+        org.junit.Assume.assumeTrue("Advice evaluation corpus is outside the mobile checkout", corpus.exists())
+        val cases = corpus.readLines()
         assertEquals(30,cases.size)
         for (line in cases) {
             val (expected,text)=line.split('\t')

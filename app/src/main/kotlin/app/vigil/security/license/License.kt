@@ -1,9 +1,13 @@
 package app.vigil.security.license
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.util.Base64
 import app.vigil.security.BuildConfig
 import app.vigil.security.core.Prefs
+import app.vigil.security.core.IntegrityGuard
+import kotlinx.coroutines.flow.asStateFlow
 import app.vigil.security.edition.Edition
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
@@ -20,16 +24,16 @@ enum class Tier(val label: String, val rank: Int) {
     private fun vpn() = app.vigil.security.core.ServiceFlags.vigilVpn.value
     val pitch: String get() = when (this) {
         FREE -> "Scam screening for calls and texts, the link checker, spyware and tracker checks, Cell Guard alerts and SOS. All on your phone."
-        ESSENTIALS -> "Scam Shield and Ask Vigil: caller ID, scam alerts, email and link protection."
-        PRIVACY -> "For travelers, journalists and executives: Cell Guard Pro, ${if (vpn()) "Vigil VPN (20 GB a month) and tracker blocking" else "ad and tracker blocking"}, Wi-Fi, hidden-camera and skimmer checks, the vault and app lock."
+        ESSENTIALS -> "Scam Shield and Ask ShieldLark: caller ID, scam alerts, email and link protection."
+        PRIVACY -> "For travelers, journalists and executives: Cell Guard Pro, ${if (vpn()) "ShieldLark VPN (20 GB a month) and tracker blocking" else "ad and tracker blocking"}, Wi-Fi, hidden-camera and skimmer checks, the vault and app lock."
         PREMIUM -> "Adds Internet Shield, Identity Shield and media provenance and comparison for one person."
-        FAMILY -> "Premium for up to 5 people${if (vpn()) " (50 GB of Vigil VPN a month each)" else ""}, ${if (Edition.FULL) "plus the family map, parental controls, caregiver check-ins and SOS" else "plus parental controls, crash SOS and remote help"}."
+        FAMILY -> "Premium for up to 5 people${if (vpn()) " (50 GB of ShieldLark VPN a month each)" else ""}, ${if (Edition.FULL) "plus the family map, parental controls, caregiver check-ins and SOS" else "plus parental controls, crash SOS and remote help"}."
         ENTERPRISE -> if (Edition.FULL) "Seat-based plans for companies, with the admin console." else "Seat-based plans for companies."
     }
 }
 
 /**
- * Offline license key. No account, no server call, works air-gapped.
+ * Signed license key. Parsing is local. Paid access also requires a current online lease.
  *
  * Key = Base32 (Crockford alphabet, no padding, grouped by 5) of:
  *   u8 version=1 | u8 tier (1=premium,2=family,3=enterprise,4=essentials,5=privacy) | u8 seats | u16 expiryDaysSinceEpoch (0 = perpetual)
@@ -39,38 +43,54 @@ enum class Tier(val label: String, val rank: Int) {
  * optional enterprise policy channel; purely offline keys simply expire.
  */
 data class License(val tier: Tier, val seats: Int, val expiryDay: Int, val id: String, val name: String, val until: Long? = null) {
+    val perpetual get() = expiryDay == 0 && until == null
     val expired get() = until?.let { System.currentTimeMillis() >= it } ?: (expiryDay != 0 && (System.currentTimeMillis() / 86_400_000L) > expiryDay)
     val expiryMillis get() = until ?: if (expiryDay == 0) 0L else expiryDay * 86_400_000L
 }
 
 object Licensing {
     private const val ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-    val current = MutableStateFlow<License?>(null)
+    private val active = MutableStateFlow<License?>(null)
+    val current = active.asStateFlow()
+    private var receipt by androidx.compose.runtime.mutableStateOf<PhoneLease?>(null)
     val tier: Tier get() {
         val license = current.value
-        return effectiveTier(license, license?.let { leaseValid(it.id) } == true)
+        return effectiveTier(license, license != null && ::context.isInitialized && IntegrityGuard.allowsPaid(context) &&
+            receipt?.validFor(license, System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime(), bootCount()) == true)
     }
+    fun recheckBy(): Long? = receipt?.takeIf { it.id == current.value?.id }?.let { it.wall + LeasePolicy.WINDOW_MS }
     internal fun effectiveTier(license: License?, validated: Boolean): Tier =
         license?.takeIf { !it.expired && validated }?.tier ?: Tier.FREE
     private lateinit var leaseStore: android.content.SharedPreferences
     private lateinit var context: Context
     private fun bootCount(): Int = runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "boot_count") }.getOrDefault(-1)
-    private fun leaseValid(id: String): Boolean {
-        if (!::leaseStore.isInitialized) return false
-        return LeasePolicy.valid(id, leaseStore.getString("id", ""), leaseStore.getLong("wall", -1),
-            leaseStore.getLong("elapsed", -1), leaseStore.getInt("boot", -1), System.currentTimeMillis(),
-            android.os.SystemClock.elapsedRealtime(), bootCount())
-    }
-    @Synchronized fun confirmOnline(key: String): Boolean {
-        val lic = parse(key) ?: return false
-        if (lic.expired || current.value?.id != lic.id || Prefs.licenseKey.trim() != key.trim()) return false
-        return leaseStore.edit().putString("id", lic.id).putLong("wall", System.currentTimeMillis())
-            .putLong("elapsed", android.os.SystemClock.elapsedRealtime()).putInt("boot", bootCount()).commit()
-            // A new license starts to count here, not when it was typed in, and [current] does not change at this moment.
-            .also { runCatching { app.vigil.security.knowledge.KnowledgeHub.planMayHaveChanged() } }
+    @Synchronized fun invalidateReceipt() {
+        receipt = null
+        app.vigil.security.watch.WatchBridge.publishSoon()
+        if (::leaseStore.isInitialized) leaseStore.edit().clear().commit()
+        PhoneLease.invalidate()
     }
 
-    fun init(ctx: Context) { context = ctx.applicationContext; leaseStore = context.getSharedPreferences("vigil_license_lease", Context.MODE_PRIVATE); current.value = Prefs.licenseKey.takeIf { it.isNotBlank() }?.let { parse(it) } }
+    @Synchronized fun confirmOnline(key: String): Boolean {
+        val lic = parse(key) ?: return false
+        if (lic.expired || current.value != lic || Prefs.licenseKey.trim() != key.trim() || !IntegrityGuard.allowsPaid(context)) return false
+        val next = PhoneLease(lic.id, lic.tier.wire, System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime(), bootCount())
+        if (next.boot < 0) return false
+        val sealed = runCatching { next.seal() }.getOrNull() ?: return false
+        if (!leaseStore.edit().clear().putString("receipt", sealed).commit()) return false
+        receipt = next
+        app.vigil.security.watch.WatchBridge.publishSoon()
+        runCatching { app.vigil.security.knowledge.KnowledgeHub.planMayHaveChanged() }
+        return true
+    }
+
+    @Synchronized fun init(ctx: Context) {
+        context = ctx.applicationContext
+        leaseStore = context.getSharedPreferences("vigil_license_lease", Context.MODE_PRIVATE)
+        active.value = Prefs.licenseKey.takeIf { it.isNotBlank() }?.let { parse(it) }
+        // A pre-upgrade lease is unsealed. Reconnect once using the saved license rather than trust editable timestamps.
+        receipt = leaseStore.getString("receipt", null)?.let { PhoneLease.open(it) }
+    }
 
     /** Every plan-dependent feature and the cheapest plan that includes it. Free keeps what runs entirely on the phone
      *  (call and text screening, the link checker, the spyware and tracker checks, Cell Guard alerts, SOS texts), so Free
@@ -84,10 +104,10 @@ object Licensing {
         NOTIFICATION_GUARD("Scam alerts in WhatsApp, Telegram and other chat apps", Tier.ESSENTIALS),
         OVERLAY_GUARD("Fake-screen and overlay attack guard", Tier.ESSENTIALS),
         EMAIL("Email scanner", Tier.ESSENTIALS),
-        AI_CHECK("AI scam check: Vigil's AI reads messages however they're worded", Tier.ESSENTIALS),
+        AI_CHECK("AI scam check: ShieldLark's AI reads messages however they're worded", Tier.ESSENTIALS),
         SCAM_INTEL("Scam number and website lookup", Tier.ESSENTIALS),
         CELL_GUARD_PRO("Cell Guard Pro: tower history, travel report and evidence export", Tier.PRIVACY),
-        VPN_GUARD("Network guard, ad and tracker blocking, Vigil VPN", Tier.PRIVACY),
+        VPN_GUARD("Network guard, ad and tracker blocking, ShieldLark VPN", Tier.PRIVACY),
         THREAT_RADAR("Wi-Fi, hidden camera and card skimmer checks", Tier.PRIVACY),
         PRIVACY("Privacy dashboard", Tier.PRIVACY),
         VAULT("Secure vault", Tier.PRIVACY),
@@ -98,14 +118,14 @@ object Licensing {
         RECEIPT("Fake payment receipt check"),
         FILE_SCAN("File and download malware scanning"),
         RANSOMWARE("Ransomware guard"),
-        IOT_SCANNER("Smart home device scanner"),
-        BREACH_MONITOR("Dark web breach monitoring"),
+        IOT_SCANNER("Home Guardian and smart device checks"),
+        BREACH_MONITOR("Email breach monitoring"),
         IDENTITY("Identity protection and data broker removal"),
         BEHAVIORAL("Behavior lock and intruder photos"),
         HONEYPOT("Honeypot decoys"),
-        AI_ASSISTANT("Ask Vigil assistant", Tier.ESSENTIALS),
+        AI_ASSISTANT("Ask ShieldLark assistant", Tier.ESSENTIALS),
         BASELINE("Change Watch: tells you when a risky setting or app power changes on this phone", Tier.PRIVACY),
-        WATCH("Vigil on your Wear OS watch: scam call warnings, SOS, ring your phone, left-behind alert"),
+        WATCH("ShieldLark on your Wear OS watch: scam call warnings, SOS, ring your phone, left-behind alert"),
         FAMILY_LOCATION(if (Edition.FULL) "Family map, geofences and family SOS" else "Family group: up to 5 phones on one plan", Tier.FAMILY),
         PARENTAL("Parental controls and safe search", Tier.FAMILY),
         DRIVE_SAFETY("Drive safety and crash SOS", Tier.FAMILY),
@@ -125,12 +145,23 @@ object Licensing {
     @Synchronized fun activate(key: String): Result<License> {
         val lic = parse(key) ?: return Result.failure(IllegalArgumentException("Invalid or forged license key"))
         if (lic.expired) return Result.failure(IllegalArgumentException("This license expired"))
-        if (current.value?.id != lic.id) leaseStore.edit().clear().commit()
-        Prefs.licenseKey = key.trim(); current.value = lic
+        if (!IntegrityGuard.allowsPaid(context)) return Result.failure(IllegalStateException("Install the official ShieldLark app to activate this plan."))
+        if (current.value?.id != lic.id) invalidateReceipt()
+        Prefs.licenseKey = key.trim(); active.value = lic
         return Result.success(lic)
     }
 
-    @Synchronized fun deactivate() { leaseStore.edit().clear().commit(); Prefs.licenseKey = ""; current.value = null }
+    @Synchronized fun deactivate() { invalidateReceipt(); Prefs.licenseKey = ""; active.value = null }
+
+    internal fun verifySeat(id: String, device: String, challenge: String, phoneKey: String, receipt: String,
+                            publicKey: String = BuildConfig.LICENSE_PUBKEY_HEX): Boolean = runCatching {
+        if (phoneKey.isBlank() || challenge.length != 32 || receipt.isBlank()) return false
+        val data = "vigil-seat-v1|$id|$device|$challenge|$phoneKey".toByteArray()
+        val verifier = Ed25519Signer()
+        verifier.init(false, Ed25519PublicKeyParameters(hex(publicKey), 0))
+        verifier.update(data, 0, data.size)
+        verifier.verifySignature(java.util.Base64.getDecoder().decode(receipt))
+    }.getOrDefault(false)
 
     fun parse(key: String): License? = runCatching {
         val raw = base32Decode(key.uppercase().filter { it in ALPHABET })
@@ -164,7 +195,7 @@ object Licensing {
 /** Short license codes (VIGIL-XXXX-XXXX-XXXX) people can type instead of the long key. Mirrors the server's normalizeLicenseCode. */
 object LicenseCode {
     private const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    private val withPrefix = Regex("""VIGIL[\s-]*([A-Z0-9]{4})[\s-]*([A-Z0-9]{4})[\s-]*([A-Z0-9]{4})(?![A-Z0-9])""")
+    private val withPrefix = Regex("""(?:SHIELDLARK|VIGIL)[\s-]*([A-Z0-9]{4})[\s-]*([A-Z0-9]{4})[\s-]*([A-Z0-9]{4})(?![A-Z0-9])""")
     private val bare = Regex("""^[\s-]*([A-Z0-9]{4})[\s-]*([A-Z0-9]{4})[\s-]*([A-Z0-9]{4})[\s-]*$""")
     /** "vigil abcd efgh jklm", "ABCD-EFGH-JKLM" or a line of text containing a code → "VIGIL-ABCD-EFGH-JKLM", else null. */
     fun normalize(raw: String): String? {

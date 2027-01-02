@@ -7,7 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Buttons on the watch's notifications: Decline a scam call, snooze the left-behind alert. */
+/** Buttons on the watch's notifications: Snooze the left-behind alert. */
 class ActionReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val app = ctx.applicationContext
@@ -17,7 +17,7 @@ class ActionReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     ACTION_DECLINE -> {
                         Alerts.cancelCall(app)
-                        if (!PhoneLink.send(app, Proto.PATH_DECLINE)) Alerts.status(app, "Couldn't reach your phone", "Decline the call on your phone.")
+                        Alerts.status(app, "Use phone controls", "Review the current call on your phone.")
                     }
                     ACTION_SNOOZE -> {
                         WatchStore.snooze(app, 3_600_000L)

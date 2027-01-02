@@ -2,6 +2,7 @@ package app.vigil.security.ml
 
 import android.content.Context
 import app.vigil.security.core.Severity
+import app.vigil.security.core.WarningBasis
 import java.util.Locale
 
 data class UrlVerdict(
@@ -16,6 +17,10 @@ data class UrlVerdict(
     val reputationTier: String = "UNKNOWN",
     val openHost: String = displayHost,         // the site that opens first (differs from displayHost when the danger is further on)
     val hosts: List<String> = listOf(host),     // every site named in the link, the first one opened first
+    val basis: WarningBasis = WarningBasis.LINK,
+    val government: GovernmentDomain? = null,
+    val registrationNote: String = "",
+    val reportedDomain: Boolean = false,
 ) {
     val safe get() = severity <= Severity.LOW
 }
@@ -30,12 +35,25 @@ object UrlAnalyzer {
 
     /** Never throws: on an internal failure it records the error and fails closed with a caution verdict. */
     fun analyze(ctx: Context?, raw: String): UrlVerdict = try {
-        analyzeInner(ctx, raw)
+        val checked = analyzeInner(ctx, raw)
+        val record = SiteFacts.registration(UrlFeaturizer.registeredDomain(checked.host))
+        val verdict = if (record == null) checked else checked.copy(reportedDomain = record.reported == true || record.community > 0, registrationNote = when {
+            record.community > 0 -> "ShieldLark has a moderator-reviewed website report. Check this request separately."
+            record.reported == true -> "Phishing.Database lists this domain. This single report is unconfirmed."
+            record.days == null -> "No matching record returned in time. This carries no risk by itself."
+            record.days < 30 -> "Registered within the past 30 days. Verify separately."
+            else -> "Registration found. This does not verify the sender or the request."
+        })
+        // Never attach a registry name from an embedded destination to a different host.
+        if (verdict.safe && verdict.hosts.size == 1 && verdict.openHost == verdict.displayHost &&
+            verdict.hosts.single() == verdict.host && verdict.host.endsWith(".gov", true))
+            verdict.copy(government = GovernmentDirectory.find(ctx, verdict.host))
+        else verdict
     } catch (t: Throwable) {
         app.vigil.security.core.CrashReporter.recordCaught("UrlAnalyzer.analyze", t)
         val h = raw.trim().substringAfter("://").substringBefore('/').substringBefore('?')
         UrlVerdict(raw.trim(), raw.trim(), h, 0.5f, Severity.MEDIUM,
-            listOf("Vigil could not fully analyze this link, so treat it with caution"), h, 0.3f)
+            listOf("ShieldLark could not fully analyze this link, so treat it with caution"), h, 0.3f, basis = WarningBasis.PARTIAL)
     }
 
     private fun analyzeInner(ctx: Context?, raw: String): UrlVerdict {
@@ -54,14 +72,14 @@ object UrlAnalyzer {
         val links = UrlRedirects.expand(raw)
         val outer = links.addresses.first()
         val openHost = UrlFeaturizer.parse(outer.url).host
-        val judged = links.addresses.map { it to judge(model, input, it) }
+        val judged = links.addresses.map { it to judge(ctx, model, input, it) }
             // An address on the home network cannot be a phishing site (sign-in pages often return to "localhost").
             .filter { (a, v) -> a === outer || isPrivateHost(openHost) || !isPrivateHost(v.host) }
         val outerV = judged.first().second
         val counted = judged.filter { (a, v) -> !a.service || v.score >= LISTED }.ifEmpty { judged }
         var best = counted.first()
         for (c in counted.drop(1)) {
-            val sameSite = UrlFeaturizer.registeredDomain(c.second.host) == UrlFeaturizer.registeredDomain(best.second.host)
+            val sameSite = UrlFeaturizer.linkSite(c.second.host) == UrlFeaturizer.linkSite(best.second.host)
             val by = compareValuesBy(c, best, { it.second.severity }, { if (sameSite) 0 else interest(it.first) }, { if (sameSite) 0f else it.second.score })
             if (by > 0) best = c
         }
@@ -75,11 +93,13 @@ object UrlAnalyzer {
                 else "It also points to ${it.displayHost}"
         }
         var score = v.score; var severity = v.severity
+        var basis = v.basis
         if (!links.complete) {
-            reasons += "This link hides more addresses inside it than Vigil can check, which honest links don't do"
+            reasons += "ShieldLark could not check every address inside this link."
+            if (severity < Severity.MEDIUM) basis = WarningBasis.PARTIAL
             if (severity < Severity.MEDIUM) { score = 0.5f; severity = Severity.MEDIUM; reasons.add(0, reasons.removeAt(reasons.size - 1)) }
         }
-        return v.copy(score = score, severity = severity, reasons = reasons, openHost = outerV.displayHost, hosts = judged.map { it.second.host }.distinct())
+        return v.copy(score = score, severity = severity, basis = basis, reasons = reasons, openHost = outerV.displayHost, hosts = judged.map { it.second.host }.distinct())
     }
 
     private const val LISTED = 0.92f
@@ -100,10 +120,15 @@ object UrlAnalyzer {
     }
 
     /** The verdict for one address alone. What it carries to other sites is left out ([UrlRedirects.Address.own]) and judged separately. */
-    private fun judge(model: LinearModel?, input: String, address: UrlRedirects.Address): UrlVerdict {
+    private fun judge(ctx: Context?, model: LinearModel?, input: String, address: UrlRedirects.Address): UrlVerdict {
         val unwrapped = address.own.take(MAX_URL_CHARS)
-        val x = UrlFeaturizer.features(unwrapped)
         val p = UrlFeaturizer.parse(unwrapped)
+        val x = UrlFeaturizer.features(unwrapped)
+        // Exact registered names may resemble a brand. Exclude only their spelling from this
+        // check. Every redirect, blocked destination, subdomain and URL trick still counts.
+        val registryName = (p.host == p.reg || p.host == "www." + p.reg) &&
+            GovernmentDirectory.find(ctx, p.host) != null
+        if (registryName) x[UrlFeaturizer.BRAND_MISSPELLED] = 0f
         var score = if (model != null) model.scoreSparse(UrlFeaturizer.hashedFeatures(unwrapped, model)) else 0.1f
         val reasons = ArrayList<String>()
         val contrib = model?.contributionsDense(x) ?: FloatArray(0)
@@ -119,7 +144,7 @@ object UrlAnalyzer {
         val isKnownGood = UrlFeaturizer.isAllowlisted(p)
         // Sites the person marked as trusted (their own web apps, work sites) are treated like the built-in allowlist.
         val isUserTrusted = TrustedSites.matches(p.host)
-        val isSubdomainOfKnownGood = isUserTrusted || (!isKnownGood && UrlFeaturizer.KNOWN_GOOD.any { good ->
+        val isSubdomainOfKnownGood = isUserTrusted || (!isKnownGood && !UrlFeaturizer.sharedHost(p.host) && UrlFeaturizer.KNOWN_GOOD.any { good ->
             good !in UrlFeaturizer.SHARED_HOSTS && p.host.endsWith(".$good")
         })
         val regLabel = regDomain.substringBefore('.')
@@ -133,7 +158,7 @@ object UrlAnalyzer {
 
         if (leet) { reasons += "Domain swaps letters for digits to imitate a well-known brand (${p.reg})"; score = maxOf(score, 0.85f) }
         // A name made to be read as another one. That is a trick by itself, whatever the model says about the rest.
-        val copy = if (isKnownGood || isSubdomainOfKnownGood || hit(5)) null else BrandNames.copy(p)
+        val copy = if (isKnownGood || isSubdomainOfKnownGood || hit(5) || registryName) null else BrandNames.copy(p)
         val privateIp = hit(5) && PRIVATE_IP.matches(p.host)
         if (privateIp) reasons += "Address on your own network (a router or a device at home)"
         else if (hit(5)) reasons += "Host is a raw IP address, not a domain name"
@@ -175,16 +200,32 @@ object UrlAnalyzer {
             score = maxOf(score, (0.15f * strong).coerceAtMost(0.85f))
             reasons += "Offline ML model is unavailable, so only rule-based checks were used"
         }
-        if (runCatching { app.vigil.security.enterprise.EnterpriseClient.let { it.isBlockedHost(p.host) || (display != p.host && it.isBlockedHost(display)) } }.getOrDefault(false)) { reasons.add(0, "Blocked by your organization"); score = 1f }
+        if (runCatching { app.vigil.security.enterprise.EnterpriseClient.reportedHost(p.host) }.getOrDefault(false))
+            reasons += "Recently flagged on multiple phones in your organization. Check the site independently."
+        var basis = WarningBasis.LINK
+        if (runCatching { app.vigil.security.enterprise.EnterpriseClient.let { it.isBlockedHost(p.host) || (display != p.host && it.isBlockedHost(display)) } }.getOrDefault(false)) {
+            basis = WarningBasis.POLICY
+            reasons.add(0, "Blocked by your organization")
+            score = 1f
+        }
         // Live phishing lists, checked on the phone (see PhishList). A site the person marked as trusted is left alone.
-        if (!isUserTrusted) runCatching { PhishList.check(p.host, address.url) ?: PhishList.check(p.host, unwrapped) }.getOrNull()?.let { why -> reasons.add(0, why); score = maxOf(score, 0.92f) }
+        if (!isUserTrusted) runCatching { PhishList.match(p.host, address.url) ?: PhishList.match(p.host, unwrapped) }.getOrNull()?.let { match ->
+            reasons.add(0, match.reason)
+            if (match.actionable) {
+                basis = WarningBasis.LINK_REPORT
+                score = maxOf(score, 0.92f)
+            }
+        }
         // Threat intelligence: Vigil's signed threat list plus anything recorded on this phone, looked up in memory.
         // A listing adds its evidence and can raise the score (proof makes the link high risk; a weaker listing is
         // support or a hint, see IntelConsult.link). It never lowers what the checks above found. Addresses on the
         // person's own network are left out: no public list can say anything about a home router.
         if (!isPrivateHost(p.host)) runCatching { app.vigil.security.threatintel.ThreatIntelEngine.checkLink(p.host, address.url) }.getOrNull()?.let { hit ->
             val effect = app.vigil.security.threatintel.IntelConsult.link(hit.finding, score, isUserTrusted, hit.exactLink)
-            if (effect.first) reasons.add(0, effect.reason) else reasons += effect.reason
+            if (effect.first) {
+                basis = WarningBasis.LINK_REPORT
+                reasons.add(0, effect.reason)
+            } else reasons += effect.reason
             score = effect.score
         }
 
@@ -194,7 +235,7 @@ object UrlAnalyzer {
         // Last, so nothing above can clear it: the site named here must be the one a browser opens. If the address can't be read
         // the way a browser reads it, or was cut before its end, nobody knows where it goes.
         if (address.host == null || address.host != p.host) {
-            reasons.add(0, "Vigil can't tell which site this link opens. Its address is written in a way honest links are not")
+            reasons.add(0, "ShieldLark can't tell which site this link opens. Its address is written in a way honest links are not")
             score = maxOf(score, 0.6f)
         }
 
@@ -210,8 +251,10 @@ object UrlAnalyzer {
         }
         if (reasons.isEmpty()) reasons += if (severity <= Severity.LOW) "No phishing indicators found" else "Model flagged structural phishing indicators (${topContrib(contrib, names)})"
         val tier = UrlFeaturizer.hostReputationTier(p.host).name
+        if (severity >= Severity.MEDIUM && tier == "UNKNOWN" && ThreatSignals.host(ctx, p.host))
+            reasons += "The domain's spelling and structure resemble reported phishing sites."
         val conf = if (isKnownGood || isSubdomainOfKnownGood) 0.95f else if (score >= 0.8f) 0.9f else if (score >= 0.5f) 0.7f else 0.5f
-        return UrlVerdict(input, address.url, p.host, score, severity, reasons, display, conf, tier)
+        return UrlVerdict(input, address.url, p.host, score, severity, reasons, display, conf, tier, basis = basis)
     }
 
     private fun topContrib(c: FloatArray, names: List<String>): String =

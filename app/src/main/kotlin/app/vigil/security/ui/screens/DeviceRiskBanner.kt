@@ -31,11 +31,11 @@ fun showDeviceRiskBanner(): Boolean = IntegrityGuard.rooted || IntegrityGuard.de
 fun DeviceRiskBanner(onDismiss: () -> Unit) {
     val msg = when {
         IntegrityGuard.rooted && IntegrityGuard.debugged ->
-            "This phone is rooted and something is hooking into Vigil. On a rooted phone the vault, app lock and intruder protection can be bypassed."
+            "This phone is rooted and something is hooking into ShieldLark. On a rooted phone the vault, app lock and intruder protection can be bypassed."
         IntegrityGuard.rooted ->
             "This phone looks rooted. Rooting removes Android's app sandbox, so the vault, app lock and intruder protection are easier to bypass here. Keep anything truly sensitive on a phone that isn't rooted."
         else ->
-            "Something is hooking into Vigil (a debugging or instrumentation tool like Frida or Xposed). If you didn't set that up, close those tools — they can read what Vigil protects."
+            "Something is hooking into ShieldLark (a debugging or instrumentation tool like Frida or Xposed). If you didn't set that up, close those tools — they can read what ShieldLark protects."
     }
     Card(
         Modifier.fillMaxWidth(),

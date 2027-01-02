@@ -14,7 +14,7 @@ class PhoneFactsTextTest {
 
     @Test fun noAttackIsSaidPlainlyAndIsNotASafetyClaim() {
         val a = PhoneFactsText.attack(emptyList(), 0, time)
-        assertTrue(a.text.startsWith("Vigil does not see an attack in progress."))
+        assertTrue(a.text.startsWith("ShieldLark does not see an attack in progress."))
         assertTrue(a.text.contains("No separate warnings were recorded in the last 24 hours either."))
         assertTrue(a.text.contains("protection gaps"))
         assertFalse(a.text.contains("you are safe", true) || a.text.contains("phone is safe", true))
@@ -30,21 +30,21 @@ class PhoneFactsTextTest {
             StoryFact("New accessibility service after a bank call", 4, now - 120_000, 2, listOf("SECURITY"), "Same app: com.remote.help", "Remove the app"),
         )
         val a = PhoneFactsText.attack(stories, 5, time)
-        assertTrue(a.text.startsWith("Vigil sees 2 possible attacks in progress."))
+        assertTrue(a.text.startsWith("ShieldLark sees 2 possible attacks in progress."))
         assertTrue("the most severe first", a.text.indexOf("Critical · New accessibility service") < a.text.indexOf("High risk · Texts and a call"))
         assertTrue(a.text.contains("3 linked warnings · last one T1 · from SMS, CALL"))
         assertTrue(a.text.contains("Same number: +15550100"))
         assertTrue(a.text.contains("Do first: Remove the app"))
         assertTrue(a.text.contains("not proof"))
         assertTrue(a.saveable)
-        assertTrue(PhoneFactsText.attack(stories.take(1), 0, time).text.startsWith("Vigil sees 1 possible attack in progress."))
+        assertTrue(PhoneFactsText.attack(stories.take(1), 0, time).text.startsWith("ShieldLark sees 1 possible attack in progress."))
         val many = PhoneFactsText.attack(List(5) { stories[0].copy(title = "Story $it") }, 0, time)
         assertTrue(many.text.contains("2 more in Attack stories."))
     }
 
     @Test fun changesComeFromTheBaselineOrItsRecordedEvents() {
         val none = PhoneFactsText.changes(null, emptyList(), now, time)
-        assertTrue(none.text.startsWith("Vigil has not recorded any change"))
+        assertTrue(none.text.startsWith("ShieldLark has not recorded any change"))
         assertEquals("baseline", none.route)
         assertFalse(none.saveable)
 
@@ -62,18 +62,18 @@ class PhoneFactsTextTest {
 
         val view = BaselineView(learning = true, changes = listOf("Dec 20 · New device admin app: Helper", "Dec 19 · Default SMS app changed"), checkedAt = now - 60_000)
         val fromBaseline = PhoneFactsText.changes(view, events, now, time)
-        assertTrue(fromBaseline.text.startsWith("Vigil is still learning what is normal"))
+        assertTrue(fromBaseline.text.startsWith("ShieldLark is still learning what is normal"))
         assertTrue(fromBaseline.text.contains("2 changes need a look:"))
         assertTrue(fromBaseline.text.contains("• Dec 20 · New device admin app: Helper"))
         assertTrue(fromBaseline.text.contains("Last compared T1."))
         assertTrue("the engine's own list is used instead of the events", !fromBaseline.text.contains("Quick Support"))
         val clean = PhoneFactsText.changes(BaselineView(false, emptyList(), now), emptyList(), now, time)
-        assertTrue(clean.text.startsWith("Vigil found no open change on this phone."))
+        assertTrue(clean.text.startsWith("ShieldLark found no open change on this phone."))
     }
 
     @Test fun moneyRequestsListWhoAskedAndWhen() {
         val nothing = PhoneFactsText.money(emptyList(), now, time)
-        assertTrue(nothing.text.startsWith("Vigil has not recorded anyone asking you for money in the last 14 days."))
+        assertTrue(nothing.text.startsWith("ShieldLark has not recorded anyone asking you for money in the last 14 days."))
         assertTrue(nothing.text.contains("Check payment:"))
         assertEquals("payment", nothing.route)
 
@@ -87,7 +87,7 @@ class PhoneFactsTextTest {
             event(20 * 24 * 60, kind = "SECURITY", title = "Old request", source = "+15550144", tags = listOf("payee")),
         )
         val a = PhoneFactsText.money(events, now, time)
-        assertTrue(a.text, a.text.startsWith("In the last 14 days Vigil recorded 3 requests for money from 3 senders."))
+        assertTrue(a.text, a.text.startsWith("In the last 14 days ShieldLark recorded 3 requests for money from 3 senders."))
         assertTrue(a.text.contains("• T60 · +233241234567 · High risk · A contact says their number changed"))
         assertTrue(a.text.contains("• T120 · +15550111 · Suspicious · Payment instruction"))
         assertTrue(a.text.contains("Flagged messages that mention a payment"))
@@ -100,16 +100,27 @@ class PhoneFactsTextTest {
 
     @Test fun aNumberWithNoWarningIsNeverCalledSafe() {
         val a = PhoneFactsText.number("+12025550143", 0, emptyList(), inContacts = false, blocked = false, intel = null, events = emptyList(), now = now, time = time)
-        assertTrue(a.text.contains("Vigil has no warning for this number on this phone."))
-        assertTrue(a.text.contains("No warning is not proof that a number is safe"))
+        assertTrue(a.text.contains("No local warnings."))
+        assertTrue(a.text.contains("Caller ID can be spoofed."))
         assertFalse(a.text.contains("is safe.") || a.text.contains("number is safe to"))
         assertEquals("callerid", a.route)
         assertFalse(a.saveable)
         val contact = PhoneFactsText.number("+12025550143", 0, emptyList(), inContacts = true, blocked = false, intel = null, events = emptyList(), now = now, time = time)
-        assertTrue(contact.text.contains("It is in your contacts. A saved number can still be faked"))
+        assertTrue(contact.text.contains("Saved contact"))
     }
 
-    @Test fun aFlaggedNumberShowsEveryRealFinding() {
+    @Test fun nameFirstAndNoUnqualifiedAllClear() {
+        val saved = PhoneFactsText.number("+12025550143", 0, listOf("Saved contact"), true, false, null,
+            emptyList(), now, time, "Alex", "Saved contact")
+        assertEquals("Alex · Saved contact", saved.text.lines().first())
+        assertEquals(3, saved.text.lines().size)
+        val warned = PhoneFactsText.number("+12025550143", 0, emptyList(), false, false, null,
+            emptyList(), now, time, "Office", "Carrier name", reported = true)
+        assertTrue(warned.text.contains("Possible spam"))
+        assertFalse(warned.text.contains("No local warnings"))
+    }
+
+    @Test fun aFlaggedNumberShowsTheRiskAndLatestEvidence() {
         val events = listOf(
             event(60, title = "SMS flagged: asks for a code", source = "+1 (202) 555-0143"),
             event(600, kind = "CALL", level = 2, title = "Check this call", source = "2025550143"),
@@ -120,16 +131,16 @@ class PhoneFactsTextTest {
         )
         val a = PhoneFactsText.number("+12025550143", 3, listOf("Reported as a scam number", "Reported as a scam number"), inContacts = false, blocked = false,
             intel = "listed as malicious (source: vigil-reports)", events = events, now = now, time = time)
-        assertTrue(a.text.contains("High risk: Vigil's number checks flag this number."))
+        assertTrue(a.text.contains("High risk"))
         assertEquals("reasons are not repeated", 1, Regex("Reported as a scam number").findAll(a.text).count())
-        assertTrue(a.text.contains("• Threat intelligence: listed as malicious (source: vigil-reports)"))
-        assertTrue(a.text, a.text.contains("Vigil flagged 3 calls or messages from it in the last 90 days. Latest: T30 · Number change claim"))
+        assertTrue(a.text.contains("listed as malicious (source: vigil-reports)"))
+        assertTrue(a.text, a.text.contains("3 flagged · T30 · Number change claim"))
         assertTrue(a.text.contains("Do not call back, pay or share codes."))
         assertTrue(a.saveable)
         val blocked = PhoneFactsText.number("+12025550143", 0, emptyList(), false, blocked = true, intel = null, events = emptyList(), now = now, time = time)
-        assertTrue(blocked.text.contains("This number is on your block list."))
+        assertTrue(blocked.text.contains("Blocked"))
         val historyOnly = PhoneFactsText.number("+12025550143", 0, emptyList(), false, false, null, events, now, time)
-        assertTrue(historyOnly.text.contains("Vigil has warnings on record for this number."))
+        assertTrue(historyOnly.text.contains("Previous warnings"))
     }
 
     @Test fun numbersAreComparedByTheirLastDigits() {
@@ -143,8 +154,7 @@ class PhoneFactsTextTest {
 
     @Test fun withoutANumberTheAssistantAsksForOne() {
         val a = PhoneFactsText.numberNeeded()
-        assertTrue(a.text.contains("Add the number to your question"))
-        assertTrue(a.text.contains("not sent anywhere"))
+        assertEquals("Which number should I check?", a.text)
     }
 
     @Test fun levelsUsePlainWords() {

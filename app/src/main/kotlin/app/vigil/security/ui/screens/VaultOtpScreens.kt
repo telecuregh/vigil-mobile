@@ -164,7 +164,7 @@ internal fun VaultOtpAttachDialog(
         AlertDialog(
             onDismissRequest = { replace = null },
             title = { Text("Replace the code?") },
-            text = { Text("\"${toReplace.title}\" already has an authenticator code. If you replace it, Vigil stops making the old codes. Only do this if the site gave you this new QR code.") },
+            text = { Text("\"${toReplace.title}\" already has an authenticator code. If you replace it, ShieldLark stops making the old codes. Only do this if the site gave you this new QR code.") },
             confirmButton = { TextButton(onClick = { replace = null; onAttach(toReplace) }) { Text("Replace", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { replace = null }) { Text("Cancel") } }
         )
@@ -245,6 +245,7 @@ internal fun VaultOtpImportScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = app.vigil.security.ui.securityBarColors(),
                 title = { Text("Import from Google Authenticator", modifier = Modifier.asHeading(), maxLines = roomyLines(1), overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = { leave() }) { Icon(Icons.Filled.Close, "Close") } }
             )
@@ -270,7 +271,7 @@ internal fun VaultOtpImportScreen(
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Text(
-                        "Choose the accounts to bring into Vigil. Each one becomes a login with its authenticator code. " +
+                        "Choose the accounts to bring into ShieldLark. Each one becomes a login with its authenticator code. " +
                             "The keys go into your encrypted vault. They leave this phone only if you turn on vault sync, and then only encrypted.",
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -312,7 +313,7 @@ internal fun VaultOtpImportScreen(
             item {
                 HorizontalDivider()
                 Text(
-                    "Your codes also stay in Google Authenticator. Check that the codes work in Vigil before you remove them there.",
+                    "Your codes also stay in Google Authenticator. Check that the codes work in ShieldLark before you remove them there.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp)
                 )
@@ -390,7 +391,7 @@ internal fun VaultOtpShowQr(entry: TotpManager.TotpEntry, title: String, usernam
                     }
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        "Scan this with the authenticator app on your other phone. It closes after one minute or when you leave Vigil.",
+                        "Scan this with the authenticator app on your other phone. It closes after one minute or when you leave ShieldLark.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(8.dp))

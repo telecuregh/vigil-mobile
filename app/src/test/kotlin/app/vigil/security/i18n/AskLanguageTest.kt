@@ -20,6 +20,11 @@ class AskLanguageTest {
     private val knowledge = KnowledgeSearch((PackVerifier.checkSeed(asset("knowledge/seed.json").readBytes()) as PackCheck.Accepted).pack.playbooks)
     private fun route(q: String) = AssistantPlan.tools(ask.toEnglish(q), false) { knowledge.search(it, "US") }
 
+    @Test fun smartDeviceCredentialQuestionsInSpanish() {
+        for (q in listOf("contraseña de fábrica", "credenciales de fábrica", "contraseñas predeterminadas"))
+            assertEquals("iot", app.vigil.security.ai.FeatureGuide.find(ask.toEnglish(q))?.route)
+    }
+
     @Test fun spanishQuestionsFindTheRightPlaybook() {
         val cases = mapOf(
             "¿Qué es el phishing?" to "scam-phishing",

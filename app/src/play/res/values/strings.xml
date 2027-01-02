@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Android shows this next to the accessibility switch. In the Google Play edition it must match docs/PLAY-STORE.md and A11yConsentActivity. -->
-    <string name="accessibility_description">Vigil reads the text and links on your screen and which app is open. It uses this to warn you about scam messages, email and dangerous links, block fake windows drawn over banking apps, pause before a bank app opens during a call from a number you don\'t know, and keep the app locks and parental limits you set. What is on your screen is checked on this phone and is not sent to anyone.</string>
+    <string name="accessibility_description">ShieldLark reads the text and links on your screen and which app is open. It uses this to warn you about scam messages, email and dangerous links, block fake windows drawn over banking apps, pause before a bank app opens during a call from a number you don\'t know, and keep the app locks and parental limits you set. What is on your screen is checked on this phone and is not sent to anyone.</string>
 </resources>

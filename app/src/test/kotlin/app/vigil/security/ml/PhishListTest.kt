@@ -28,6 +28,14 @@ class PhishListTest {
         return PhishList.loadForTest(f)
     }
 
+    @Test fun warningRequiresFreshHighQualitySnapshot() {
+        assertTrue(loaded())
+        fun hit(t: Long) = PhishList.match("evil-phish.example", "https://evil-phish.example/", t, true)!!
+        assertTrue(hit(PhishList.builtAt+1000L).actionable)
+        assertTrue(!hit(PhishList.builtAt-1L).actionable)
+        assertTrue(!hit(PhishList.builtAt+PhishPolicy.MAX_BLOCK_AGE_MS+1).actionable)
+    }
+
     @Test fun readsTheServerFormat() {
         assertTrue(loaded())
         assertEquals(2L, PhishList.entries)

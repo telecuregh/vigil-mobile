@@ -24,6 +24,7 @@ internal fun Instrumentation.checkConversation(log: Bundle) {
     val spotter = app.vigil.security.voice.neural.WakeEar.spotter(ctx)
     val model = checkNotNull(Ears.borrow(ctx))
     try {
+        val missed = mutableListOf<String>()
         for (name in listOf("normal", "slow", "control")) {
             val bytes = ctx.cacheDir.resolve("qa-wake-$name.pcm").readBytes()
             val audio = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
@@ -46,7 +47,7 @@ internal fun Instrumentation.checkConversation(log: Bundle) {
                 speech.acceptWaveform(FloatArray(EarLine.TAIL), 16000)
                 while (model.isReady(speech)) model.decode(speech)
                 val words = EarLine.tidy(model.getResult(speech).text)
-                check((WakePhrase.called(words) != null) == (name != "control")) { "$name transcribed as $words" }
+                if ((WakePhrase.called(words) != null) != (name != "control")) missed += "$name transcribed as $words"
                 if (name == "control") check(hit.isEmpty())
                 log.putString("heard-$name", "$words / ${WakePhrase.called(words) != null}")
             } finally { stream.release(); speech.release() }
@@ -90,5 +91,6 @@ internal fun Instrumentation.checkConversation(log: Bundle) {
         check(follow.phase == Phase.LISTENING)
         check(Conversation.step(follow,TalkEvent.Stop).first.phase == Phase.IDLE)
         log.putString("voiceReply",say.text)
+        check(missed.isEmpty()) { missed.joinToString() }
     } finally { Ears.giveBack() }
 }

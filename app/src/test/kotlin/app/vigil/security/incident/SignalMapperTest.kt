@@ -25,7 +25,7 @@ class SignalMapperTest {
 
     @Test fun nonThreatKindsAreIgnoredWhateverTheirSeverity() {
         assertTrue(map("SYSTEM", CRITICAL, "Remote wipe triggered", "An administrator remotely wiped this device via anti-theft.").isEmpty())
-        assertTrue(map("UPDATE", MEDIUM, "Organization requires a newer Vigil").isEmpty())
+        assertTrue(map("UPDATE", MEDIUM, "Organization requires a newer ShieldLark").isEmpty())
         assertTrue(map("VAULT", HIGH, "Vault unlock failed").isEmpty())
         assertTrue(map("SOS", CRITICAL, "SOS sent").isEmpty())
         assertTrue(map("FAMILY", CRITICAL, "Possible crash detected").isEmpty())
@@ -43,7 +43,7 @@ class SignalMapperTest {
         assertTrue(map("SMS", LOW, "SMS could not be screened", "timeout", "+12025550199").isEmpty())
         assertTrue(map("CALL", LOW, "Call could not be screened", "NullPointerException").isEmpty())
         assertTrue(map("IDENTITY", LOW, "Background breach scan failed", "timeout").isEmpty())
-        assertTrue(map("EMAIL", LOW, "Email in Gmail checked: Vigil's AI read it as safe", "", "a@b.example", listOf("Urgent wording", "ai-cleared")).isEmpty())
+        assertTrue(map("EMAIL", LOW, "Email in Gmail checked: ShieldLark's AI read it as safe", "", "a@b.example", listOf("Urgent wording", "ai-cleared")).isEmpty())
         assertTrue(map("SECURITY", MEDIUM, "Payment check: verified", "", "+12025550101", listOf("payee", "payee:verified", "phone:12025550101")).isEmpty())
         assertTrue(map("PARENTAL", LOW, "Content blocked", "example.com (adult)").isEmpty())
         assertTrue(map("BEHAVIORAL", LOW, "CBA: Soft Shield activated", "Trust score below threshold").isEmpty())
@@ -77,8 +77,8 @@ class SignalMapperTest {
     }
 
     @Test fun callsAreHintAtMediumAndProofAtHigh() {
-        assertEquals(Strength.HINT, one("CALL", MEDIUM, "Suspicious incoming call", "Reported by other Vigil users as possibly spam", "+12025550101").strength)
-        val blocked = one("CALL", CRITICAL, "Blocked scam-pattern call", "Reported as spam by 41 Vigil users", "+44 20 7946 0958")
+        assertEquals(Strength.HINT, one("CALL", MEDIUM, "Suspicious incoming call", "Reported by other ShieldLark users as possibly spam", "+12025550101").strength)
+        val blocked = one("CALL", CRITICAL, "Blocked scam-pattern call", "Reported as spam by 41 ShieldLark users", "+44 20 7946 0958")
         assertEquals(SignalType.FLAGGED_CALL, blocked.type)
         assertEquals(Strength.PROOF, blocked.strength)
         assertEquals(listOf("phone:2079460958"), blocked.entities)
@@ -91,7 +91,7 @@ class SignalMapperTest {
         assertFalse(seen.has(Facet.OPENED))
         assertFalse(one("LINK", HIGH, "Secure browser: paypa1-secure.co.uk", "", "paypa1-secure.co.uk").has(Facet.OPENED))
         assertFalse(one("LINK", HIGH, "DNS lookup blocked: bad.example", "", "bad.example").has(Facet.OPENED))
-        assertTrue("A link Vigil rated safe is not a signal", map("LINK", LOW, "Secure browser: wikipedia.org", "", "wikipedia.org").isEmpty())
+        assertTrue("A link ShieldLark rated safe is not a signal", map("LINK", LOW, "Secure browser: wikipedia.org", "", "wikipedia.org").isEmpty())
     }
 
     @Test fun emailsUseTheSendersAddressButNeverASharedMailProvider() {
@@ -174,8 +174,8 @@ class SignalMapperTest {
     @Test fun driftThatIsNotAnAttackStepIsIgnored() {
         assertTrue("removed", drift("device_admin", "removed").isEmpty())
         assertTrue("an ordinary new app", drift("apps", severity = LOW).isEmpty())
-        assertTrue("Vigil's own accessibility service", drift("accessibility", pkg = "app.vigil.security").isEmpty())
-        assertTrue("Vigil's own VPN", map("SECURITY", MEDIUM, "VPN turned on", "", "app.vigil.security", listOf("drift", "drift:vpn", "drift:changed")).isEmpty())
+        assertTrue("ShieldLark's own accessibility service", drift("accessibility", pkg = "app.vigil.security").isEmpty())
+        assertTrue("ShieldLark's own VPN", map("SECURITY", MEDIUM, "VPN turned on", "", "app.vigil.security", listOf("drift", "drift:vpn", "drift:changed")).isEmpty())
         assertTrue("unknown facet", map("SECURITY", HIGH, "x", "", "", listOf("drift", "drift:wallpaper", "drift:changed")).isEmpty())
     }
 

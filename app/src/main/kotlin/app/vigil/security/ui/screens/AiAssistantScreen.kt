@@ -49,6 +49,8 @@ import app.vigil.security.ui.toggleRow
 import androidx.compose.ui.semantics.Role
 import app.vigil.security.ui.asHeading
 
+private enum class AskTab(val title: String) { CHAT("Chat"), CHECKS("Checks"), SHORTCUTS("Shortcuts"), HISTORY("History") }
+
 internal data class Turn(val question: String, val answer: Answer)
 internal class AssistantSession(app: Application) : AndroidViewModel(app) {
     init {
@@ -93,8 +95,19 @@ internal class AssistantSession(app: Application) : AndroidViewModel(app) {
 
     /** A new spoken talk starts with nothing waiting, so its first "yes" cannot answer an earlier request. */
     private var conversationStart = 0L
+    private var threadStart = 0L
     private var waitingForWords = false
-    fun forgetWaiting() { confirm.clear(); followups.clear(); waitingForWords = false; conversationStart=System.currentTimeMillis() }
+    fun forgetWaiting(continueRecent: Boolean = false) {
+        confirm.clear()
+        followups.clear()
+        val now = System.currentTimeMillis()
+        val last = turns.lastOrNull()?.answer
+        val sameTalk = continueRecent && last != null && !last.stopped && last.action == null &&
+            last.at >= conversationStart && now-last.at in 0..120_000L
+        // A requested quotation remains data if the person taps to read it on the next turn.
+        waitingForWords = sameTalk && waitingForWords && last?.topic == FollowThrough.Topic.READ
+        if (!sameTalk) conversationStart = now
+    }
 
     /** Spoken in the background, where there is no button to tap. */
     var handsFree = false
@@ -106,7 +119,7 @@ internal class AssistantSession(app: Application) : AndroidViewModel(app) {
 
     private fun hold(question: String) {
         heldForTap = true
-        run(question) { AgentFlow.question("That needs your tap. Open Vigil from the notification.") }
+        run(question) { AgentFlow.question("That needs your tap. Open ShieldLark from the notification.") }
     }
 
     /** [task] gets the question's number from [AiAssistant.begin], which decides whether what it writes is still wanted. */
@@ -152,17 +165,20 @@ internal class AssistantSession(app: Application) : AndroidViewModel(app) {
         val away = handsFree && screenless()
         val material = if (chat) excerpt else ""
         val now = System.currentTimeMillis()
-        val recentTurns = if (!talking) turns.takeLast(4) else turns.takeLast(6).takeLastWhile {
-            !it.answer.stopped && app.vigil.security.voice.SpokenContext.fresh(it.answer.at, conversationStart, now)
+        val recentTurns = turns.takeLast(6).takeLastWhile {
+            it.answer.at >= threadStart && !it.answer.stopped && app.vigil.security.voice.SpokenContext.fresh(it.answer.at, if (talking) conversationStart else 0L, now)
         }
         val previous = recentTurns.lastOrNull()
-        val follows = !talking || (previous != null &&
+        val resetTopic = text.trim().lowercase().let { it == "new topic" || it.startsWith("new question") || it.startsWith("change the subject") }
+        val follows = previous != null && !resetTopic && (!talking ||
             app.vigil.security.voice.SpokenContext.follows(text, previous.answer.spoken ?: previous.answer.text))
         if (!follows) {
+            threadStart = now
             AiAssistant.resetSpokenTopic()
             Companion.cutOff = ""
         }
-        val history = if (follows) AiAssistant.remembered(recentTurns.map { it.question to it.answer }) else emptyList()
+        val thread = recentTurns.takeLastWhile { AiAssistant.canRemember(it.answer) }
+        val history = if (follows) AiAssistant.remembered(thread.map { it.question to it.answer }) else emptyList()
         val quotedBefore = turns.any { it.answer.quoted }
         // The assistant's own rules are English, so a question in the app's language is put into their words first.
         var asked = app.vigil.security.i18n.I18n.question(text)
@@ -242,7 +258,7 @@ internal class AssistantSession(app: Application) : AndroidViewModel(app) {
             PendingConfirm.Reply.Other -> Unit
         }
         if (material.isBlank()) {
-            val last = turns.lastOrNull()?.answer?.takeIf { !it.stopped && (!talking || it.at>=conversationStart) && System.currentTimeMillis()-it.at in 0..300_000L }
+            val last = previous?.answer?.takeUnless { resetTopic }
             if (PhoneCheckup.requested(asked, last?.source == PhoneCheckup.SOURCE)) {
                 if (away) hold(text) else run(text) { PhoneCheckup.answer(ctx, asked) }
                 return
@@ -255,7 +271,25 @@ internal class AssistantSession(app: Application) : AndroidViewModel(app) {
                 run(text) { app.vigil.security.ai.phone.ScreenAssist.handle(ctx, app.vigil.security.ai.phone.ScreenCommand.Access, quotedBefore) }
                 return
             }
-            if (talking && !quotedBefore) FollowThrough.replay(asked,last,System.currentTimeMillis())?.let { replay ->
+            if (own && !away && !resetTopic) {
+                ConversationReply.guide(asked,last)?.let { reply ->
+                    run(text) { reply }
+                    return
+                }
+                if (app.vigil.security.edition.Edition.FULL && ConversationReply.updateQuestion(asked,last)) {
+                    run(text) {
+                        val updates = app.vigil.security.update.UpdateManager
+                        ConversationReply.updateHelp(app.vigil.security.BuildConfig.VERSION_NAME,
+                            updates.channelUrl().isNotBlank(), updates.state.value, last?.source == ConversationReply.UPDATE)
+                    }
+                    return
+                }
+                ConversationReply.smallTalk(asked,last)?.let { words ->
+                    run(text) { Answer(Companion.SOURCE, words, spoken = tr(words)) }
+                    return
+                }
+            }
+            if (!quotedBefore) FollowThrough.replay(asked,last,System.currentTimeMillis())?.let { replay ->
                 run(text) { replay }
                 return
             }
@@ -275,7 +309,7 @@ internal class AssistantSession(app: Application) : AndroidViewModel(app) {
                 AiAssistant.resetSpokenTopic()
                 Companion.cutOff = ""
                 followups.clear()
-                run(text) { Answer("Vigil",words,spoken=words) }
+                run(text) { Answer("ShieldLark",words,spoken=words) }
                 return
             }
             if (ListeningReply.review(asked) && app.vigil.security.edition.Edition.FULL) {
@@ -346,15 +380,16 @@ internal class AssistantSession(app: Application) : AndroidViewModel(app) {
         }
         // Vigil's own sounds, training and mailboxes: said in many ways, and no model has to guess at them.
         app.vigil.security.core.Quiet.ask(asked)?.let { q ->
-            run(text) { app.vigil.security.core.Quiet.answer(ctx, q).let { a -> Answer("Vigil", a, spoken = a) } }
+            run(text) { app.vigil.security.core.Quiet.answer(ctx, q).let { a -> Answer("ShieldLark", a, spoken = a) } }
             return
         }
-        OwnWords.place(asked)?.let { p -> run(text) { Answer("Vigil", p.say, p.route, spoken = p.say) }; return }
+        OwnWords.place(asked)?.let { p -> run(text) { Answer("ShieldLark", p.say, p.route, spoken = p.say) }; return }
         // "Unsubscribe from Target": their own words name the list, so it is done.
         if (material.isBlank()) app.vigil.security.money.Unsubscriber.named(asked)?.let { name ->
-            val open: ((String, Boolean) -> Boolean)? = if (away) null else { uri, mail -> runCatching {
-                ctx.startActivity(android.content.Intent(if (mail) android.content.Intent.ACTION_SENDTO else android.content.Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
-            run(text) { app.vigil.security.money.Unsubscriber.answer(ctx, name, open).let { a -> Answer("Vigil", a, "subscriptions", spoken = app.vigil.security.voice.speakable(a), verbatim = true, quoted = true) } }
+            val open: ((String, Boolean) -> Boolean)? = if (away) null else { uri, mail ->
+                app.vigil.security.money.openSubscriptionRoute(ctx, uri, mail)
+            }
+            run(text) { app.vigil.security.money.Unsubscriber.answer(ctx, name, open).let { a -> Answer("ShieldLark", a, "subscriptions", spoken = app.vigil.security.voice.speakable(a), verbatim = true, quoted = true) } }
             return
         }
         // "Check this screen" and "sign in to my email": fixed rules on the person's own words, before anything else reads them.
@@ -403,6 +438,12 @@ internal class AssistantSession(app: Application) : AndroidViewModel(app) {
         // Read from the person's own words only, never from attached text or an earlier answer.
         val command = PhoneCommands.parse(meant.words)
         val tainted = quotedBefore || material.isNotBlank()
+        // Resolve a caller locally before the generic feature guide or task planner gets the question.
+        if (material.isBlank() && command == null && AskRouting.phoneFact(meant.words) in
+            listOf(AskRouting.PhoneFact.NUMBER, AskRouting.PhoneFact.RINGING, AskRouting.PhoneFact.LAST_CALL)) {
+            if (away) hold(title) else run(title) { PersonalAi.ask(ctx, meant.words, n = it) }
+            return
+        }
         // Any Vigil feature by name: how it stands, its switches and its checks. The older protection commands keep their own path.
         val feature = if (command is app.vigil.security.ai.phone.PhoneCommand.Protect || command is app.vigil.security.ai.phone.PhoneCommand.Scan) null
             else app.vigil.security.ai.features.FeatureBrain.ask(meant.words)
@@ -440,8 +481,10 @@ internal class AssistantSession(app: Application) : AndroidViewModel(app) {
     fun clear() {
         if (busy) return
         turns.clear()
+        threadStart = 0L
         confirm.clear()
         followups.clear()
+        waitingForWords = false
         excerpt = ""
         draft = ""
         AiAssistant.clearHistory()
@@ -544,188 +587,292 @@ fun AiAssistantScreen() {
             catch (_: Exception) { notice = "Choose a UTF-8 text file up to 16,000 characters." }
         }
     }
-    LaunchedEffect(session.turns.lastOrNull(), busy) {
-        if (session.turns.isNotEmpty()) list.scrollToItem(session.turns.size - 1)
+    var tab by remember { mutableStateOf(AskTab.CHAT) }
+    var jump by remember { mutableIntStateOf(-1) }
+    var confirmClear by remember { mutableStateOf(false) }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    fun showChat(index: Int = -1) {
+        jump = index
+        tab = AskTab.CHAT
     }
+    androidx.activity.compose.BackHandler(tab != AskTab.CHAT) { showChat() }
+    LaunchedEffect(tab, session.turns.lastOrNull(), busy) {
+        if (tab == AskTab.CHAT && session.turns.isNotEmpty()) {
+            list.scrollToItem(jump.takeIf { it in session.turns.indices } ?: session.turns.lastIndex)
+            jump = -1
+        }
+    }
+    if (confirmClear) AlertDialog(
+        onDismissRequest = { confirmClear = false },
+        title = { Text("Clear this conversation?") },
+        text = { Text("This removes the questions and answers in this session.") },
+        confirmButton = { TextButton({
+            aloud("")
+            session.clear()
+            confirmClear = false
+            showChat()
+        }, enabled = !busy) { Text("Clear chat") } },
+        dismissButton = { TextButton({ confirmClear = false }) { Text("Cancel") } }
+    )
     Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Vigil Personal AI", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(if (AiLab.enabled) "Developer test · Ask anything · Local CPU" else if (session.general) "Offline chat · Check important answers" else "Vigil tools and offline chat", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            }
-            IconButton({ aloud("") }) { Icon(Icons.Default.VolumeOff, "Stop reading") }
-            IconButton({ aloud(""); session.clear() }, enabled = !busy) { Icon(Icons.Default.DeleteOutline, "Clear chat") }
-            IconButton({ settings = true }, enabled = !busy) { Icon(Icons.Default.Settings, "AI settings") }
-        }
-        var shortcuts by remember { mutableStateOf(false) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!session.general, { session.general=false; session.excerpt="" }, { Text("Vigil tools") },
-                modifier = Modifier.weight(1f), enabled=!busy,
-                leadingIcon = { Icon(Icons.Default.Shield, null, Modifier.size(18.dp)) })
-            FilterChip(session.general, { session.general=true }, { Text("Ask anything") },
-                modifier = Modifier.weight(1f), enabled=!busy,
-                leadingIcon = { Icon(Icons.Default.ChatBubbleOutline, null, Modifier.size(18.dp)) })
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton({ aloud(""); liveTalk = true }, enabled = !busy && dictation == null,
-                contentPadding = PaddingValues(horizontal = 10.dp)) {
-                Icon(Icons.Default.Mic, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Talk")
-            }
-            TextButton({ subscriptions = true }, Modifier.weight(1.2f), enabled = !busy) { Text("Subscriptions") }
-            Box(Modifier.weight(1f)) {
-                TextButton({ shortcuts = true }, Modifier.fillMaxWidth(), enabled = !busy) {
-                    Text("Shortcuts", Modifier.weight(1f, fill = false))
-                    Icon(Icons.Default.ArrowDropDown, null)
+        app.vigil.security.ui.SecurityPanel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Ask ShieldLark", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(if (AiLab.enabled) "Developer test · Ask anything · Local CPU" else if (session.general) "Offline chat · Check important answers" else "ShieldLark tools and offline chat", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
-                DropdownMenu(expanded = shortcuts, onDismissRequest = { shortcuts = false }) {
-                    @Composable fun shortcut(label: String, action: () -> Unit) {
-                        DropdownMenuItem(text = { Text(label) }, enabled = !busy, onClick = { shortcuts = false; action() })
-                    }
-                    shortcut("Read new emails") { session.send("Read my new emails", own = true) }
-                    if (app.vigil.security.edition.Edition.FULL)
-                        shortcut("Read new SMS") { session.send("Read my new SMS", own = true) }
+                IconButton({ aloud("") }) { Icon(Icons.Default.VolumeOff, "Stop reading") }
+                if (tab == AskTab.HISTORY && session.turns.isNotEmpty())
+                    IconButton({ confirmClear = true }, enabled = !busy) { Icon(Icons.Default.DeleteOutline, "Clear chat") }
+                IconButton({ settings = true }, enabled = !busy) { Icon(Icons.Default.Settings, "AI settings") }
+            }
+        }
+        ScrollableTabRow(edgePadding = 0.dp, selectedTabIndex = tab.ordinal, containerColor = Color.Transparent) {
+            AskTab.entries.forEach { target ->
+                Tab(selected = tab == target, enabled = !busy && dictation == null, onClick = {
+                    focus.clearFocus()
+                    tab = target
+                }, text = { Text(target.title, fontWeight = FontWeight.SemiBold) })
+            }
+        }
+        if (tab == AskTab.HISTORY) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 16.dp)) {
+                item {
+                    Text("This session", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
+                    if (session.turns.isEmpty()) Text("Your questions will appear here.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(12.dp))
+                }
+                items(session.turns.size) { offset ->
+                    val index = session.turns.lastIndex - offset
+                    val turn = session.turns[index]
+                    ListItem(
+                        modifier = Modifier.clickable(role = Role.Button) { showChat(index) },
+                        headlineContent = { Text(raw(app.vigil.security.i18n.I18n.trWhole(turn.question)),
+                            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                        supportingContent = { Text(PersonalAi.time(turn.answer.at)) },
+                        trailingContent = { Icon(Icons.Default.ChevronRight, null) }
+                    )
                     HorizontalDivider()
-                    shortcut("Ask about text") { document.launch(arrayOf("text/plain","text/markdown","text/csv")) }
-                    shortcut("Learn from a file") { EventNav.request.value = "train" }
-                    HorizontalDivider()
-                    shortcut("Phone checkup") { session.send("Check my phone and tell me what to fix first") }
-                    shortcut("Daily briefing") { session.send("Daily briefing") }
-                    shortcut("${recent.size} alerts · 24h") { session.send("Show alerts") }
-                    shortcut(if (statuses.isEmpty()) "Protection status" else "${gaps.size} need attention") { session.send("Protection gaps") }
-                    shortcut("Connect my alerts") { session.send("Connect my alerts") }
-                    shortcut("Linked alerts") { session.send("Linked alerts") }
-                    statuses.distinctBy { it.route }.filter { it.route in session.pins }.forEach { tool ->
-                        shortcut(tool.name) { session.run(tool.name) { PersonalAi.protection(PersonalAi.health(ctx), tool.route) } }
-                    }
                 }
             }
-        }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
-            if (session.turns.isEmpty()) item {
-                app.vigil.security.ui.Filament(Modifier.fillMaxWidth().height(if (session.general) 48.dp else 84.dp), if (busy) app.vigil.security.ui.Pulse.Thinking else app.vigil.security.ui.Pulse.Idle)
-                if (session.general) {
-                    Text("Ask about any topic", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleLarge)
-                    Text("Try a prompt below or write your own. Check important answers. For scans and phone readings, choose Vigil tools.")
-                    listOf("Design a secure Android app with a REST API", "Create an incident response plan", "Brainstorm three ways to teach online safety", "Help me plan a study schedule", "Translate this into French: Good morning").forEach { example ->
-                        TextButton({ session.draft=tr(example) }) { Text(example) }
-                    }
-                } else {
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("What needs your attention?", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        val top = recent.firstOrNull()
-                        if (top != null) {
-                            Text("${top.severity} · ${top.title.take(120)}")
-                            Text(PersonalAi.time(top.ts), style = MaterialTheme.typography.labelMedium)
-                            TextButton({ session.run("Explain this alert") { PersonalAi.explain(top,ctx) } }, enabled = !busy) { Text("Explain alert") }
-                        } else Text("No medium or higher alerts in the available log for the past day. Check which protections are running.")
-                        gaps.take(2).forEach { item ->
-                            TextButton({ EventNav.request.value = item.route }) { Text("${item.name} · ${PersonalAi.label(item.state)}") }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                Text("Check something", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                listOf("Message", "Link", "Payment", "Email", "Receipt").forEach { label ->
-                    TextButton({ session.draft = tr("Check ${label.lowercase()}:") + " " + withoutCheck(session.draft) }, enabled = !busy) { Text("Check ${label.lowercase()}") }
-                }
-                Text("Choose Tools for files, photos, videos, scans and all protections.", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-            items(session.turns) { turn ->
-                val a = turn.answer
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(Modifier.align(Alignment.End).widthIn(max = 320.dp), shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer) { Text(raw(app.vigil.security.i18n.I18n.trWhole(turn.question)), Modifier.padding(12.dp)) }
-                    Text("${a.source} · ${PersonalAi.time(a.at)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    ThinkingCard(a.thinking, live = false)
-                    // A knowledge answer is shown as a card built from the playbook; everything else stays plain text.
-                    if (a.senderChecks.isNotEmpty()) SenderCenter(a.senderChecks)
-                    val card = a.card
-                    if (card != null) app.vigil.security.ui.SectionCard(card.title) { app.vigil.security.knowledge.AnswerCardContent(card) }
-                    else if (a.mailView != null) MailCards(a.mailView)
-                    else SelectionContainer { if (a.source == AiAssistant.MODEL || a.source == Learned.SOURCE) app.vigil.security.ui.RichText(a.text)
-                        else Text(if (a.verbatim) raw(a.text) else a.text, style = MaterialTheme.typography.bodyMedium) }
-                    a.action?.let { action -> Button({ session.tapped(action)?.let { notice = it } }, enabled = !busy) { Text(raw(action.label)) } }
-                    if (a.basedOn.isNotEmpty()) Text("Based on: ${a.basedOn.joinToString(" · ")}", style = MaterialTheme.typography.bodySmall)
-                    if (a.note.isNotEmpty()) Text(if (a.source == Learned.SOURCE) raw(a.note) else a.note, style = MaterialTheme.typography.bodySmall)
-                    if (a.stopped) Text("Stopped.", style = MaterialTheme.typography.bodySmall)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                        if (a.source == PhoneCheckup.SOURCE && a.route != null) {
-                            SuggestionChip({ session.send("Check my phone") }, { Text("Check again") }, enabled = !busy)
-                        }
-                        if (a.guideKey?.startsWith("plan/") == true && session.turns.lastOrNull() === turn && session.excerpt.isBlank()) {
-                            for (label in listOf("Trade-offs", "Verification checklist")) {
-                                if (label != a.source) SuggestionChip({
-                                    if (AiLab.enabled && session.general) session.send(label,chat = true,own = true)
-                                    else TrainedAdvice.answer(label, a.guideKey)?.let { reply ->
-                                        session.run(label) { reply }
+        } else if (tab == AskTab.CHECKS || tab == AskTab.SHORTCUTS) {
+            key(tab) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 16.dp)) {
+                    item {
+                        @Composable fun shortcut(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Default.Shield, action: () -> Unit) {
+                            ListItem(
+                                modifier = Modifier.clickable(role = Role.Button, enabled = !busy) { showChat(); action() },
+                                leadingContent = {
+                                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                                        Icon(icon, null, Modifier.padding(10.dp).size(20.dp))
                                     }
-                                }, { Text(label) }, enabled = !busy)
+                                },
+                                headlineContent = { Text(label, fontWeight = FontWeight.Medium) },
+                                trailingContent = { Icon(Icons.Default.ChevronRight, null) }
+                            )
+                        }
+                        if (tab == AskTab.CHECKS) {
+                            Text("Check something", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
+                            listOf("Message", "Link", "Payment", "Email", "Receipt").forEach { label ->
+                                shortcut("Check ${label.lowercase()}") {
+                                    session.general = false
+                                    session.excerpt = ""
+                                    session.draft = tr("Check ${label.lowercase()}:") + " " + withoutCheck(session.draft)
+                                }
+                            }
+                            shortcut("Subscriptions", Icons.Default.CalendarToday) { subscriptions = true }
+                            shortcut("Tools", Icons.Default.Build) { tools = true }
+                        } else {
+                            @Composable fun heading(title: String) {
+                                Text(title, Modifier.padding(vertical = 10.dp).asHeading(),
+                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            }
+                            heading("Daily tasks")
+                            shortcut("Daily briefing", Icons.Default.Today) { session.send("Daily briefing") }
+                            shortcut("Phone checkup", Icons.Default.Security) { session.send("Check my phone and tell me what to fix first") }
+                            shortcut("Subscriptions", Icons.Default.CalendarToday) { subscriptions = true }
+                            heading("Messages and files")
+                            shortcut("Read new emails", Icons.Default.Email) { session.send("Read my new emails", own = true) }
+                            if (app.vigil.security.edition.Edition.FULL)
+                                shortcut("Read new SMS", Icons.Default.ChatBubbleOutline) { session.send("Read my new SMS", own = true) }
+                            shortcut("Ask about text", Icons.Default.Description) { document.launch(arrayOf("text/plain","text/markdown","text/csv")) }
+                            shortcut("Learn from a file", Icons.Default.School) { EventNav.request.value = "train" }
+                            heading("Alerts")
+                            shortcut("${recent.size} alerts · 24h", Icons.Default.Notifications) { session.send("Show alerts") }
+                            shortcut(if (statuses.isEmpty()) "Protection status" else "${gaps.size} need attention") { session.send("Protection gaps") }
+                            shortcut("Connect my alerts", Icons.Default.AddCircleOutline) { session.send("Connect my alerts") }
+                            shortcut("Linked alerts", Icons.Default.Link) { session.send("Linked alerts") }
+                            val pinned = statuses.distinctBy { it.route }.filter { it.route in session.pins }
+                            if (pinned.isNotEmpty()) heading("Pinned tools")
+                            pinned.forEach { tool ->
+                                shortcut(tool.name, Icons.Default.Star) { session.run(tool.name) { PersonalAi.protection(PersonalAi.health(ctx), tool.route) } }
                             }
                         }
-                        if (a.source != AiAssistant.MODEL && a.text.isNotBlank()) TextButton({
-                            // A knowledge card is long; its summary and steps are what fits the small model's prompt.
-                            session.excerpt = a.card?.let { c -> (listOf(c.title, c.summary) + c.steps.mapIndexed { i, step -> "${i + 1}. $step" }).joinToString("\n").take(1600) } ?: a.text
-                            session.general = true
-                            session.draft = tr("Explain this result in plain language.")
-                        }, enabled = !busy) { Text("Ask about this") }
-                        IconButton({ aloud(a.text) }) { Icon(Icons.Default.VolumeUp, "Read answer aloud") }
-                        if (a.route == app.vigil.security.agent.AgentFlow.GET_MODEL) Button({ settings = true }, enabled = !busy) { Text("Get the stronger AI") }
-                        a.route?.takeIf { it != app.vigil.security.agent.AgentFlow.GET_MODEL }?.let { route -> TextButton({ EventNav.request.value = route }) { Text("Open ${FeatureGuide.tools.firstOrNull { it.route == route }?.name ?: route}") } }
-                        if (a.source == "Subscriptions") TextButton({ subscriptions = true }) { Text("Review subscriptions") }
-                        if (a.saveable) TextButton({ review = Review.SAVE to a }, enabled = !busy) { Text("Save report") }
-                        if (!app.vigil.security.edition.Edition.FULL && a.source == AiAssistant.MODEL) TextButton({ review = Review.REPORT to a }, enabled = !busy) { Text("Report answer") }
-                        if (a.blockHost != null) TextButton({ review = Review.DNS to a }, enabled = !busy) { Text(if (a.undo) "Undo block" else "Block domain") }
                     }
-                    HorizontalDivider()
                 }
             }
-            // The thoughts come first, and stay above the answer while it is written.
-            val shown = soFar.takeIf { busy }
-            if (busy && (shown != null || !thoughts.empty)) item(key = "so-far") {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(Modifier.align(Alignment.End).widthIn(max = 320.dp), shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer) { Text(raw(app.vigil.security.i18n.I18n.trWhole(session.asking)), Modifier.padding(12.dp)) }
-                    ThinkingCard(thoughts, live = shown == null)
-                    val a = shown ?: return@Column
-                    Text(a.source, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    if (a.senderChecks.isNotEmpty()) SenderCenter(a.senderChecks)
-                    val card = a.card
-                    if (card != null) app.vigil.security.ui.SectionCard(card.title) { app.vigil.security.knowledge.AnswerCardContent(card) }
-                    else app.vigil.security.ui.RichText(a.text)
+        } else {
+            var modeMenu by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    TextButton({ modeMenu = true }, enabled = !busy && dictation == null) {
+                        Text(if (session.general) "Ask anything" else "ShieldLark tools", Modifier.weight(1f, fill = false))
+                        Icon(Icons.Default.ArrowDropDown, null)
+                    }
+                    DropdownMenu(modeMenu, { modeMenu = false }) {
+                        DropdownMenuItem(text = { Text("ShieldLark tools") }, onClick = {
+                            session.general = false
+                            session.excerpt = ""
+                            modeMenu = false
+                        })
+                        DropdownMenuItem(text = { Text("Ask anything") }, onClick = {
+                            session.general = true
+                            modeMenu = false
+                        })
+                    }
+                }
+                TextButton({ aloud(""); liveTalk = true }, enabled = !busy && dictation == null) {
+                    Icon(Icons.Default.Mic, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Talk")
                 }
             }
-        }
-        LaunchedEffect(soFar != null, thoughts.empty) { if (busy && (soFar != null || !thoughts.empty)) list.scrollToItem(session.turns.size) }
-        if (busy) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (model is LocalLlm.State.Downloading) "Preparing offline model · ${(model as LocalLlm.State.Downloading).pct}%" else if (soFar?.card != null) "Adding a short note…" else "Working on this phone…", modifier = Modifier.weight(1f))
-                TextButton({ AgentRunner.stop(); LocalLlm.stop() }) { Text("Stop") }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+                if (session.turns.isEmpty()) item {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        app.vigil.security.ui.Filament(Modifier.fillMaxWidth().height(58.dp),
+                            if (busy) app.vigil.security.ui.Pulse.Thinking else app.vigil.security.ui.Pulse.Idle)
+                        Text(if (session.general) "Ask about any topic" else "How can I help?",
+                            Modifier.asHeading(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        if (session.general) {
+                            Text("Check important answers. Switch to ShieldLark tools for phone scans.")
+                        } else {
+                            TextButton({ tab = AskTab.CHECKS }, enabled = !busy) { Text("Check a message, link or payment") }
+                            val top = recent.firstOrNull()
+                            if (top != null) {
+                                OutlinedCard(onClick = { session.run("Explain this alert") { PersonalAi.explain(top, ctx) } },
+                                    enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("Explain alert", fontWeight = FontWeight.Bold)
+                                        Text("${top.severity} · ${top.title.take(120)}")
+                                        Text(PersonalAi.time(top.ts), style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                            }
+                            FilledTonalButton({ session.send("Check my phone and tell me what to fix first") }, enabled = !busy) {
+                                Text("Phone checkup")
+                            }
+                        }
+                    }
+                }
+                items(session.turns) { turn ->
+                    val a = turn.answer
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(Modifier.align(Alignment.End).widthIn(max = 320.dp), shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer) { Text(raw(app.vigil.security.i18n.I18n.trWhole(turn.question)), Modifier.padding(12.dp)) }
+                        Text("${a.source} · ${PersonalAi.time(a.at)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        ThinkingCard(a.thinking, live = false)
+                        // A knowledge answer is shown as a card built from the playbook; everything else stays plain text.
+                        if (a.senderChecks.isNotEmpty()) SenderCenter(a.senderChecks)
+                        val card = a.card
+                        if (card != null) app.vigil.security.ui.SectionCard(card.title) { app.vigil.security.knowledge.AnswerCardContent(card) }
+                        else if (a.mailView != null) MailCards(a.mailView)
+                        else SelectionContainer { if (a.source == AiAssistant.MODEL || a.source == Learned.SOURCE) app.vigil.security.ui.RichText(a.text)
+                            else Text(if (a.verbatim) raw(a.text) else a.text, style = MaterialTheme.typography.bodyMedium) }
+                        a.action?.let { action -> Button({ session.tapped(action)?.let { notice = it } }, enabled = !busy) { Text(raw(action.label)) } }
+                        if (a.basedOn.isNotEmpty()) Text("Based on: ${a.basedOn.joinToString(" · ")}", style = MaterialTheme.typography.bodySmall)
+                        if (a.note.isNotEmpty()) Text(if (a.source == Learned.SOURCE) raw(a.note) else a.note, style = MaterialTheme.typography.bodySmall)
+                        if (a.stopped) Text("Stopped.", style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                            if (session.turns.lastOrNull() === turn && session.excerpt.isBlank() && !a.quoted && !a.stopped && !AiLab.enabled) {
+                                val progress = a.guideProgress
+                                val guide = progress?.card ?: a.card
+                                if (guide != null) {
+                                    if ((progress?.step ?: -1) + 1 < guide.steps.size) {
+                                        SuggestionChip({ session.send("What next?",chat=session.general,own=true) },
+                                            { Text(if ((progress?.step ?: -1) < 0) "First step" else "Next step") }, enabled = !busy)
+                                    }
+                                    if ((progress?.sign ?: -1) + 1 < guide.signs.size) {
+                                        SuggestionChip({ session.send("What should I look for?",chat=session.general,own=true) },
+                                            { Text("Warning signs") }, enabled = !busy)
+                                    }
+                                }
+                            }
+                            if (a.source == PhoneCheckup.SOURCE && a.route != null) {
+                                SuggestionChip({ session.send("Check my phone") }, { Text("Check again") }, enabled = !busy)
+                            }
+                            if (a.guideKey?.startsWith("plan/") == true && session.turns.lastOrNull() === turn && session.excerpt.isBlank()) {
+                                for (label in listOf("Trade-offs", "Verification checklist")) {
+                                    if (label != a.source) SuggestionChip({
+                                        if (AiLab.enabled && session.general) session.send(label,chat = true,own = true)
+                                        else TrainedAdvice.answer(label, a.guideKey)?.let { reply ->
+                                            session.run(label) { reply }
+                                        }
+                                    }, { Text(label) }, enabled = !busy)
+                                }
+                            }
+                            if (a.source != AiAssistant.MODEL && a.text.isNotBlank()) TextButton({
+                                // A knowledge card is long; its summary and steps are what fits the small model's prompt.
+                                session.excerpt = a.card?.let { c -> (listOf(c.title, c.summary) + c.steps.mapIndexed { i, step -> "${i + 1}. $step" }).joinToString("\n").take(1600) } ?: a.text
+                                session.general = true
+                                session.draft = tr("Explain this result in plain language.")
+                            }, enabled = !busy) { Text("Ask about this") }
+                            IconButton({ aloud(a.text) }) { Icon(Icons.Default.VolumeUp, "Read answer aloud") }
+                            if (a.route == app.vigil.security.agent.AgentFlow.GET_MODEL) Button({ settings = true }, enabled = !busy) { Text("Get the stronger AI") }
+                            a.route?.takeIf { it != app.vigil.security.agent.AgentFlow.GET_MODEL }?.let { route -> TextButton({ EventNav.request.value = route }) { Text("Open ${FeatureGuide.tools.firstOrNull { it.route == route }?.name ?: route}") } }
+                            if (a.source == "Subscriptions") TextButton({ subscriptions = true }) { Text("Review subscriptions") }
+                            if (a.saveable) TextButton({ review = Review.SAVE to a }, enabled = !busy) { Text("Save report") }
+                            if (!app.vigil.security.edition.Edition.FULL && a.source == AiAssistant.MODEL) TextButton({ review = Review.REPORT to a }, enabled = !busy) { Text("Report answer") }
+                            if (a.blockHost != null) TextButton({ review = Review.DNS to a }, enabled = !busy) { Text(if (a.undo) "Undo block" else "Block domain") }
+                        }
+                        HorizontalDivider()
+                    }
+                }
+                // The thoughts come first, and stay above the answer while it is written.
+                val shown = soFar.takeIf { busy }
+                if (busy && (shown != null || !thoughts.empty)) item(key = "so-far") {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(Modifier.align(Alignment.End).widthIn(max = 320.dp), shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer) { Text(raw(app.vigil.security.i18n.I18n.trWhole(session.asking)), Modifier.padding(12.dp)) }
+                        ThinkingCard(thoughts, live = shown == null)
+                        val a = shown ?: return@Column
+                        Text(a.source, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        if (a.senderChecks.isNotEmpty()) SenderCenter(a.senderChecks)
+                        val card = a.card
+                        if (card != null) app.vigil.security.ui.SectionCard(card.title) { app.vigil.security.knowledge.AnswerCardContent(card) }
+                        else app.vigil.security.ui.RichText(a.text)
+                    }
+                }
             }
-        }
-        AgentCard(canRun = !busy) { session.send(it) }
-        if (session.general && session.excerpt.isNotEmpty()) {
-            OutlinedTextField(session.excerpt, { session.excerpt=it }, Modifier.fillMaxWidth(), enabled=!busy, maxLines=3,
-                label={ Text("Text included with each question · edit to shorten") },
-                trailingIcon={ IconButton({session.excerpt=""},enabled=!busy){Icon(Icons.Default.Close,"Detach text")} })
-        }
-        if (notice.isNotBlank()) TextButton({ notice = "" }) { Text(notice) }
-        if (dictation != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Listening · Tap stop to review", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-            TextButton({ cancelRecording++ }) { Text("Cancel") }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ tools = true }, enabled = !busy && dictation == null) { Icon(Icons.Default.AddCircleOutline, "Tools") }
-            OutlinedTextField(dictation?.let { (session.draft + " " + it).trim() } ?: session.draft,
-                { session.draft = it }, Modifier.weight(1f), readOnly = dictation != null, maxLines = 4,
-                placeholder = { Text(if (session.general) "Ask anything" else "Ask Vigil") }, shape = RoundedCornerShape(18.dp))
-            Dictate(!busy, { dictation = it }, cancelRecording, { session.draft = (session.draft + " " + it).trim() }, { notice = it })
-            IconButton({ session.send(session.draft, session.general, own = true); session.draft = "" }, enabled = !busy && dictation == null && session.draft.isNotBlank()) {
-                Icon(Icons.Default.Send, "Send")
+            LaunchedEffect(soFar != null, thoughts.empty) { if (busy && (soFar != null || !thoughts.empty)) list.scrollToItem(session.turns.size) }
+            if (busy) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (model is LocalLlm.State.Downloading) "Preparing offline model · ${(model as LocalLlm.State.Downloading).pct}%" else if (soFar?.card != null) "Adding a short note…" else "Working on this phone…", modifier = Modifier.weight(1f))
+                    TextButton({ AgentRunner.stop(); LocalLlm.stop() }) { Text("Stop") }
+                }
+            }
+            AgentCard(canRun = !busy) { session.send(it) }
+            if (session.general && session.excerpt.isNotEmpty()) {
+                OutlinedTextField(session.excerpt, { session.excerpt=it }, Modifier.fillMaxWidth(), enabled=!busy, maxLines=3,
+                    label={ Text("Text included with each question · edit to shorten") },
+                    trailingIcon={ IconButton({session.excerpt=""},enabled=!busy){Icon(Icons.Default.Close,"Detach text")} })
+            }
+            if (notice.isNotBlank()) TextButton({ notice = "" }) { Text(notice) }
+            if (dictation != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Listening · Tap stop to review", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                TextButton({ cancelRecording++ }) { Text("Cancel") }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ tools = true }, enabled = !busy && dictation == null) { Icon(Icons.Default.AddCircleOutline, "Tools") }
+                OutlinedTextField(dictation?.let { (session.draft + " " + it).trim() } ?: session.draft,
+                    { session.draft = it }, Modifier.weight(1f), readOnly = dictation != null, maxLines = 4,
+                    placeholder = { Text(if (session.general) "Ask anything" else "Ask ShieldLark") }, shape = RoundedCornerShape(18.dp))
+                Dictate(!busy, { dictation = it }, cancelRecording, { session.draft = (session.draft + " " + it).trim() }, { notice = it })
+                IconButton({ session.send(session.draft, session.general, own = true); session.draft = "" }, enabled = !busy && dictation == null && session.draft.isNotBlank()) {
+                    Icon(Icons.Default.Send, "Send")
+                }
             }
         }
     }
@@ -769,7 +916,7 @@ fun AiAssistantScreen() {
                     }
                 }) { Text(type.label) }
             }
-            item { HorizontalDivider(); Text("Vigil feature guide", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium) }
+            item { HorizontalDivider(); Text("ShieldLark feature guide", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium) }
             items(FeatureGuide.tools.filter { tool -> tool.aliases.any { it.contains(filter,true) } || tool.help.contains(filter,true) }) { tool ->
                 ListItem(headlineContent={ Text(tool.name) }, supportingContent={ Text(tool.help) },
                     modifier=Modifier.clickable(role = Role.Button) {
@@ -804,7 +951,7 @@ fun AiAssistantScreen() {
             Review.SAVE -> "Store the displayed findings in encrypted Evidence Center. The report may contain personal details."
             Review.DNS -> "Change the DNS Guard rule for ${answer?.blockHost} and its subdomains. This can affect all apps using DNS Guard."
             Review.NETWORK -> "Threat Radar will use available Wi-Fi and cell observations and contact test sites to check connection security."
-            Review.REPORT -> "Send this one answer to Vigil because it is offensive, harmful or wrong. Your question and the rest of the chat are not sent. If the answer repeats personal details, they are in it."
+            Review.REPORT -> "Send this one answer to ShieldLark because it is offensive, harmful or wrong. Your question and the rest of the chat are not sent. If the answer repeats personal details, they are in it."
         }
         AlertDialog(onDismissRequest = { review = null }, title = { Text(title) }, text = { Text(detail) },
             dismissButton = { TextButton({ review = null }) { Text("Cancel") } },
@@ -826,14 +973,14 @@ fun AiAssistantScreen() {
 @Composable
 internal fun ThinkingCard(t: Thinking, live: Boolean) {
     if (t.empty) return
-    var open by remember(live) { mutableStateOf(live) }
+    var open by remember(live) { mutableStateOf(false) }
     val lines = remember(t) { t.steps + t.text.split('\n').filter { it.isNotBlank() } }
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.clickable(onClickLabel = tr(if (open) "Hide the thinking" else "Show the thinking"), role = androidx.compose.ui.semantics.Role.Button) { open = !open }.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (live) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                Text(if (live) "Thinking" else "How Vigil thought about it", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (live) "Thinking" else "Analysis details", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // While it thinks, the newest thoughts stay in view.

@@ -1,5 +1,7 @@
 package app.vigil.security.family
 
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import app.vigil.security.BuildConfig
 import app.vigil.security.core.Notifier
@@ -32,12 +34,12 @@ object Caregiver {
         try { httpRaw(method, path, body) } catch (e: java.io.IOException) { throw if (e is EnterpriseClient.Offline) e else EnterpriseClient.Offline(e) }
 
     private fun httpRaw(method: String, path: String, body: JsonObject?): JsonElement {
-        val token = Prefs.orgToken; require(token.isNotBlank()) { "This phone isn't connected to Vigil yet. Activate a license first." }
+        val token = Prefs.orgToken; require(token.isNotBlank()) { "This phone isn't connected to ShieldLark yet. Activate a license first." }
         val url = EnterpriseClient.baseUrl() + path
         require(url.startsWith("https://")) { "server URL must use https://" }
-        val c = (java.net.URL(url).openConnection() as HttpsURLConnection).apply {
+        val c = (java.net.URL(url).openObservedConnection("Caregiver service") as HttpsURLConnection).apply {
             requestMethod = method; connectTimeout = 10000; readTimeout = 15000
-            setRequestProperty("Authorization", "Bearer $token"); setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("Authorization", "Bearer $token"); setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}")
             if (body != null) { doOutput = true; setRequestProperty("Content-Type", "application/json") }
         }
         if (body != null) c.outputStream.use { it.write(body.toString().toByteArray()) }
@@ -132,7 +134,7 @@ object Caregiver {
             if (a["ack_by"] != null && a["ack_by"] !is JsonNull) continue
             val who = a["device_name"]?.jsonPrimitive?.contentOrNull ?: "A family member"
             val crit = a["severity"]?.jsonPrimitive?.contentOrNull == "CRITICAL"
-            Notifier.alert(ctx, "$who: ${a["title"]?.jsonPrimitive?.contentOrNull ?: "alert"}", a["detail"]?.jsonPrimitive?.contentOrNull ?: "Open Vigil to check in with them.", if (crit) Severity.CRITICAL else Severity.HIGH, route = "caregiver")
+            Notifier.alert(ctx, "$who: ${a["title"]?.jsonPrimitive?.contentOrNull ?: "alert"}", a["detail"]?.jsonPrimitive?.contentOrNull ?: "Open ShieldLark to check in with them.", if (crit) Severity.CRITICAL else Severity.HIGH, route = "caregiver")
         }
         if (newest > last) Prefs.caregiverLastAlertTs = newest
     }

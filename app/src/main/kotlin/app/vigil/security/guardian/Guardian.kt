@@ -168,7 +168,7 @@ object Guardian {
         // A quiet change only updates a notice that is still there; one the person swiped away stays away.
         if (!n.loud && nm.activeNotifications.none { it.id == NOTICE_ID }) return
         nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Protection watch"), NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = tr("Tells you once when a Vigil protection stops working")
+            description = tr("Tells you once when a ShieldLark protection stops working")
         })
         // One stopped item opens its own fix; several open the list. Guards only need Vigil on screen.
         val one = n.stops.singleOrNull()
@@ -214,7 +214,7 @@ object Guardian {
         if (duringCall) CallStoryWatch.note(app, Sign.PROTECTION_OFF)
         io.execute {
             guard("Guardian.switchedOff") {
-                EventLog.add(EventKind.SYSTEM, Severity.INFO, "${item.label} turned off in Vigil", if (duringCall) "This was during a call." else "", tags = listOf("protection-off"))
+                EventLog.add(EventKind.SYSTEM, Severity.INFO, "${item.label} turned off in ShieldLark", if (duringCall) "This was during a call." else "", tags = listOf("protection-off"))
                 if (item.tellsFamily) tellFamily(app, GuardianText.FAMILY_KIND, GuardianText.FAMILY_TITLE, GuardianText.familySwitched(item, duringCall))
                 checkNow(app)
             }

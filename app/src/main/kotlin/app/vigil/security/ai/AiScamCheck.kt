@@ -1,6 +1,15 @@
 package app.vigil.security.ai
 
+import app.vigil.security.traffic.Outbound
+import app.vigil.security.traffic.observedStatus
+
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
+import app.vigil.security.gateway.UserAiPolicy
+import app.vigil.security.gateway.AiSecurityGateway.UserEvent
+import app.vigil.security.identity.IdentityStore
+import app.vigil.security.identity.PrivacyActivity
 import app.vigil.security.BuildConfig
 import app.vigil.security.core.CrashReporter
 import app.vigil.security.core.Prefs
@@ -14,7 +23,10 @@ import app.vigil.security.ml.ScamJudge
 import kotlinx.coroutines.runBlocking
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.Executors
+import java.util.concurrent.PriorityBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Runs Vigil's AI read of a message (see ScamJudge). The on-device AI goes first, so the message never leaves the phone.
@@ -37,10 +49,20 @@ object AiScamCheck {
                       val unread: Boolean = false)
 
     const val ON_DEVICE = "on-device"
-    const val SERVER = "Vigil's server"
+    const val SERVER = "ShieldLark's server"
 
     /** One read at a time on its own thread: the on-device AI takes a few seconds and must never hold up screening. */
-    private val exec = Executors.newSingleThreadExecutor { r -> Thread(r, "vigil-ai-check").apply { isDaemon = true } }
+    private val order = AtomicLong()
+    // Allow an urgent review to pass routine work. After twelve newer jobs the older
+    // review wins even during a burst. Never interrupt the model or drop a review.
+    internal class Review(private val seq: Long, urgent: Boolean, private val task: () -> Unit) : Runnable, Comparable<Review> {
+        private val rank = if (urgent) seq else seq + 12L
+        override fun compareTo(other: Review) = compareValuesBy(this, other, Review::rank, Review::seq)
+        override fun run() = task()
+    }
+    private val exec = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, PriorityBlockingQueue<Runnable>()) { r ->
+        Thread(r, "vigil-ai-check").apply { isDaemon = true }
+    }
     /** The most messages the AI reads in a day; Settings and the Calls & texts screen name it. */
     const val DAILY_CAP = 80
     /** On this phone nothing is sent and nothing is paid for, so only battery limits it. */
@@ -59,6 +81,11 @@ object AiScamCheck {
     fun worth(ctx: Context, text: String, fromContact: Boolean): Boolean = ScamJudge.worthAsking(text) ||
         (!fromContact && Prefs.aiReadsAll && LocalLlm.strongPlanner(ctx) && ScamJudge.readable(text))
 
+    // A routine message is eligible only through the local "read every message" setting.
+    // Decide once for the whole message, before splitting it or trying any model.
+    internal fun mayUseBackup(text: String, phoneOnly: Boolean): Boolean =
+        !phoneOnly && ScamJudge.worthAsking(text)
+
     /** One blocking read on this phone only, already checked against the text. Null when no AI could read it. */
     fun look(ctx: Context, text: String, channel: String, fromContact: Boolean = false): ScamJudge.Decision? =
         ask(ctx, text, channel, fromContact, phoneOnly = true)?.let { ScamJudge.decide(it.verdict, text, fromContact).copy(unread = it.unread) }
@@ -73,8 +100,8 @@ object AiScamCheck {
     }
 
     /** What may be said when the AI saw no scam. Never that it found nothing in a message it did not read to the end. */
-    fun nothing(unread: Boolean): String = if (unread) PART else "Vigil's AI read it and found nothing that looks like a scam. That is not proof that it is safe."
-    const val PART = "This message is too long for Vigil's AI to read all of it. The parts it did not read were not checked by the AI, so check the message yourself."
+    fun nothing(unread: Boolean): String = if (unread) PART else "ShieldLark's AI read it and found nothing that looks like a scam. That is not proof that it is safe."
+    const val PART = "This message is too long for ShieldLark's AI to read all of it. The parts it did not read were not checked by the AI, so check the message yourself."
 
     private const val MAX_REPLY_BYTES = 64 * 1024
     private const val DAY_MS = 86_400_000L
@@ -96,7 +123,7 @@ object AiScamCheck {
     fun place(engine: String): String = when {
         engine == ON_DEVICE -> "on this phone"
         onOrganizationServer() -> "on your organization's server"
-        else -> "on Vigil's server"
+        else -> "on ShieldLark's server"
     }
 
     /** Where the AI runs now, for Settings: one of the answers of [place], or "" when no AI can read messages. */
@@ -106,8 +133,10 @@ object AiScamCheck {
         else -> ""
     }
 
-    fun later(block: () -> Unit) {
-        exec.execute { try { block() } catch (t: Throwable) { CrashReporter.recordCaught("AiScamCheck", t) } }
+    fun later(urgent: Boolean = false, block: () -> Unit) {
+        exec.execute(Review(order.getAndIncrement(), urgent) {
+            try { block() } catch (t: Throwable) { CrashReporter.recordCaught("AiScamCheck", t) }
+        })
     }
 
     /**
@@ -118,8 +147,14 @@ object AiScamCheck {
      */
     fun ask(ctx: Context, text: String, channel: String, fromContact: Boolean, ruleVerdict: String = "safe", phoneOnly: Boolean = false, facts: List<String> = emptyList()): Result? {
         if (!available(ctx)) return null
+        val local = !mayUseBackup(text, phoneOnly) || !GuardPrefs.serverBackup(ctx) || runCatching {
+            val privateText = UserAiPolicy.localOnly(text, IdentityStore.identities.value.map { it.value })
+            val block = privateText || ScamJudge.aimed(text).isNotEmpty()
+            if (block) AiSecurityGateway.userEvent(ctx, if (privateText) UserEvent.IDENTITY else UserEvent.UNTRUSTED, false)
+            block
+        }.getOrDefault(true)
         val parts = ScamJudge.parts(text)
-        return ScamJudge.worst(parts, { one(ctx, it, channel, fromContact, ruleVerdict, phoneOnly, facts) }, { it.unread || !it.answered }) { r, part ->
+        return ScamJudge.worst(parts, { one(ctx, it, channel, fromContact, ruleVerdict, local, facts) }, { it.unread || !it.answered }) { r, part ->
             ScamJudge.decide(r.verdict, part, fromContact).outcome to r.verdict.label
         }?.let { (r, unread) -> r.copy(unread = unread) }
     }
@@ -127,12 +162,13 @@ object AiScamCheck {
     /** One part of a message, at most [ScamJudge.MAX_CHARS] long. */
     private fun one(ctx: Context, text: String, channel: String, fromContact: Boolean, ruleVerdict: String, phoneOnly: Boolean, facts: List<String>): Result? {
         val key = ScamJudge.key(text, channel, fromContact, facts)
-        synchronized(answers) { answers[key] }?.let { return it }
+        synchronized(answers) { answers[key] }?.takeIf { !phoneOnly || it.engine == ON_DEVICE }?.let { return it }
         if (!underDailyCap(ctx)) return null
         val kind = if (channel.equals(GatewayRules.EMAIL, ignoreCase = true)) GatewayRules.EMAIL else GatewayRules.MESSAGE
         val screened = try { AiSecurityGateway.screenUntrusted(ctx, text, kind, channel) }
         catch (t: Throwable) { CrashReporter.recordCaught("AiScamCheck.screen", t); null }
 
+        if (screened == null || !screened.allowed) return null
         var tried = ""
         if (LocalLlm.canJudge(ctx)) {
             tried = ON_DEVICE
@@ -141,14 +177,15 @@ object AiScamCheck {
         }
         // One address for the whole exchange: the server that was asked how it handles text is the one that gets it.
         val address = EnterpriseClient.baseUrl()
-        if (!phoneOnly && GuardPrefs.serverBackup(ctx) && GuardPrefs.serverReady(ctx, address)) {
+        if (!phoneOnly && GuardPrefs.canSend(ctx, address) && GuardPrefs.serverReady(ctx, address) &&
+            screened.action == AiSecurityGateway.Action.ALLOW) {
             if (tried.isEmpty()) tried = SERVER
             usable(ctx, server(ctx, address, text, channel, fromContact, ruleVerdict))?.let { return Result(it, SERVER) }
         }
         // No AI answered. A message that talks to an AI checker is still worth listing: real messages don't, and such
         // text is also what could have knocked the model off its answer. "suspicious" with no quotes carries no AI
         // opinion and can never be read as "the AI says safe".
-        return if (screened != null && AiSecurityGateway.aimedAtAi(screened))
+        return if (AiSecurityGateway.aimedAtAi(screened))
             Result(ScamJudge.Verdict("suspicious", "", "", "", ""), tried.ifEmpty { ON_DEVICE }, answered = false)
         else null
     }
@@ -181,23 +218,33 @@ object AiScamCheck {
         if (serverKeepsToItsOwnAi(ctx, address)) judgeOnServer(ctx, address, text, channel, fromContact, ruleVerdict) else null
 
     private fun judgeOnServer(ctx: Context, address: String, text: String, channel: String, fromContact: Boolean, ruleVerdict: String): String? = try {
-        val body = ScamJudge.serverRequest(text, channel, fromContact, ruleVerdict)
-        val c = (URL("$address/api/assistant/judge").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; connectTimeout = 10_000; readTimeout = 25_000; doOutput = true
-            setRequestProperty("Content-Type", "application/json"); setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}")
+        val source = if (channel.equals(GatewayRules.EMAIL, true)) GatewayRules.EMAIL else GatewayRules.MESSAGE
+        val body = ScamJudge.serverRequest(text, source, fromContact, ruleVerdict)
+        val c = (URL("$address/api/assistant/judge").openObservedConnection("AI message check") as HttpURLConnection).apply {
+            instanceFollowRedirects = false; requestMethod = "POST"; connectTimeout = 10_000; readTimeout = 25_000; doOutput = true
+            setRequestProperty("Content-Type", "application/json"); setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}")
             EnterpriseClient.authHeaders(ctx).forEach { (k, v) -> setRequestProperty(k, v) }
         }
         try {
-            c.outputStream.use { it.write(body.toString().toByteArray()) }
-            val code = c.responseCode
-            val raw = if (code == 200) c.inputStream.use { input ->
-                val buf = ByteArray(MAX_REPLY_BYTES); var n = 0
-                while (n < buf.size) { val r = input.read(buf, n, buf.size - n); if (r < 0) break; n += r }
-                String(buf, 0, n, Charsets.UTF_8)
-            } else null
-            val reply = ScamJudge.serverReply(code, raw)
-            if (reply.pauseMs > 0) GuardPrefs.pauseServer(ctx, address, reply.pauseMs)
-            reply.answer
+            if (!Prefs.aiScamCheck || !Licensing.has(Licensing.Feature.AI_CHECK) || !GuardPrefs.canSend(ctx, address)) {
+                null
+            } else if (UserAiPolicy.localOnly(text, IdentityStore.identities.value.map { it.value })) {
+                AiSecurityGateway.userEvent(ctx, UserEvent.IDENTITY, false)
+                null
+            } else {
+                PrivacyActivity.note(PrivacyActivity.Use.AI_BACKUP, c.url.host)
+                c.outputStream.use { it.write(body.toString().toByteArray()) }
+                AiSecurityGateway.userEvent(ctx, UserEvent.SERVER, true)
+                val code = c.observedStatus(Outbound.MESSAGE)
+                val raw = if (code == 200) c.inputStream.use { input ->
+                    val buf = ByteArray(MAX_REPLY_BYTES); var n = 0
+                    while (n < buf.size) { val r = input.read(buf, n, buf.size - n); if (r < 0) break; n += r }
+                    String(buf, 0, n, Charsets.UTF_8)
+                } else null
+                val reply = ScamJudge.serverReply(code, raw)
+                if (reply.pauseMs > 0) GuardPrefs.pauseServer(ctx, address, reply.pauseMs)
+                reply.answer
+            }
         } finally { c.disconnect() }
     } catch (e: Exception) {
         null   // offline or the server could not be reached: the rules still decide
@@ -211,9 +258,9 @@ object AiScamCheck {
     private fun serverKeepsToItsOwnAi(ctx: Context, address: String): Boolean {
         if (GuardPrefs.serverConfirmed(ctx, address)) return true
         return try {
-            val c = (URL("$address/api/assistant/judge/engine").openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"; connectTimeout = 10_000; readTimeout = 10_000
-                setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}")
+            val c = (URL("$address/api/assistant/judge/engine").openObservedConnection("AI service status") as HttpURLConnection).apply {
+                instanceFollowRedirects = false; requestMethod = "GET"; connectTimeout = 10_000; readTimeout = 10_000
+                setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}")
                 EnterpriseClient.authHeaders(ctx).forEach { (k, v) -> setRequestProperty(k, v) }
             }
             try {

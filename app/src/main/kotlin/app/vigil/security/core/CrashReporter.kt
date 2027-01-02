@@ -85,7 +85,7 @@ object CrashReporter {
         try { block() } catch (t: Throwable) { recordCaught(label, t) }
     }
 
-    fun recordCaught(label: String, t: Throwable) { runCatching { write(CAUGHT, "Caught in $label (Vigil kept running)", trace(t)) } }
+    fun recordCaught(label: String, t: Throwable) { runCatching { write(CAUGHT, "Caught in $label (ShieldLark kept running)", trace(t)) } }
 
     private fun trace(t: Throwable): String {
         val sw = StringWriter(); t.printStackTrace(PrintWriter(sw))
@@ -99,7 +99,7 @@ object CrashReporter {
     @Synchronized
     private fun write(name: String, title: String, text: String) {
         val f = file(name) ?: return
-        val entry = "[${stamp(System.currentTimeMillis())}] $title (Vigil ${BuildConfig.VERSION_NAME})\n$text\n"
+        val entry = "[${stamp(System.currentTimeMillis())}] $title (ShieldLark ${BuildConfig.VERSION_NAME})\n$text\n"
         // The end of the file is kept; one very long entry keeps its beginning, where the exception is named.
         f.writeText((read(name) + entry.take(MAX_BYTES / 2)).takeLast(MAX_BYTES))
     }
@@ -187,9 +187,9 @@ object CrashReporter {
             val t = if (f.exists()) runCatching { f.readText() }.getOrNull() else null
             return t?.takeIf { it.isNotBlank() }?.let { "== $title ==\n$it" }
         }
-        val parts = listOfNotNull(part(FILE, "Crashes"), part(EXITS, "Why Android says Vigil stopped"), part(CAUGHT, "Errors Vigil recovered from"))
+        val parts = listOfNotNull(part(FILE, "Crashes"), part(EXITS, "Why Android says ShieldLark stopped"), part(CAUGHT, "Errors ShieldLark recovered from"))
         if (parts.isEmpty()) return ""
-        return "Vigil ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}\n\n" + parts.joinToString("\n")
+        return "ShieldLark ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}\n\n" + parts.joinToString("\n")
     }
 
     fun markSeen(ctx: Context) { File(ctx.filesDir, UNSEEN).delete(); changed.intValue++ }
@@ -200,7 +200,7 @@ object CrashReporter {
     }
 
     fun copy(ctx: Context, text: String) {
-        (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Vigil crash report", text))
+        (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("ShieldLark crash report", text))
     }
 
     fun share(ctx: Context, text: String) {
@@ -218,10 +218,10 @@ object CrashReporter {
             addView(android.widget.TextView(activity).apply { this.text = text.take(12_000); textSize = 12f; setTextIsSelectable(true); setPadding(48, 24, 48, 24) })
         }
         val dialog = android.app.AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(tr("Vigil keeps closing"))
+            .setTitle(tr("ShieldLark keeps closing"))
             .setView(view)
             .setCancelable(false)
-            .setPositiveButton(tr("Open Vigil")) { _, _ -> endCrashLoop(activity); markSeen(activity); onContinue() }
+            .setPositiveButton(tr("Open ShieldLark")) { _, _ -> endCrashLoop(activity); markSeen(activity); onContinue() }
             .setNeutralButton(tr("Copy"), null)
             .setNegativeButton(tr("Share"), null)
             .show()
@@ -240,7 +240,7 @@ fun CrashReportDialog() {
     if (report.isBlank()) return
     AlertDialog(
         onDismissRequest = { },
-        title = { Text("Vigil closed unexpectedly") },
+        title = { Text("ShieldLark closed unexpectedly") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("The report is also in Settings, under Crash reports.")
@@ -265,7 +265,7 @@ fun CrashReportScreen() {
     val report = remember(tick) { CrashReporter.report(ctx) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("Crash reports", fontSize = 22.sp)
-        Text("Why Vigil stopped or ran into an error. Nothing is sent unless you share it. Email addresses, links and phone numbers are taken out.", fontSize = 14.sp)
+        Text("Why ShieldLark stopped or ran into an error. Nothing is sent unless you share it. Email addresses, links and phone numbers are taken out.", fontSize = 14.sp)
         if (report.isBlank()) { Text("No crashes recorded."); return@Column }
         Row {
             TextButton(onClick = { CrashReporter.copy(ctx, report) }) { Text("Copy") }

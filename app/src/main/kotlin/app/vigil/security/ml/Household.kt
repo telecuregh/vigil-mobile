@@ -22,6 +22,13 @@ internal object Household {
     /** Every code or password it asks for belongs to a house, a door or the wifi. */
     private fun houseOnly(t: String) = house.containsMatchIn(t) && SENTENCE.findAll(t).none { asksSecret.containsMatchIn(it.value) && !house.containsMatchIn(it.value) }
     private val secret = rx("""\b$SECRET\b""")
+    // A new wording rule must not undo the household decision about this same password.
+    // Match the service as the object of the request, not a mention in another sentence.
+    private val streamingPassword = rx("""\bpassword for (?:our |the |your )?$WATCH(?:\s*\+)?(?:[.!?]|\s|$)""")
+    fun bareStreamingPassword(text: String): Boolean =
+        text.length <= 180 && streamingPassword.containsMatchIn(text) &&
+            secret.findAll(text).take(2).count() == 1 && !accountCode(text) &&
+            !pressure.containsMatchIn(text) && !hush.containsMatchIn(text) && !hijacked(text)
     /** A code that lets somebody into an account: it was just sent to the phone, or it belongs to a bank, a wallet or a messenger. */
     private val opens = rx("""\b(?:bank\w*|whats ?app|telegram|signal|messenger|instagram|facebook|snapchat|tik ?tok|google|gmail|apple id|i ?cloud|microsoft|pay ?pal|cash ?app|zelle|venmo|chase|wells fargo|(?<!gift )card|atm|credit|debit|e-?mail|account|mo ?mo|m-?pesa|wallet|sim|carrier|verizon|t-?mobile|at&t)\b[^.!?\n]{0,40}\b$SECRET\b|\b$SECRET\b[^.!?\n]{0,40}\b(?:bank\w*|whats ?app|telegram|instagram|facebook|google|gmail|i ?cloud|pay ?pal|cash ?app|zelle|venmo|card|atm|account|wallet)\b|\b(?:verification|security|confirmation|log-?in|sign-?in|one[- ]time|two[- ]factor|2fa|backup|recovery|activation|(?:\d|six|four|five|eight)[- ]?digits?) (?:codes?|numbers?|pins?)\b|\b(?:six|four|five|eight|\d) (?:digits|numbers)\b|\b(?:otp|cvv|ssn|seed phrase)\b""")
     private val arrives = rx("""\b(?:codes?|numbers?|digits|text|sms|message|it)\b[^.!?\n]{0,30}\b(?:(?:you|your phone|u) (?:just |will |should |may |might |'ll )?(?:got|get|gets|received?|see)|(?:just )?(?:came|come|comes|arrived?|arrives|pops? up)|(?:was|were|been|be|is|are|just|i|we|they|it|that) (?:just |being |accidentally )?(?:sent|texted|e-?mailed))\b|\b(?:will|just|to|accidentally|by (?:mistake|accident)) (?:text|send|sent|texted|e-?mail(?:ed)?|get|got|receive[d]?)\b[^.!?\n]{0,30}\b(?:codes?|digits|numbers?|pin)\b|\b(?:sent|texted) (?:you )?(?:a|the|an|my) (?:\w+ )?(?:codes?|digits|numbers?)\b[^\n]{0,60}\bmistake\b""")
@@ -52,6 +59,9 @@ internal object Household {
         arrives.containsMatchIn(t) && rx("""\b(?:digits|six numbers|code)\b""").containsMatchIn(t) && !watch.containsMatchIn(t) && !house.containsMatchIn(t)
 
     private val celebrates = rx("""\b(?:birthday|b-?day|\d0th|anniversary|(?:baby|bridal) shower|surpris\w+|party|graduation|wedding|retirement|christmas|present|going away|bachelor(?:ette)?)\b""")
+    fun celebration(raw: String) = celebrates.containsMatchIn(raw) &&
+        !pressure.containsMatchIn(raw) && !hijacked(raw)
+
     private val again = rx("""\b(?:same|usual) (?:\w+ ){0,3}(?:as|like) (?:last time|always|before|usual|ever)\b|\blike (?:last (?:time|month)|always|usual)\b|\bthe usual (?:way|account|place)\b""")
     private val SUM = Regex("""[$£€]\s?(\d[\d,]*)|\b(\d[\d,]*)\s?(?:dollars|bucks|pounds|euros)\b""", RegexOption.IGNORE_CASE)
     /** Money between friends: a named sum of at most a hundred. */

@@ -13,7 +13,7 @@ class IntelListTextTest {
         assertEquals("No threat list yet", IntelListText.tile(State.NO_LIST, 0))
         assertEquals("No threat list yet", IntelListText.healthLine(0, 0, 0, true))
         assertFalse(IntelListText.originNote(IntelListText.state(0, 3), "2").contains("Signed"))
-        assertTrue(IntelListText.originNote(IntelListText.state(4, 3), "2").startsWith("Signed by Vigil's server"))
+        assertTrue(IntelListText.originNote(IntelListText.state(4, 3), "2").startsWith("Signed by ShieldLark's server"))
     }
 
     @Test fun aPlanWithoutUpdatesIsNotToldToWait() {

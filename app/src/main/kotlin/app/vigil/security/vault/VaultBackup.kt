@@ -66,8 +66,8 @@ internal object VaultBackup {
     /** The vault file inside. Everything here may come from a stranger: lengths are checked before memory is used. */
     fun vault(input: DataInputStream): ByteArray {
         val magic = ByteArray(4); input.readFully(magic)
-        require(isOne(magic)) { "Not a Vigil backup" }
-        require(input.readUnsignedShort() == 1) { "This backup was made by a newer version of Vigil. Update Vigil and try again." }
+        require(isOne(magic)) { "Not a ShieldLark backup" }
+        require(input.readUnsignedShort() == 1) { "This backup was made by a newer version of ShieldLark. Update ShieldLark and try again." }
         val n = input.readInt(); require(n in 1..MAX_VAULT) { "Damaged backup" }
         return ByteArray(n).also(input::readFully)
     }

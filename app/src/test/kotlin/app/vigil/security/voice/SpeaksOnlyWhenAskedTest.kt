@@ -14,14 +14,14 @@ class SpeaksOnlyWhenAskedTest {
         assertTrue(CallGuard.needsConfirmation(false, false, 1_000))
         assertFalse("the speech model heard it too", CallGuard.needsConfirmation(true, true, 1_000))
     }
-    @Test fun callingTwiceIsAnswered() {
-        CallGuard.nobody(1_000); CallGuard.doubt(1_000)
-        assertFalse(CallGuard.needsConfirmation(true, false, 5_000))
+    @Test fun repeatingUnconfirmedSoundsCannotStartATalk() {
+        CallGuard.nobody(1_000)
+        assertTrue(CallGuard.needsConfirmation(true, false, 5_000))
         assertTrue("only a clear hit", CallGuard.needsConfirmation(false, false, 5_000))
         assertTrue("much later is not again", CallGuard.needsConfirmation(true, false, 60_000))
     }
     @Test fun aTelevisionThatKeepsSoundingLikeItIsNotAnswered() {
-        CallGuard.nobody(1_000); CallGuard.nobody(4_000); CallGuard.doubt(4_000)
+        CallGuard.nobody(1_000); CallGuard.nobody(4_000)
         assertTrue(CallGuard.needsConfirmation(true, false, 6_000))
     }
     @Test fun anUnusualAccentStillCalls() {
@@ -38,7 +38,7 @@ class SpeaksOnlyWhenAskedTest {
             "And now a word from our sponsors", "I think we should paint the kitchen blue", "Coming up after the break")) assertFalse(t, mine(t))
     }
     @Test fun questionsAfterAnAnswerAreHeard() {
-        for (t in listOf("What should I do now?", "Can you block the number", "why", "Open my messages", "tell me more", "Vigil I already opened it", "thank you", "stop", "is it safe to reply", "I already clicked it"))
+        for (t in listOf("What should I do now?", "Can you block the number", "why", "Open my messages", "tell me more", "ShieldLark I already opened it", "thank you", "stop", "is it safe to reply", "I already clicked it"))
             assertTrue(t, mine(t))
     }
     @Test fun anAnswerToVigilsOwnQuestionIsHeard() {
@@ -80,7 +80,7 @@ class SpeaksOnlyWhenAskedTest {
         assertEquals("", WakePhrase.match("a vigil")?.rest)
         assertEquals("what time is it", WakePhrase.match("a vigil what time is it")?.rest)
         assertFalse(mine("The town held a candlelight vigil")); assertFalse(mine("Every year the vigil draws a crowd"))
-        assertTrue(mine("I paid the man already, Vigil"))
+        assertTrue(mine("I paid the man already, ShieldLark"))
     }
     @Test fun answersToAConfirmation() {
         for (q in listOf("Should I send it?", "Call Ama Mensah. Say yes, or tap the button.", "\u00bfLo env\u00edo?"))

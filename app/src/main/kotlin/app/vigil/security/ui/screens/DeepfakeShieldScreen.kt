@@ -89,7 +89,7 @@ fun DeepfakeShieldScreen() {
         Surface(tonalElevation = 2.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text("Deepfake Shield", modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Check where a photo or video came from, and prove a caller is a live person. Everything runs on this phone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Check a familiar face, voice or urgent request on this phone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
@@ -98,7 +98,7 @@ fun DeepfakeShieldScreen() {
             }
         }
         when (selectedTab) {
-            0 -> DashboardTab()
+            0 -> DashboardTab { selectedTab = it }
             1 -> VideoShieldTab(onLiveness = { selectedTab = 4 })
             2 -> VoiceGuardTab()
             3 -> ImageScannerTab(onLiveness = { selectedTab = 4 })
@@ -112,7 +112,7 @@ fun DeepfakeShieldScreen() {
 // ═══════════════════════════════════════════════════════════════════════
 
 @Composable
-private fun DashboardTab() {
+private fun DashboardTab(open: (Int) -> Unit) {
     val voiceprints by VoiceAuthenticator.voiceprints.collectAsState()
     val lastVideoResult by DeepfakeVideoAnalyzer.lastResult.collectAsState()
     val livenessHistory by LivenessProver.history.collectAsState()
@@ -125,8 +125,7 @@ private fun DashboardTab() {
                     Icon(Icons.Filled.Shield, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
                     Column(Modifier.weight(1f)) {
                         Text("Checks ready", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("Photo and video checks read where a file came from. Liveness proves a person is real and live right now. " +
-                            "Voices can't be judged by sound, so calls are checked through the carrier's caller-ID verdict instead.",
+                        Text("Even a familiar voice can be copied. Verify urgent requests on a saved number.",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -136,14 +135,14 @@ private fun DashboardTab() {
         // 4 protection cards
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ProtectionCard(Modifier.weight(1f), "Video Shield", Icons.Filled.Videocam, ShieldBlue, if (lastVideoResult != null && lastVideoResult!!.framesAnalyzed > 0) "Last: ${originShort(lastVideoResult!!.provenance.origin)}" else "No video checked yet")
-                ProtectionCard(Modifier.weight(1f), "Voice Guard", Icons.Filled.Mic, VerifiedGreen, "Caller-ID checks on calls")
+                ProtectionCard(Modifier.weight(1f).clickable(role = Role.Button) { open(1) }, "Video Shield", Icons.Filled.Videocam, ShieldBlue, if (lastVideoResult != null && lastVideoResult!!.framesAnalyzed > 0) "Last: ${originShort(lastVideoResult!!.provenance.origin)}" else "No video checked yet")
+                ProtectionCard(Modifier.weight(1f).clickable(role = Role.Button) { open(2) }, "Voice Guard", Icons.Filled.Mic, VerifiedGreen, "Messages and calls")
             }
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ProtectionCard(Modifier.weight(1f), "Image Scanner", Icons.Filled.Image, ScanPurple, "Pick a picture to check")
-                ProtectionCard(Modifier.weight(1f), "Liveness", Icons.Filled.VerifiedUser, SuspiciousOrange, "${livenessHistory.generated.size} certs created")
+                ProtectionCard(Modifier.weight(1f).clickable(role = Role.Button) { open(3) }, "Image Scanner", Icons.Filled.Image, ScanPurple, "Pick a picture to check")
+                ProtectionCard(Modifier.weight(1f).clickable(role = Role.Button) { open(4) }, "Liveness", Icons.Filled.VerifiedUser, SuspiciousOrange, "${livenessHistory.generated.size} certs created")
             }
         }
 
@@ -155,7 +154,8 @@ private fun DashboardTab() {
         if (lastVideoResult != null && lastVideoResult!!.framesAnalyzed > 0) {
             item {
                 val r = lastVideoResult!!
-                ActivityCard("Video check", r.provenance.facts.firstOrNull() ?: "Checked ${r.framesAnalyzed} frames.", originColor(r.provenance.origin), originShort(r.provenance.origin))
+                val review = ImpersonationReview.video(r)
+                ActivityCard(review.title, review.advice, ShieldBlue, "Video")
             }
         }
 
@@ -168,7 +168,7 @@ private fun DashboardTab() {
         if ((lastVideoResult == null || lastVideoResult!!.framesAnalyzed == 0) && recentVerifications.isEmpty()) {
             item {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Text("No activity yet. Use the tabs above to analyze media or create liveness certificates.", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                    Text("Choose a tab to check a file or request a live response.", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                 }
             }
         }
@@ -267,8 +267,8 @@ private fun VideoShieldTab(onLiveness: () -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text("Where did this video come from?", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("Reads the label inside the file (AI tools and phone cameras both leave one), checks the face for seams and color mismatches, looks for signs the video was saved again, and shows you the exact frames to inspect. Image and English voice models are included. A face landmark model estimates mouth and audio timing. Hints are labeled as hints, never as proof.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Check a video", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Checks frames, face changes, lip timing and up to two minutes of audio. English request checks depend on device support.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         // analyze button
@@ -307,6 +307,7 @@ private fun VideoShieldTab(onLiveness: () -> Unit) {
         // result
         if (lastResult != null && lastResult!!.framesAnalyzed > 0) {
             val r = lastResult!!
+            item { ImpersonationCard(ImpersonationReview.video(r)) }
             item { OriginCard(r.provenance, isVideo = true) }
             item { ReencodeCard(r.reencode) }
             item { FrameChecklist(r) }
@@ -347,7 +348,7 @@ internal fun CallWordsControls() {
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Listen for scam talk in a call", fontWeight = FontWeight.Bold)
-        Text("Put the call on speaker, tell the other person, and tap Start. Vigil warns you when what is said sounds like a scam. The words stay on this phone and are not saved. Some phones block other apps from hearing calls; Vigil tells you when it hears nothing.", style = MaterialTheme.typography.bodySmall)
+        Text("Put the call on speaker, tell the other person, and tap Start. ShieldLark warns you when what is said sounds like a scam. The words stay on this phone and are not saved. Some phones block other apps from hearing calls; ShieldLark tells you when it hears nothing.", style = MaterialTheme.typography.bodySmall)
         Button(onClick = {
             if (live.active) app.vigil.security.deepfake.CallWordsService.stop(ctx)
             else permission.launch(Manifest.permission.RECORD_AUDIO)
@@ -365,13 +366,67 @@ internal fun VoiceCheckControls() {
         else Toast.makeText(ctx, tr("Microphone access is required."), Toast.LENGTH_SHORT).show()
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Experimental English speech check", fontWeight = FontWeight.Bold)
-        Text("With everyone’s consent, check up to 60 seconds on speakerphone. The microphone may hear you or background sounds. Android may block call audio. Audio stays in memory. This cannot verify identity.", style = MaterialTheme.typography.bodySmall)
+        Text("Live voice and request check", fontWeight = FontWeight.Bold)
+        Text("With everyone’s consent, listen on speakerphone for up to 60 seconds. Checks speech and, where supported, English requests. Background voices may be heard. Android may block audio. Nothing is recorded to disk.", style = MaterialTheme.typography.bodySmall)
         Button(onClick = {
             if (live.active) CallAudioService.stop(ctx)
-            else permission.launch(Manifest.permission.RECORD_AUDIO)
+            else if (CallAudioService.readyForPermission(ctx)) permission.launch(Manifest.permission.RECORD_AUDIO)
         }) { Text(if (live.active) "Stop voice check" else "Start speakerphone check") }
         if (live.message.isNotBlank()) Text(live.message)
+    }
+}
+
+@Composable
+private fun ImpersonationCard(review: ImpersonationReview.Result) {
+    val ctx = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val background = when (review.level) {
+        ImpersonationReview.Level.REQUEST -> colors.errorContainer
+        ImpersonationReview.Level.REVIEW, ImpersonationReview.Level.ALTERATION -> colors.tertiaryContainer
+        else -> colors.surfaceVariant
+    }
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = background)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(review.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            review.evidence.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            if (review.limits.isNotEmpty()) Text(review.limits.joinToString(" "), style = MaterialTheme.typography.bodySmall)
+            Text(review.advice, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            OutlinedButton(onClick = {
+                // No number from an incoming call or attachment can be used as the callback target.
+                try { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts.CONTENT_URI)) }
+                catch (_: Exception) { Toast.makeText(ctx, tr("Open your contacts and use a saved number."), Toast.LENGTH_LONG).show() }
+            }) { Text("Open contacts") }
+        }
+    }
+}
+
+@Composable
+private fun VoiceMessageCheck() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<ImpersonationReview.Result?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && !busy) {
+            result = null
+            busy = true
+            scope.launch {
+                try {
+                    result = withContext(Dispatchers.Default) {
+                        ImpersonationReview.voice(AudioSpoofModel.review(ctx.applicationContext, uri, null))
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { result = ImpersonationReview.voice(VoiceEvidence(AvOutcome.NoAudio)) }
+                finally { busy = false }
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(enabled = !busy, onClick = { picker.launch("audio/*") }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (busy) "Checking on this phone…" else "Check a voice message")
+        }
+        Text("Samples up to two minutes. Checks English requests where supported.", style = MaterialTheme.typography.bodySmall)
+        result?.let { ImpersonationCard(it) }
     }
 }
 
@@ -384,27 +439,12 @@ private fun VoiceGuardTab() {
             Text("A voice can be imitated. Verify requests independently.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (app.vigil.security.edition.Edition.FULL) item { CallWordsControls() }
+        item { VoiceMessageCheck() }
         item { VoiceCheckControls() }
+        if (app.vigil.security.edition.Edition.FULL) item { CallWordsControls() }
         item {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("When call screening is enabled", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    Text("• Your carrier's caller-ID check: when it says the number shown is faked, Vigil warns you, even if it looks like a saved contact.", style = MaterialTheme.typography.bodySmall)
-                    Text("• Known scam and spam numbers, reported by Vigil users and to the FCC.", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-        item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("When a familiar voice asks for money or codes", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    Text("1. Hang up and call them back on the number you have saved.", style = MaterialTheme.typography.bodySmall)
-                    Text("2. Ask for your family safe word: one you agreed on in person, never by text.", style = MaterialTheme.typography.bodySmall)
-                    Text("3. Ask for a live check (Liveness tab): they record a short video saying a random phrase, and Vigil signs it.", style = MaterialTheme.typography.bodySmall)
-                    Text("4. Never send money, codes or gift cards because a voice told you to, even a familiar one.", style = MaterialTheme.typography.bodySmall)
-                }
-            }
+            Text("Agree on a family phrase in person. Never share it in the suspicious call or message.",
+                style = MaterialTheme.typography.bodySmall)
         }
         if (voiceprints.isNotEmpty()) item {
             Card(Modifier.fillMaxWidth()) {
@@ -487,6 +527,7 @@ private fun ImageScannerTab(onLiveness: () -> Unit) {
 
         if (result != null) {
             val r = result!!
+            item { ImpersonationCard(ImpersonationReview.image(r)) }
             item { OriginCard(r.provenance, isVideo = false) }
             item { GlitchChecklist(isVideo = false, moments = emptyList()) }
             item {
@@ -539,9 +580,9 @@ private fun OriginCard(report: MediaProvenance.Report, isVideo: Boolean) {
     }
     val meaning = when (report.origin) {
         MediaProvenance.Origin.AI_LABELED -> "The file contains an AI-related label or text. It is not authenticated and does not prove this $thing was generated or manipulated."
-        MediaProvenance.Origin.CAMERA -> "A good sign, not proof. AI tools and most editors don't write camera details, but someone determined can copy them onto a fake."
-        MediaProvenance.Origin.EDITED -> "Something was changed after it was taken. Vigil can't see what was changed."
-        MediaProvenance.Origin.UNKNOWN -> "There is no label and no camera information. That is normal for anything sent through a messaging app, social media or a screenshot. It is also what a fake looks like once its label is removed, so don't read this as real or as fake."
+        MediaProvenance.Origin.CAMERA -> "Camera details can be copied. They do not prove authenticity."
+        MediaProvenance.Origin.EDITED -> "Something was changed after it was taken. ShieldLark can't see what was changed."
+        MediaProvenance.Origin.UNKNOWN -> "Missing labels are common after sharing. They cannot prove authenticity."
     }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.1f))) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -552,8 +593,9 @@ private fun OriginCard(report: MediaProvenance.Report, isVideo: Boolean) {
             }
             Text(meaning, style = MaterialTheme.typography.bodyMedium)
             if (report.facts.isNotEmpty()) {
-                Text("What the file says", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                report.facts.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                var expanded by remember(report) { mutableStateOf(false) }
+                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Hide file details" else "Show file details") }
+                if (expanded) report.facts.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
             }
         }
     }
@@ -564,10 +606,10 @@ private fun OriginCard(report: MediaProvenance.Report, isVideo: Boolean) {
 private fun GlitchChecklist(isVideo: Boolean, moments: List<Long>) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Look for these yourself", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("Review checklist", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             if (isVideo && moments.isNotEmpty()) {
                 val times = moments.joinToString(", ") { "%d:%02d".format(it / 60000, (it / 1000) % 60) }
-                Text("Pause near $times and look closely at the face edges. Vigil's checks found something odd there.", style = MaterialTheme.typography.bodyMedium)
+                Text("Pause near $times and look closely at the face edges. ShieldLark's checks found something odd there.", style = MaterialTheme.typography.bodyMedium)
             }
             val items = buildList {
                 add("Edges of the face: a blurry, shimmering or color-shifted line at the jaw, hairline or ears")
@@ -580,7 +622,7 @@ private fun GlitchChecklist(isVideo: Boolean, moments: List<Long>) {
                 }
             }
             items.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-            Text("A clean look proves nothing. When the stakes are high, check by calling the person on a number you already know.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Edits can go undetected. For important requests, call back on a number you know.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -645,8 +687,8 @@ private fun FrameChecklist(r: DeepfakeVideoAnalyzer.AnalysisResult) {
                 Column(Modifier.padding(top = 12.dp)) {
                     Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (flagged == true) Text("Vigil flagged ${shots.size} of ${r.shots.size} frames here:", style = MaterialTheme.typography.labelMedium, color = SuspiciousOrange)
-                    else if (flagged == false) Text("Nothing flagged. Look anyway: a clean result proves nothing.", style = MaterialTheme.typography.labelSmall)
+                    if (flagged == true) Text("ShieldLark flagged ${shots.size} of ${r.shots.size} frames here:", style = MaterialTheme.typography.labelMedium, color = SuspiciousOrange)
+                    else if (flagged == false) Text("No flags. Review the frames for missed edits.", style = MaterialTheme.typography.labelSmall)
                     else if (shots.isNotEmpty()) Text("Good frames to pause near:", style = MaterialTheme.typography.labelMedium)
                 }
             }
@@ -658,11 +700,11 @@ private fun FrameChecklist(r: DeepfakeVideoAnalyzer.AnalysisResult) {
 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Look for these yourself", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("Review checklist", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             if (r.shots.isEmpty()) {
-                Text("No face was found in the sampled frames, so there are no frames to point at. Watch the video and use the list below.", style = MaterialTheme.typography.bodySmall)
+                Text("No face detected in sampled frames. Review the video using the checklist.", style = MaterialTheme.typography.bodySmall)
             } else {
-                Text("Pause your video at each time shown and look at the face. Tap a picture to enlarge it. Tick each item when you've looked.", style = MaterialTheme.typography.bodySmall)
+                Text("Pause at each time shown. Tap a frame to enlarge it, then check off each item.", style = MaterialTheme.typography.bodySmall)
             }
             DeepfakeVideoAnalyzer.Glitch.values().forEach { g ->
                 val hits = r.shotsWith(g)
@@ -674,7 +716,7 @@ private fun FrameChecklist(r: DeepfakeVideoAnalyzer.AnalysisResult) {
             Item("hands", "Hands, glasses, jewelry and text", "Warped fingers, melting earrings, glasses that merge into the face, garbled letters.", emptyList(), null)
             Item("light", "Light and shadows", "A face lit from a different side than the rest of the scene, or shadows that don't follow the head.", spread, null)
             Item("lips", "Lips against sound", "Mouth shapes that don't match the words, especially on 'm', 'b', 'p' (lips must close) and 'f', 'v'.", emptyList(), null)
-            Text("A clean look proves nothing. When the stakes are high, check by calling the person on a number you already know.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Edits can go undetected. For important requests, call back on a number you know.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 
@@ -698,15 +740,14 @@ private fun FrameChecklist(r: DeepfakeVideoAnalyzer.AnalysisResult) {
 @Composable
 private fun AvModelsCard(r: DeepfakeVideoAnalyzer.AnalysisResult, onAddLipSync: () -> Unit, onAddVoice: () -> Unit) {
     @Composable
-    fun Row2(title: String, what: String, outcome: AvOutcome, addLabel: String, onAdd: () -> Unit) {
+    fun Row2(title: String, outcome: AvOutcome, addLabel: String, onAdd: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             when (outcome) {
                 is AvOutcome.Done -> {
-                    val pct = (outcome.mean * 100).toInt()
-                    val bad = outcome.windows.count { it.fakeProb >= 0.5f }
-                    Text("$pct% average model score for whether $what ($bad of ${outcome.windows.size} stretches above the midpoint). A probability from a trained model, not proof.", style = MaterialTheme.typography.bodySmall)
-                    if (outcome.worstMs.isNotEmpty()) Text("Pause near ${outcome.worstMs.joinToString(", ") { fmtTime(it) }}.", style = MaterialTheme.typography.bodySmall, color = SuspiciousOrange)
+                    val hits = outcome.windows.filter { it.fakeProb in 0.9f..1f }
+                    Text("Samples checked · ${outcome.windows.size}", style = MaterialTheme.typography.bodySmall)
+                    if (hits.isNotEmpty()) Text("Review near ${hits.take(4).joinToString(", ") { fmtTime(it.timeMs) }}.", style = MaterialTheme.typography.bodySmall, color = SuspiciousOrange)
                 }
                 is AvOutcome.Timing -> {
                     val lag = outcome.delayMs
@@ -732,8 +773,8 @@ private fun AvModelsCard(r: DeepfakeVideoAnalyzer.AnalysisResult, onAddLipSync: 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Lip-sync and sound checks", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Row2("Do the lips match the sound?", "the mouth and the sound don't belong together", r.lipSync, "Add lip-sync model", onAddLipSync)
-            Row2("Is the voice synthetic?", "the voice is synthetic", r.audioCheck, "Add voice model", onAddVoice)
+            Row2("Do the lips match the sound?", r.lipSync, "Add lip-sync model", onAddLipSync)
+            Row2("Is the voice synthetic?", r.audioCheck, "Add voice model", onAddVoice)
             OutlinedButton(onClick = onAddVoice) { Text("Import voice model or settings") }
             Text("Checks run on this phone. Only import compatible models and settings from trusted sources.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -746,7 +787,7 @@ private fun VerifyPersonCard(isVideo: Boolean, onLiveness: () -> Unit) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("A person appears in this $thing", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Text("If it is being used to ask you for money, codes or a favor, don't decide from the $thing. Call the person on a number you already have, or ask them for a live check that a recording can't pass.", style = MaterialTheme.typography.bodySmall)
+            Text("Ask for a fresh response. A live challenge alone cannot establish who they are.", style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = onLiveness) { Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Open live check") }
         }
     }
@@ -758,7 +799,7 @@ private fun HowOriginCheckWorks() {
         Column(Modifier.padding(16.dp)) {
             Text("How this check works", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
-            Text("Many AI tools, such as ChatGPT, Adobe Firefly and Stable Diffusion apps, write a label into what they make, and cameras write their own details. Vigil reads those. Labels are unverified. The Images tab also supports local pixel comparison against an original, but neither method proves AI authorship.", style = MaterialTheme.typography.bodySmall)
+            Text("Camera and AI labels can be missing or misleading. Compare the original in Images. Neither labels nor pixel differences prove AI use.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -874,7 +915,7 @@ private fun LivenessTab() {
         }
     }
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) launchCapture() else createError = "Camera permission is needed to record the proof video."
+        if (granted) launchCapture() else createError = "Allow camera access to record the challenge."
     }
 
     val qrScan = rememberLauncherForActivityResult(ScanContract()) { res ->
@@ -887,8 +928,8 @@ private fun LivenessTab() {
 
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text("Proof of Humanity", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("Sign a short video of yourself saying a random phrase", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Live video challenge", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Record and sign a random phrase. A signature alone cannot verify identity.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         item {
@@ -903,7 +944,7 @@ private fun LivenessTab() {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))) {
                     Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         if (challenge == null) {
-                            Text("Generate a phrase, then record yourself saying it. Vigil hashes the video, checks the frame for a live face, and signs the result with this device's key.", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                            Text("Generate a phrase, then record yourself saying it. ShieldLark hashes the video, checks the frame for a live face, and signs the result with this device's key.", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                             Spacer(Modifier.height(16.dp))
                             Button(onClick = { challenge = LivenessProver.generateChallenge(); createError = null; createdJson = null; createdQr = null; createdQrText = null }, enabled = !busy) {
                                 Icon(Icons.Filled.Casino, contentDescription = null)
@@ -943,7 +984,7 @@ private fun LivenessTab() {
                 item { Text(msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             }
             item {
-                Text("Vigil does not transcribe your speech. It proves who made the recording and when; the person you send it to should watch the video and confirm you said the phrase.",
+                Text("ShieldLark does not transcribe speech. Ask the recipient to watch the video and check the phrase. The signature cannot identify the speaker.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
@@ -963,12 +1004,12 @@ private fun LivenessTab() {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 OutlinedButton(onClick = {
                                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("Vigil liveness certificate", json))
+                                    cm.setPrimaryClip(ClipData.newPlainText("ShieldLark liveness certificate", json))
                                     Toast.makeText(ctx, tr("Certificate copied"), Toast.LENGTH_SHORT).show()
                                 }) { Text("Copy") }
                                 OutlinedButton(onClick = {
                                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                                        .putExtra(Intent.EXTRA_SUBJECT, "Vigil liveness certificate")
+                                        .putExtra(Intent.EXTRA_SUBJECT, "ShieldLark liveness certificate")
                                         .putExtra(Intent.EXTRA_TEXT, createdQrText ?: json)
                                     try { ctx.startActivity(Intent.createChooser(send, tr("Share certificate")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                                     catch (_: Exception) { Toast.makeText(ctx, tr("Nothing can handle sharing"), Toast.LENGTH_SHORT).show() }
@@ -997,7 +1038,7 @@ private fun LivenessTab() {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(onClick = {
                         try {
-                            qrScan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Scan a Vigil certificate").setBeepEnabled(false).setOrientationLocked(false))
+                            qrScan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Scan a ShieldLark certificate").setBeepEnabled(false).setOrientationLocked(false))
                         } catch (e: Exception) { verifyError = "QR scanner unavailable: ${e.message}" }
                     }) { Icon(Icons.Filled.QrCodeScanner, contentDescription = null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Scan QR") }
                     OutlinedButton(onClick = {
@@ -1020,7 +1061,7 @@ private fun LivenessTab() {
                                 if (text.startsWith("VIGIL-LIVE:")) LivenessProver.parseFromQr(text) else LivenessProver.parseCertificate(text)
                             }
                             if (cert == null) {
-                                verifyError = "That is not a valid Vigil certificate."
+                                verifyError = "That is not a valid ShieldLark certificate."
                             } else {
                                 val bytes = if (vUri != null) withContext(Dispatchers.IO) { readCapped(ctx, vUri) } else null
                                 verifyResult = withContext(Dispatchers.Default) { LivenessProver.verifyCertificate(cert, bytes, null) }

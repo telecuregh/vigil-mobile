@@ -86,7 +86,7 @@ fun GuardianScreen(onBack: () -> Unit = {}) {
                 working.isEmpty() -> Text("Nothing is running yet. Turn on the protections you want on the Protect tab.", style = MaterialTheme.typography.bodyMedium)
                 else -> working.forEach { Bullet(it.protection.label) }
             }
-            Text("If one of these stops, Vigil tells you once. Vigil can't tell you if it is force-stopped or removed.",
+            Text("If one of these stops, ShieldLark tells you once. ShieldLark can't tell you if it is force-stopped or removed.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         CallStoryCard(tick) { tick++ }
@@ -134,13 +134,13 @@ private fun CallStoryCard(tick: Int, refresh: () -> Unit) {
         Row(modifier = Modifier.toggleRow(on) { v -> gate.change(GateItem.CALL_STORY, v) { on = it; CallStoryWatch.on = it } }, verticalAlignment = Alignment.CenterVertically) {
             Text(when (missing) {
                 CallStoryWatch.Missing.OFF -> "Switched off"
-                CallStoryWatch.Missing.PHONE -> "Not working: Vigil needs the Phone, Call logs and Contacts permissions to know when a stranger calls"
-                CallStoryWatch.Missing.LOCATION -> "Watching. Allow location all the time and Vigil also notices when a caller gets you to leave home."
+                CallStoryWatch.Missing.PHONE -> "Not working: ShieldLark needs the Phone, Call logs and Contacts permissions to know when a stranger calls"
+                CallStoryWatch.Missing.LOCATION -> "Watching. Allow location all the time and ShieldLark also notices when a caller gets you to leave home."
                 CallStoryWatch.Missing.NONE -> "Watching"
             }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             Switch(checked = on, onCheckedChange = null)
         }
-        Text("When someone who is not in your contacts calls, Vigil watches what comes with it: how long you talk, whether you leave home on the line, gift cards, codes, cash, crypto and payments. When these line up like a real scam, it warns you. Your location and this list stay on this phone and are forgotten after a day.",
+        Text("When someone who is not in your contacts calls, ShieldLark watches what comes with it: how long you talk, whether you leave home on the line, gift cards, codes, cash, crypto and payments. When these line up like a real scam, it warns you. Your location and this list stay on this phone and are forgotten after a day.",
             style = MaterialTheme.typography.bodySmall)
         chains.forEach { c ->
             Text(c.title, fontWeight = FontWeight.SemiBold)
@@ -175,7 +175,7 @@ private fun BankPauseCard(tick: Int, refresh: () -> Unit) {
             Text(BankPause.missingText(missing), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             Switch(checked = on, onCheckedChange = null)
         }
-        Text("When you open a bank, payment or crypto app during a call from a number you haven't saved, Vigil shows one pause screen first. It never appears on calls with your contacts, and you can always continue. It covers phone calls, not calls inside apps like WhatsApp.",
+        Text("When you open a bank, payment or crypto app during a call from a number you haven't saved, ShieldLark shows one pause screen first. It never appears on calls with your contacts, and you can always continue. It covers phone calls, not calls inside apps like WhatsApp.",
             style = MaterialTheme.typography.bodySmall)
         when (missing) {
             BankPause.Missing.SCREEN_ACCESS -> Button({ app.vigil.security.core.A11y.open(ctx) }) { Text("Open Accessibility") }
@@ -183,7 +183,7 @@ private fun BankPauseCard(tick: Int, refresh: () -> Unit) {
                 Button({ ask.launch(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS)) }) { Text("Allow") }
             else -> Unit
         }
-        if (on && !canHangUp) OutlinedButton({ ask.launch(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS)) }) { Text("Let Vigil's Hang up button end the call") }
+        if (on && !canHangUp) OutlinedButton({ ask.launch(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS)) }) { Text("Let ShieldLark's Hang up button end the call") }
     }
 }
 
@@ -199,7 +199,7 @@ fun FamilyNoticeCard() {
             Text(if (!sharing) "Turn on Caregiver sharing first" else if (on) "On" else "Off", Modifier.weight(1f), fontWeight = FontWeight.Medium)
             Switch(checked = on && sharing, onCheckedChange = null, enabled = sharing)
         }
-        Text("If call, text, chat or screen protection or Vigil's alerts are turned off on this phone, your family gets a short notice saying which one, and whether you were on a call. Nothing else is sent. Only you can turn this on.",
+        Text("If call, text, chat or screen protection or ShieldLark's alerts are turned off on this phone, your family gets a short notice saying which one, and whether you were on a call. Nothing else is sent. Only you can turn this on.",
             style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -211,9 +211,9 @@ private fun AdvancedProtectionCard(tick: Int) {
     if (on != true) return
     val gone = remember(tick) { AdvancedProtection.affected(ctx) }
     SectionCard("Android's Advanced Protection is on") {
-        if (gone.isEmpty()) Text("It protects this phone well, and it does not switch off anything in Vigil.", style = MaterialTheme.typography.bodyMedium)
+        if (gone.isEmpty()) Text("It protects this phone well, and it does not switch off anything in ShieldLark.", style = MaterialTheme.typography.bodyMedium)
         else {
-            Text("It is a strong setting and worth keeping. These parts of Vigil don't work while it is on:", style = MaterialTheme.typography.bodyMedium)
+            Text("It is a strong setting and worth keeping. These parts of ShieldLark don't work while it is on:", style = MaterialTheme.typography.bodyMedium)
             gone.forEach { Bullet("${it.name}. ${it.instead}") }
         }
         Text(AdvancedRules.STILL_WORKS, style = MaterialTheme.typography.bodySmall)

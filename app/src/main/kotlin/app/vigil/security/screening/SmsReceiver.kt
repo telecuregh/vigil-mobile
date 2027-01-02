@@ -25,13 +25,12 @@ class SmsReceiver : BroadcastReceiver() {
         if (msgs.any { it.timestampMillis > 0L && it.timestampMillis < app.vigil.security.core.NewMessages.since(null, now) }) return
         val body = msgs.joinToString("") { it.messageBody ?: "" }
         val sender = msgs.firstOrNull()?.displayOriginatingAddress ?: ""
-        // The texting app shows this same text as a notification: mark it so it is screened (and counted) once, here.
-        app.vigil.security.core.ScreenDedup.mark(body)
+        val arrival = android.os.SystemClock.elapsedRealtime()
         val pending = goAsync()
         val appCtx = context.applicationContext
         Thread {
             try {
-                MessageScreener.screen(appCtx, "SMS", sender, body)
+                MessageScreener.screen(appCtx, "SMS", sender, body, elapsed = arrival)
                 val sent = msgs.firstOrNull()?.timestampMillis?.takeIf { it > 0L }
                 app.vigil.security.ai.Subscriptions.observe(appCtx, body, "SMS",
                     sent?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }, sender)
@@ -59,7 +58,7 @@ class SmsReceiver : BroadcastReceiver() {
  * 3. From a saved contact, a bare request a real friend could send ("send me the code for the gate", twenty dollars back) is
  *    left alone or only listed. What a stolen account asks for (gift card numbers, a code for a bank or a messenger, crypto,
  *    money in secret or in a hurry) and proof no real person sends (a fake IRS demand, a phishing link) still alert.
- * 4. A scam split over several texts from one sender is read together (kept in memory for 10 minutes only).
+ * 4. An earlier setup can explain a new request in the same conversation. Only categories are cached.
  * 5. Confidence-gated alerting: only alert on HIGH confidence verdicts
  */
 object MessageScreener {
@@ -88,27 +87,7 @@ object MessageScreener {
         if (fromContact && !forced && ScamReasoner.personalOnly(proofIds) && (!chat || proofIds.all { it in SMALL }) && !app.vigil.security.ml.Household.hijacked(text)) Severity.MEDIUM else null
     private val SMALL = setOf("code", "reversal", "secret")
 
-    private const val WINDOW_MS = 10 * 60_000L
-    private class Recent(val at: Long, val body: String, val alerted: Boolean)
-    private val recent = object : LinkedHashMap<String, ArrayDeque<Recent>>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ArrayDeque<Recent>>?) = size > 100
-    }
-
-    private fun earlier(sender: String, now: Long): List<Recent> = synchronized(recent) {
-        if (sender.isBlank()) return emptyList()
-        val q = recent[sender] ?: return emptyList()
-        while (q.isNotEmpty() && now - q.first().at > WINDOW_MS) q.removeFirst()
-        q.toList()
-    }
-
-    private fun remember(sender: String, r: Recent) {
-        if (sender.isBlank()) return
-        synchronized(recent) {
-            val q = recent.getOrPut(sender) { ArrayDeque() }
-            q.addLast(r)
-            while (q.size > 4) q.removeFirst()
-        }
-    }
+    private val conversations = ConversationWindow()
 
     /**
      * Screen an incoming message.
@@ -122,15 +101,20 @@ object MessageScreener {
      *                         for high-frequency apps (group chats).
      */
     fun screen(ctx: Context, channel: String, sender: String, body: String, minAlertSeverity: Severity = Severity.MEDIUM,
-               /** The second look, after its links were looked up ([LinkFollowUp]). */
-               followed: Boolean = false,
-               /** What Android says about who wrote it in a chat app ([NoticePreview.identities]). The name alone is not proof. */
-               ids: List<String> = emptyList(), originPackage: String = "") {
+               ids: List<String> = emptyList(), originPackage: String = "", thread: String = "", group: Boolean = false,
+               elapsed: Long = android.os.SystemClock.elapsedRealtime()) {
         if (NoticePreview.placeholder(body)) return
+        val step = conversations.arrive(channel, originPackage, sender, ids, thread, group, body, elapsed)
+        val scope = if (channel == "SMS") "" else app.vigil.security.core.AlertDedup.conversation(originPackage, thread, ids, group)
+        assess(ctx, channel, sender, body, minAlertSeverity, ids, originPackage, step, scope, followed = false)
+    }
+
+    private fun assess(ctx: Context, channel: String, sender: String, body: String, minAlertSeverity: Severity,
+                       ids: List<String>, originPackage: String, step: app.vigil.security.ml.Proof?, scope: String, followed: Boolean) {
         val now = System.currentTimeMillis()
         val kind = if (channel == "SMS") EventKind.SMS else EventKind.MESSAGE
         if (channel == "SMS" && !followed) runCatching { app.vigil.security.guardian.CallStoryWatch.onWords(ctx, body) }
-        if (!followed && CodeFlood.isCode(body)) runCatching { CodeFlood.seen(ctx, body, sender) }
+        if (!followed && CodeFlood.isCode(body)) runCatching { CodeFlood.seen(ctx, body, sender, "$channel\u0000$scope\u0000$sender") }
 
         // --- Stage 1: Sender intelligence (number + name / alpha ID) ---
         val numberV = if (channel == "SMS") NumberIntel.assess(ctx, sender) else null
@@ -152,16 +136,13 @@ object MessageScreener {
         val stranger = !fromContact && sender.count { it.isDigit() } >= 10 && sender.none { it.isLetter() }
         // A call from a scammer, then a text: what just happened on this phone counts too.
         val before = if (vouched) "" else Recently.trouble(now, sender)
-        var v = ScamAnalyzer.analyze(ctx, body, wordingAt = at, stranger = stranger, around = before.isNotEmpty(), contact = fromContact)
-        var detail = body
-        // "I am from IRS" then "you owe $1500" as two texts: read the sender's recent texts together.
-        val historyKey = if (sender.isBlank()) "" else "${originPackage.ifBlank { channel }}\u0000$sender"
-        val prior = earlier(historyKey, now)
-        if (v.evidence.isEmpty() && prior.isNotEmpty() && prior.none { it.alerted }) {
-            val joined = (prior.map { it.body } + body).joinToString("\n")
-            val jv = ScamAnalyzer.analyze(ctx, joined, wordingAt = at, stranger = stranger, around = before.isNotEmpty(), contact = fromContact)
-            if (jv.evidence.isNotEmpty()) { v = jv; detail = joined }
+        val feedback = app.vigil.security.core.Feedback.override(sender, body)
+        if (!followed && !vouched && feedback != 0) {
+            app.vigil.security.email.DomainAge.before(ctx, app.vigil.security.email.DomainAge.hosts(body))
         }
+        val single = ScamAnalyzer.analyze(ctx, body, wordingAt = at, stranger = stranger, around = before.isNotEmpty(), contact = fromContact)
+        val v = ConversationWindow.apply(single, step)
+        val contextual = v.verdictStage == "conversation"
         // Category classification + detection history (Scam Intelligence screen); never allowed to break screening
         if (!followed) app.vigil.security.scamintel.ScamIntelligence.observe(sender, body)
         if (v.severity >= Severity.HIGH && v.evidence.isNotEmpty() && !vouched) runCatching { app.vigil.security.guardian.CallStoryWatch.note(ctx, app.vigil.security.guardian.Sign.SCAM_MESSAGE) }
@@ -173,7 +154,7 @@ object MessageScreener {
         var forced = false // user said "scam", enterprise block list, or a number reported as a scammer
 
         // Apply user feedback overrides
-        val userSaid = app.vigil.security.core.Feedback.override(sender, body)?.takeUnless {
+        val userSaid = feedback?.takeUnless {
             it == 0 && (v.overridesSender || v.urls.any { u -> u.severity >= Severity.MEDIUM } ||
                 v.proofs.any { p -> p.strong && p.id != app.vigil.security.ml.ScamAnalyzer.WORDING })
         }
@@ -184,7 +165,7 @@ object MessageScreener {
 
         // Trusted payees: "my number changed" / "pay somewhere new" get a call-back check. Runs after the person's own
         // "not a scam" mark is known, so a sender they cleared is left alone. It never throws.
-        if (!followed) app.vigil.security.payment.PaymentGuard.screen(ctx, channel, sender, body, fromContact, userSaid)
+        if (!followed) app.vigil.security.payment.PaymentGuard.screen(ctx, channel, sender, body, fromContact, userSaid, scope)
 
         // Enterprise blocklist
         if (app.vigil.security.enterprise.EnterpriseClient.isBlockedSender(sender) ||
@@ -224,7 +205,7 @@ object MessageScreener {
         // --- Knowledge pack wording patterns. They can raise attention, never lower it, and never alert alone:
         // a pattern by itself only lists the message to check; it takes an "alert" pattern plus proof from the rules
         // (or a forced sender) to alert. A message the person marked safe is left alone.
-        val pack = runCatching { app.vigil.security.knowledge.KnowledgeHub.matchMessage(detail) }
+        val pack = runCatching { app.vigil.security.knowledge.KnowledgeHub.matchMessage(body) }
             .getOrDefault(app.vigil.security.knowledge.PatternMatch.NONE)
         val packLevel = if (userSaid == 0) PackVerdict.Level.NONE
             else PackVerdict.level(pack, otherSignal = provenWithoutPack(v.severity, forced))
@@ -232,7 +213,7 @@ object MessageScreener {
             ?.let { "Matches a newly reported scam wording: ${it.label}" }
         // A saved contact asking for a small favor may really be them: list it to check, don't sound the alarm. Not for what a
         // stolen account asks for. This is the last word on the rating, so a pack pattern can't turn it back into an alarm.
-        val cap = contactCap(fromContact, forced, v.proofIds, detail, chat = channel != "SMS")
+        val cap = contactCap(fromContact, forced, v.proofIds, body, chat = channel != "SMS")
         joinPack(packLevel, sev, confidence, cap).let { (s, c) -> sev = s; confidence = c }
 
         // --- Stage 4: Confidence-gated alerting ---
@@ -249,24 +230,27 @@ object MessageScreener {
 
         // --- Stage 4b: nothing to alert about yet, and there is a link nobody looked behind: a short link, or a site Vigil does not know.
         if (!followed && !shouldAlert && !forced && userSaid != 0 && !vouched && LinkFollowUp.needed(body)) {
-            Thread { runCatching { LinkFollowUp.look(ctx, body); screen(ctx, channel, sender, body, minAlertSeverity, followed = true, ids = ids, originPackage = originPackage) }.onFailure { app.vigil.security.core.CrashReporter.recordCaught("SmsReceiver.followed", it) } }.start()
+            Thread { runCatching { LinkFollowUp.look(ctx, body); assess(ctx, channel, sender, body, minAlertSeverity, ids, originPackage, step, scope, followed = true) }.onFailure { app.vigil.security.core.CrashReporter.recordCaught("SmsReceiver.followed", it) } }.start()
             return
         }
 
         // --- Stage 5: Vigil's AI reads what the rules didn't flag, however it's worded, spelled or in whatever language.
         // It runs on its own thread (the on-device AI takes a few seconds) and alerts only when it can quote the scam
         // words that are really in the message (see ScamJudge). Messages the person marked safe are left alone.
-        if (threshold == Severity.HIGH && !shouldAlert && !forced && userSaid != 0 && AiScamCheck.available(ctx) && AiScamCheck.worth(ctx, detail, fromContact)) {
-            remember(historyKey, Recent(now, body, false))
-            AiScamCheck.later {
+        val extraReview = contextual || result.lookTwice || app.vigil.security.ai.VigilAutoReview.needsLocalRead(result.proofs)
+        if (threshold == Severity.HIGH && !shouldAlert && !forced && userSaid != 0 && AiScamCheck.available(ctx) &&
+            (AiScamCheck.worth(ctx, body, fromContact) || extraReview && app.vigil.security.ai.LocalLlm.canJudge(ctx))) {
+            AiScamCheck.later(urgent = extraReview || sev >= Severity.MEDIUM) {
                 val ruleSays = if (sev >= Severity.MEDIUM && result.evidence.isNotEmpty()) "suspicious" else "safe"
-                val ai = AiScamCheck.ask(ctx, detail, channel, fromContact, ruleSays)?.let { ScamJudge.decide(it.verdict, detail, fromContact).copy(unread = it.unread) }
-                report(ctx, kind, channel, sender, fromContact, detail, result, sev, tags, false, ai, body, prior.any { it.body != body })
+                val ai = AiScamCheck.ask(ctx, body, channel, fromContact, ruleSays, phoneOnly = extraReview,
+                    facts = ConversationWindow.facts(result))?.let {
+                    ScamJudge.decide(it.verdict, body, fromContact).copy(unread = it.unread)
+                }
+                report(ctx, kind, channel, sender, fromContact, body, result, sev, tags, false, ai, scope)
             }
             return
         }
-        val alerted = report(ctx, kind, channel, sender, fromContact, detail, result, sev, tags, shouldAlert, null, body, prior.any { it.body != body })
-        remember(historyKey, Recent(now, body, alerted))
+        report(ctx, kind, channel, sender, fromContact, body, result, sev, tags, shouldAlert, null, scope)
     }
 
     /**
@@ -275,7 +259,7 @@ object MessageScreener {
      * (a trusted-payee call-back check, say) there is no second notification, but the record is the same as without it.
      */
     internal fun report(ctx: Context, kind: EventKind, channel: String, sender: String, fromContact: Boolean, detail: String,
-                        v: TextVerdict, sev: Severity, tags: List<String>, rulesAlert: Boolean, ai: ScamJudge.Decision?, current: String = detail, recent: Boolean = false): Boolean {
+                        v: TextVerdict, sev: Severity, tags: List<String>, rulesAlert: Boolean, ai: ScamJudge.Decision?, scope: String = ""): Boolean {
         val aiAlert = ai?.outcome == ScamJudge.Outcome.ALERT
         val flagged = rulesAlert || aiAlert
         val who = sender.ifBlank { "unknown" }
@@ -283,23 +267,22 @@ object MessageScreener {
             val said = v.proofs.map { it.text }.toSet()
             val file = app.vigil.security.proof.Proofs.message(ctx, detail, v, sender, fromContact, v.evidence.filter { it !in said }, if (ai != null && ai.outcome != ScamJudge.Outcome.NONE) ai.evidence else "",
                 before = Recently.trouble(e.ts, sender, e.id), note = if (channel == "SMS") "" else "Read from the notification. The app may have cut a long message short there.")
-            val request = app.vigil.security.email.MailIntent.read(detail, sms = true)
+            val request = app.vigil.security.email.MailIntent.read(detail, sms = true, cue = v.intent)
             val context = buildList {
-                if (recent && request.verify.isNotBlank()) {
-                    val note = if (current != detail) "Vigil read this with earlier messages under the same sender label in the past ten minutes."
-                        else "Another message used this sender label in the past ten minutes."
-                    add(app.vigil.security.proof.Row("Recent conversation", "$note This does not confirm identity."))
+                if (v.verdictStage == "conversation") {
+                    add(app.vigil.security.proof.Row("Recent conversation", "Related requests appeared within ten minutes. This does not confirm identity."))
                 }
+                addAll(file.smsContext)
                 addAll(request.rows())
             }
             file.copy(smsContext = context)
         }
         if (flagged) {
             val level = if (rulesAlert) sev else Severity.HIGH
-            val e = EventLog.add(kind, level, "$channel flagged: ${if (rulesAlert) v.summary else "scam found by Vigil's AI"}", detail.take(500), sender, v.score,
-                if (rulesAlert) tags else tags + "ai" + ai!!.tags)
+            val e = EventLog.add(kind, level, "$channel flagged: ${if (rulesAlert) v.summary else "AI suggests a review"}", detail.take(500), sender, v.score,
+                if (rulesAlert) tags else tags + "ai" + ai!!.tags, app.vigil.security.proof.Proofs.messageBasis(v, !rulesAlert))
             keep(e)
-            if (app.vigil.security.core.AlertDedup.first(detail)) Notifier.alert(ctx,
+            if (app.vigil.security.core.AlertDedup.firstMessage(channel, sender, detail, scope)) Notifier.alert(ctx,
                 if (fromContact) "Suspicious $channel from your contact $who" else "Suspicious $channel from $who",
                 (if (rulesAlert) app.vigil.security.proof.Proofs.short(detail, v.evidence, v.urls).ifBlank { v.summary } else ai!!.evidence) +
                     (app.vigil.security.incident.NextRisk.path(tags)?.let { " " + app.vigil.security.i18n.tr(it.watch) } ?: "") +
@@ -323,6 +306,8 @@ object MessageScreener {
                 },
                 v.summary, sender, v.score, (if (aiCheck) tags + "ai" + ai!!.tags else tags) + (if (twice) listOf(ScamAnalyzer.TAG_TWICE) else if (partly) listOf(ScamAnalyzer.TAG_PART) else emptyList())))
         }
+        // Only a completed primary check may claim the notification fallback.
+        if (channel == "SMS") app.vigil.security.core.ScreenDedup.screenedSms(sender, detail)
         return flagged
     }
 }

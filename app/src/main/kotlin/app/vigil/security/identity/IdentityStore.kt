@@ -68,7 +68,7 @@ enum class BrokerRemovalStatus(val label: String) {
     NOT_STARTED("Not started"),
     REQUESTED("Submitted by you"),
     PENDING("Waiting on broker"),
-    CONFIRMED("Verified removed"),
+    CONFIRMED("Marked removed by you"),
     FAILED("Rejected / failed"),
     REAPPEARED("Re-listed")
 }
@@ -271,9 +271,9 @@ object IdentityStore {
     @Synchronized
     fun updateBrokerStatus(brokerId: String, status: BrokerRemovalStatus, notes: String = "") {
         val existing = doc.brokerRemovals[brokerId] ?: BrokerRemovalRecord(brokerId)
-        val updated = existing.copy(
+        val updated = if (status == BrokerRemovalStatus.NOT_STARTED) BrokerRemovalRecord(brokerId) else existing.copy(
             status = status,
-            requestedAt = if (status == BrokerRemovalStatus.REQUESTED && existing.requestedAt == 0L) System.currentTimeMillis() else existing.requestedAt,
+            requestedAt = if (status == BrokerRemovalStatus.REQUESTED) System.currentTimeMillis() else existing.requestedAt,
             confirmedAt = if (status == BrokerRemovalStatus.CONFIRMED) System.currentTimeMillis() else existing.confirmedAt,
             lastChecked = System.currentTimeMillis(),
             notes = notes.ifBlank { existing.notes }
@@ -354,7 +354,7 @@ object IdentityStore {
 
     fun exportReport(): String {
         val sb = StringBuilder()
-        sb.appendLine("═══ Vigil Identity Protection Report ═══")
+        sb.appendLine("═══ ShieldLark Identity Protection Report ═══")
         sb.appendLine("Generated: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())}")
         sb.appendLine("Health Score: ${healthScore()}/100")
         sb.appendLine()

@@ -1,5 +1,10 @@
 package app.vigil.security.agent
 
+import app.vigil.security.traffic.Outbound
+import app.vigil.security.traffic.observedStatus
+
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import app.vigil.security.BuildConfig
 import app.vigil.security.agent.AgentText.t
@@ -27,19 +32,19 @@ object Brain {
             val url = URL(EnterpriseClient.baseUrl() + path)
             // What is on the screen never travels unencrypted.
             require(url.protocol == "https") { "not https" }
-            val c = url.openConnection() as HttpURLConnection
+            val c = url.openObservedConnection("Assistant planning") as HttpURLConnection
             try {
                 c.requestMethod = "POST"; c.connectTimeout = 10_000; c.readTimeout = 100_000; c.doOutput = true
                 c.instanceFollowRedirects = false
                 c.setRequestProperty("Content-Type", "application/json")
-                c.setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}")
+                c.setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}")
                 EnterpriseClient.authHeaders(ctx).forEach { (k, v) -> c.setRequestProperty(k, v) }
                 c.outputStream.use { it.write(body.toByteArray()) }
-                val code = c.responseCode
+                val code = c.observedStatus(if (path.endsWith("/step")) Outbound.SCREEN else Outbound.CHAT)
                 if (code != 200) {
                     problem = when (code) {
                         401, 402 -> t("The advanced brain needs a paid plan that is active on this phone.")
-                        404 -> t("Your Vigil server does not have the advanced brain yet. Update the server.")
+                        404 -> t("Your ShieldLark server does not have the advanced brain yet. Update the server.")
                         429 -> t("The advanced brain's limit for now is used up. Try again later.")
                         503 -> t("The advanced brain is switched off or not set up on your server.")
                         else -> t("The advanced brain could not answer. Try again.")
@@ -48,7 +53,7 @@ object Brain {
                 } else c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
             } finally { c.disconnect() }
         } catch (e: Exception) {
-            problem = t("Could not reach your Vigil server. Check your connection.")
+            problem = t("Could not reach your ShieldLark server. Check your connection.")
             null
         }
     }

@@ -46,7 +46,7 @@ class OverlayRulesTest {
     @Test fun keyboardsPanelsAndVigilItselfNeverRaiseAnAlarm() {
         val bank = win("bank", 1)
         assertNull("notification shade", caught(bank, win("com.android.systemui", 9, Kind.OVER, focus = true)))
-        assertNull("Vigil's own card", caught(bank, win("vigil", 9, Kind.OVER, focus = true)))
+        assertNull("ShieldLark's own card", caught(bank, win("vigil", 9, Kind.OVER, focus = true)))
         assertNull("an app the person trusts", caught(bank, win("trusted", 9, Kind.OVER, focus = true)))
         assertNull("a window without a name", caught(bank, win(null, 9, Kind.OVER, focus = true)))
         val used = win("bank", 1, focus = true)

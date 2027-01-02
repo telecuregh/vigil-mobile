@@ -27,7 +27,7 @@ class CorrelationTest {
     /** The older view of a story stays consistent for the assistant and the Cases list. */
     @Test fun aLoneEventIsRecordedQuietlyAndAnUnrelatedNoteIsNot() = runBlocking {
         val lone = IncidentCorrelationEngine.correlate(SecurityEvent(900, 9_000 * 60_000L, EventKind.CALL, Severity.CRITICAL,
-            "Blocked scam-pattern call", "Reported as spam by 41 Vigil users", "+12025550190"))!!
+            "Blocked scam-pattern call", "Reported as spam by 41 ShieldLark users", "+12025550190"))!!
         assertEquals(listOf(900L), lone.eventIds)
         assertEquals(IncidentCorrelationEngine.IncidentStatus.OPEN, lone.status)
         assertEquals(Severity.CRITICAL, lone.severity)

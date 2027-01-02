@@ -24,11 +24,20 @@ object GuardPrefs {
     private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     /** Off by default: nothing leaves the phone for an AI read unless the person switches this on. */
-    fun serverBackup(ctx: Context): Boolean = sp(ctx).getBoolean(SERVER_BACKUP, false)
+    fun serverBackup(ctx: Context): Boolean = canSend(ctx, app.vigil.security.enterprise.EnterpriseClient.baseUrl())
+
+    fun canSend(ctx: Context, address: String): Boolean = address == app.vigil.security.enterprise.EnterpriseClient.baseUrl() &&
+        UserAiPolicy.destination(sp(ctx).getBoolean(SERVER_BACKUP, false), sp(ctx).getString("backup_address", null), address)
+
+    fun lookups(ctx: Context) = sp(ctx).getBoolean("allow_local_lookups", false)
+    fun setLookups(ctx: Context, on: Boolean) {
+        sp(ctx).edit().putBoolean("allow_local_lookups", on).apply()
+    }
 
     fun setServerBackup(ctx: Context, on: Boolean) {
         // Switching it on again is also the person's way to retry after a pause.
-        sp(ctx).edit().putBoolean(SERVER_BACKUP, on).remove(SERVER_PAUSED_UNTIL).remove(SERVER_PAUSED_FOR)
+        sp(ctx).edit().putBoolean(SERVER_BACKUP, on)
+            .putString("backup_address", if (on) app.vigil.security.enterprise.EnterpriseClient.baseUrl() else null).remove(SERVER_PAUSED_UNTIL).remove(SERVER_PAUSED_FOR)
             .remove(SERVER_CONFIRMED_UNTIL).remove(SERVER_CONFIRMED_FOR).apply()
     }
 

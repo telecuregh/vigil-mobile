@@ -29,7 +29,7 @@ object MailQuestions {
     private val REPLIES = Regex("(?i)\\b(?:need(?:s|ing)?|waiting (?:for|on)|require[sd]?|want(?:s)?|necesitan?|esperan?)\\b.*\\b(?:repl(?:y|ies)|respon[sd]\\w*|answers?|me|attention|respuesta|responder)\\b|\\b(?:should|do|must) i (?:need to )?(?:reply|respond|answer)\\b|\\bunanswered\\b|\\bhaven'?t (?:replied|answered|responded)\\b")
     private val COUNT = Regex("(?i)^(?:how many|cu[aá]nt[oa]s)\\b")
     private val UNREAD = Regex("(?i)\\bunread\\b|\\bnew $MAIL\\b|\\bsin leer\\b")
-    private val LEAD = Regex("(?i)^(?:(?:hey|hi|ok|okay)[, ]+)?(?:vigil[, ]+)?(?:please[, ]+)?(?:(?:can|could|will|would) you (?:please )?|i (?:want|need) you to |por favor[, ]+)?")
+    private val LEAD = Regex("(?i)^(?:(?:hey|hi|ok|okay)[, ]+)?(?:(?:shield ?lark|vigil)[, ]+)?(?:please[, ]+)?(?:(?:can|could|will|would) you (?:please )?|i (?:want|need) you to |por favor[, ]+)?")
 
     fun parse(said: String, accounts: List<String>, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): MailQuestion? {
         if (said.length > 400 || '\n' in said.trim()) return null

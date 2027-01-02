@@ -62,12 +62,13 @@ class WakeResponseTest {
     }
 
     @Test fun splitGreetingOnlyAfterPause() {
-        for (text in listOf("Hey real yell", "Hey every jail")) {
+        for (text in listOf("Hey real yell", "Hey every jail", "Hey every Yale.")) {
             assertEquals("", WakePhrase.called(text)?.rest)
             assertEquals("", WakePhrase.match(text)?.rest)
             assertFalse(WakePhrase.partialCall(text, emptySet()))
             assertTrue(WakePhrase.called("$text in town") == null)
             assertTrue(WakePhrase.match("$text in town") == null)
+            assertTrue(WakePhrase.called("$text check my phone") == null)
         }
     }
 

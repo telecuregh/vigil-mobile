@@ -54,7 +54,7 @@ internal object ShieldMessages {
         ctx.packageManager.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")), 0)?.activityInfo?.packageName == ctx.packageName
     }.getOrDefault(false)
 
-    private const val CALL_ROLE = "Android first has to make Vigil your caller ID and spam app. Tap Set as call screening app there."
+    private const val CALL_ROLE = "Android first has to make ShieldLark your caller ID and spam app. Tap Set as call screening app there."
 
     private val screening: FeatureLink = FeatureLink("screening", listOf("scam shield", "message screening", "scam protection"),
         facts = { ctx ->
@@ -79,19 +79,19 @@ internal object ShieldMessages {
                     when {
                         !callRole(ctx) -> you(CALL_ROLE, "screening")
                         !Prefs.callScreening -> you("Turn on Screen incoming calls first. Without it no call can be rejected.", "screening")
-                        else -> { Prefs.autoRejectHighRisk = true; Outcome.Done("Vigil now rejects calls it rates as critical risk. You can see each one in the activity log.") }
+                        else -> { Prefs.autoRejectHighRisk = true; Outcome.Done("ShieldLark now rejects calls it rates as critical risk. You can see each one in the activity log.") }
                     }
                 }),
             FeatureSwitch("texts", "Screen texts as they arrive", listOf("text screening", "sms screening", "text message checks", "scam text checks"), ::textsWork, { ctx ->
                 when {
-                    !allowed(ctx, Manifest.permission.RECEIVE_SMS) -> you("Vigil needs the SMS permission to check texts. Tap Grant SMS permission there.", "screening")
+                    !allowed(ctx, Manifest.permission.RECEIVE_SMS) -> you("ShieldLark needs the SMS permission to check texts. Tap Grant SMS permission there.", "screening")
                     !Prefs.smsScreening && ShieldKit.setByOrg("smsScreening") -> ShieldKit.byOrg
                     else -> { Prefs.smsScreening = true; Outcome.Done("Texts are now checked for scams as they arrive.") }
                 }
             }),
             FeatureSwitch("chats", "Screen chat and email notifications", listOf("chat screening", "notification screening", "chat checks", "whatsapp screening", "whatsapp checks"), ::chatsWork, { ctx ->
                 when {
-                    !ShieldKit.notices(ctx) -> you("Vigil needs Android's notification access for this. Tap Open notification access there.", "screening")
+                    !ShieldKit.notices(ctx) -> you("ShieldLark needs Android's notification access for this. Tap Open notification access there.", "screening")
                     !Prefs.notifScreening && ShieldKit.setByOrg("notifScreening") -> ShieldKit.byOrg
                     else -> { Prefs.notifScreening = true; Outcome.Done("Chat and email notifications are now checked for scams.") }
                 }
@@ -103,13 +103,13 @@ internal object ShieldMessages {
             hand("message", "Check a message for scams", listOf("check a text for scams", "check a message", "scan a message", "check a text message"),
                 "Paste the message under Check something by hand and tap Check message. You can also paste it into this chat.", "screening"),
             hand("number", "Check a phone number", listOf("check a number", "check a caller", "is a number safe"),
-                "Type the number or the sender's name under Check a phone number or sender name, then tap Assess.", "screening"),
+                "Enter a number or sender name. ShieldLark checks it automatically.", "screening"),
         ))
 
     private val callerId: FeatureLink = FeatureLink("callerid", listOf("caller lookup", "who is calling"),
         facts = { ctx ->
             listOf(
-                Fact(if (callRole(ctx)) "Vigil is your caller ID and spam app." else "Vigil is not your caller ID and spam app, so it can't look at incoming calls."),
+                Fact(if (callRole(ctx)) "ShieldLark is your caller ID and spam app." else "ShieldLark is not your caller ID and spam app, so it can't look at incoming calls."),
                 Fact(if (allowed(ctx, Manifest.permission.READ_CONTACTS)) "Names from your contacts are shown. They are read on this phone only." else "Names from your contacts are not shown: contacts are not allowed."),
                 Fact(if (allowed(ctx, Manifest.permission.READ_CALL_LOG)) "Your recent callers can be listed." else "Your recent callers can't be listed: the call log is not allowed."),
                 count("Numbers you blocked", NumberIntel.blocklist().size),
@@ -117,20 +117,20 @@ internal object ShieldMessages {
         },
         switches = listOf(
             FeatureSwitch("online", "Look up unknown callers online", listOf("caller lookups", "online caller id", "unknown caller lookup", "caller name lookup"),
-                { Prefs.callerIdOnline && has(Feature.CALLER_ID) && callRole(it) }, {
+                { Prefs.callerIdOnline && has(Feature.CALLER_ID) && callsWork(it) }, {
                     if (!has(Feature.CALLER_ID)) noPlan(Feature.CALLER_ID)
-                    else you("This sends the numbers of unknown callers to Vigil and maybe its carrier provider. Read that and turn it on there yourself.", "callerid")
+                    else you("Open Setup to allow online lookup of unknown callers.", "callerid")
                 }),
             FeatureSwitch("popup", "Caller ID popup", listOf("caller popup", "caller card", "caller id over calls"), { CallerIdOverlay.canShow(it) && has(Feature.CALLER_ID) }, { ctx ->
                 when {
                     !has(Feature.CALLER_ID) -> noPlan(Feature.CALLER_ID)
                     CallerIdOverlay.canShow(ctx) -> Outcome.Done("Caller ID popup is on.")
-                    else -> you("Android has to let Vigil display over other apps. Tap Allow under Caller ID popup.", "callerid")
+                    else -> you("In Setup, tap Allow caller popup.", "callerid")
                 }
             }),
         ),
         actions = listOf(hand("lookup", "Look up a number", listOf("look up a caller", "look up a phone number", "find out who called", "who called me"),
-            "Type the number under Who's calling and tap Look up. An unknown number is sent to Vigil for that.", "callerid", Feature.CALLER_ID)))
+            "Enter a number in Lookup. Unknown numbers go to ShieldLark when you tap Look up.", "callerid", Feature.CALLER_ID)))
 
     private val links: FeatureLink = FeatureLink("links", listOf("link checks", "link safety"),
         facts = {
@@ -146,13 +146,13 @@ internal object ShieldMessages {
                 Feature.LINK_SCREEN_SCAN, "settings", { Prefs.linkScanOnScreen }, { Prefs.linkScanOnScreen = it }),
             FeatureSwitch("online", "Also check links online", listOf("online link check", "online link checks", "live link checks"), { Prefs.onlineLinkCheck && has(Feature.LIVE_LINKS) }, {
                 if (!has(Feature.LIVE_LINKS)) noPlan(Feature.LIVE_LINKS)
-                else you("This sends each link you check to Vigil's server. Read that and turn it on there yourself.", "links")
+                else you("This sends each link you check to ShieldLark's server. Read that and turn it on there yourself.", "links")
             }),
-            FeatureSwitch("every", "Every link passes through Vigil", listOf("vigil as default browser", "link interception", "check every link i tap", "tapped link checks"), ::opensLinks,
-                { ctx -> if (opensLinks(ctx)) Outcome.Done("Every link you tap is checked first.") else you("Android asks you to choose Vigil as the browser app. It is the last card on the screen.", "links") }),
+            FeatureSwitch("every", "Every link passes through ShieldLark", listOf("vigil as default browser", "link interception", "check every link i tap", "tapped link checks"), ::opensLinks,
+                { ctx -> if (opensLinks(ctx)) Outcome.Done("Every link you tap is checked first.") else you("Android asks you to choose ShieldLark as the browser app. It is the last card on the screen.", "links") }),
         ),
         actions = listOf(hand("check", "Check a link for phishing", listOf("check a link", "check a website", "scan a link", "check a url"),
-            "Paste the link there and tap Check offline. You can also paste it into this chat. Vigil never opens the page to check it.", "links")))
+            "Paste the link there and tap Check offline. You can also paste it into this chat. ShieldLark never opens the page to check it.", "links")))
 
     /** The state of the live phishing list, in the words the VPN screen uses. */
     fun phishing() = Fact(when {
@@ -177,9 +177,9 @@ internal object ShieldMessages {
             Feature.EMAIL, "email", { Prefs.emailScreenScan }, { Prefs.emailScreenScan = it })),
         actions = listOf(
             hand("check", "Check an email for scams", listOf("check an email", "scan an email", "check an email for phishing"),
-                "Paste the email there or open its .eml file, then tap Scan. In a mail app you can also tap Share and choose Vigil.", "email", Feature.EMAIL),
+                "Paste the email there or open its .eml file, then tap Scan. In a mail app you can also tap Share and choose ShieldLark.", "email", Feature.EMAIL),
             hand("connect", "Connect a mailbox", listOf("connect my email account", "connect gmail", "connect outlook", "connect an email account", "add a mailbox"),
-                "Choose Gmail, Outlook or another mailbox there and sign in yourself. Vigil can only read mail with it.", "email", Feature.EMAIL),
+                "Choose Gmail, Outlook or another mailbox there and sign in yourself. ShieldLark can only read mail with it.", "email", Feature.EMAIL),
         ))
 
     private val payment: FeatureLink = FeatureLink("payment", listOf("payee checks", "payment checks"),
@@ -189,11 +189,11 @@ internal object ShieldMessages {
                 count("Trusted payees saved", PaymentGuard.payees.value.size),
                 count("Payment requests waiting for your check", open),
                 if (!PaymentGuard.hasSafeWord) Fact("No family safe word is set yet.") else null,
-                if (PaymentGuard.storageError) Fact("Vigil could not open your saved payees.") else null,
+                if (PaymentGuard.storageError) Fact("ShieldLark could not open your saved payees.") else null,
             )
         },
         switches = listOf(FeatureSwitch("messages", "Check messages for payment changes", listOf("payment change checks", "payment message checks", "invoice change checks", "payee change alerts"),
-            { PaymentGuard.enabled }, { PaymentGuard.enabled = true; Outcome.Done("Messages Vigil screens are now also checked against your trusted payees.") })),
+            { PaymentGuard.enabled }, { PaymentGuard.enabled = true; Outcome.Done("Messages ShieldLark screens are now also checked against your trusted payees.") })),
         actions = listOf(
             hand("add", "Add a trusted payee", listOf("save a payee", "add a payee"), "Add the person or company with a phone number you already know. Take it from a bill or a card, not from a message.", "payment"),
             hand("safeword", "Set a family safe word", listOf("add a safe word", "set a safe word", "family safe word"), "Agree on a word only your family knows and type it there. Don't tell it to me or in a message.", "payment"),
@@ -203,13 +203,13 @@ internal object ShieldMessages {
         facts = {
             val s = ReceiptScanner.stats.value
             listOf(count("Receipts checked", s.totalScanned), count("With signs of forgery", s.forgedCaught), count("Suspicious", s.suspiciousCaught),
-                count("Payment formats Vigil knows", PaymentTemplates.ALL_TEMPLATES.size))
+                count("Payment formats ShieldLark knows", PaymentTemplates.ALL_TEMPLATES.size))
         },
         switches = listOf(FeatureSwitch("auto", "Scan receipt images in chat notifications", listOf("receipt scanning", "automatic receipt scanning", "receipt auto scan", "automatic receipt checks"),
             { Prefs.receiptAutoScan && has(Feature.RECEIPT) && ShieldKit.notices(it) }, { ctx ->
                 when {
                     !has(Feature.RECEIPT) -> noPlan(Feature.RECEIPT)
-                    !ShieldKit.notices(ctx) -> you("Vigil needs Android's notification access for this. Tap Open notification access there.", "screening")
+                    !ShieldKit.notices(ctx) -> you("ShieldLark needs Android's notification access for this. Tap Open notification access there.", "screening")
                     else -> { Prefs.receiptAutoScan = true; Outcome.Done("Pictures that look like receipts in chat notifications are now checked on this phone.") }
                 }
             })),
@@ -232,7 +232,7 @@ internal object ShieldMessages {
         // One switch for each kind of scam, as on the screen's Settings tab.
         switches = ScamCategory.entries.map { c ->
             FeatureSwitch(c.name.lowercase(), "${c.label} checks", scamNames(c), { ScamIntelligence.isCategoryEnabled(c) && has(Feature.SCAM_INTEL) }, {
-                if (!has(Feature.SCAM_INTEL)) noPlan(Feature.SCAM_INTEL) else { ScamIntelligence.setCategoryEnabled(c, true); Outcome.Done("Vigil now looks for that kind of scam.") }
+                if (!has(Feature.SCAM_INTEL)) noPlan(Feature.SCAM_INTEL) else { ScamIntelligence.setCategoryEnabled(c, true); Outcome.Done("ShieldLark now looks for that kind of scam.") }
             })
         },
         actions = listOf(hand("check", "Compare a message with scam patterns", listOf("check a message against scam patterns", "scam pattern check"),
@@ -271,18 +271,18 @@ internal object ShieldMessages {
             hand("video", "Check a video for signs of AI", listOf("check a video", "is a video fake", "check a video for deepfake"),
                 "Open the Video tab and pick the video. The answer can be inconclusive.", "deepfake_shield", Feature.DEEPFAKE_MEDIA),
             hand("live", "Make a liveness certificate", listOf("prove i am real", "liveness check", "proof of humanity"),
-                "Open the Liveness tab. You record a short video saying a random phrase, and Vigil signs it.", "deepfake_shield", Feature.DEEPFAKE_MEDIA),
+                "Open the Liveness tab. You record a short video saying a random phrase, and ShieldLark signs it.", "deepfake_shield", Feature.DEEPFAKE_MEDIA),
         ))
 
     private const val AI_FIRST = "Turn on AI scam check first. This switch adds to it."
-    private const val STRONG = "This needs the Smart or Max model on this phone. Download it in Ask Vigil first."
+    private const val STRONG = "This needs the Smart or Max model on this phone. Download it in Ask ShieldLark first."
     private fun aiOn() = Prefs.aiScamCheck && has(Feature.AI_CHECK)
 
     private val gateway: FeatureLink = FeatureLink("ai_gateway", listOf("ai guard", "ai screening", "ai security"),
         facts = { ctx ->
             val seen = AiSecurityGateway.getRecentDecisions()
             listOfNotNull(
-                Fact(AiScamCheck.engineLabel(ctx).let { if (it.isBlank()) "No AI can read messages on this phone yet." else "Vigil's AI reads messages $it." }),
+                Fact(AiScamCheck.engineLabel(ctx).let { if (it.isBlank()) "No AI can read messages on this phone yet." else "ShieldLark's AI reads messages $it." }),
                 if (AiScamCheck.available(ctx)) count("Most AI reads in a day", AiScamCheck.dailyCap(ctx)) else null,
                 count("Decisions on the list", seen.size),
                 count("Of those, stopped", seen.count { !AiSecurityGateway.isPermitted(it) }),
@@ -295,8 +295,8 @@ internal object ShieldMessages {
                     !has(Feature.AI_CHECK) -> noPlan(Feature.AI_CHECK)
                     // The setting itself is on after this, as on the Settings screen, but nothing can read yet: say so.
                     else -> { Prefs.aiScamCheck = true
-                        if (AiScamCheck.available(ctx)) Outcome.Done("Vigil's AI now also reads messages the rules did not flag.")
-                        else you("AI scam check is switched on, but no AI can read messages yet. Download Smart or Max in Ask Vigil.", "assistant") }
+                        if (AiScamCheck.available(ctx)) Outcome.Done("ShieldLark's AI now also reads messages the rules did not flag.")
+                        else you("AI scam check is switched on, but no AI can read messages yet. Download Smart or Max in Ask ShieldLark.", "assistant") }
                 }
             }),
             FeatureSwitch("all", "AI reads every message", listOf("ai reading every message", "ai reads all messages", "ai on every message", "deep message reading"),
@@ -304,7 +304,7 @@ internal object ShieldMessages {
             if (Edition.FULL) FeatureSwitch("pages", "AI reads web pages", listOf("ai web page check", "ai page reading", "web page checks", "ai website check"),
                 { aiOn() && Prefs.aiReadsPages && has(Feature.LINK_SCREEN_SCAN) && LocalLlm.canJudge(it) && ShieldKit.screens(it) }, { ctx ->
                     if (!has(Feature.LINK_SCREEN_SCAN)) noPlan(Feature.LINK_SCREEN_SCAN)
-                    else readMore(ctx) { ShieldKit.screenGate(ctx, "settings") ?: run { Prefs.aiReadsPages = true; Outcome.Done("The AI on this phone now reads risky-looking pages on sites Vigil does not know.") } }
+                    else readMore(ctx) { ShieldKit.screenGate(ctx, "settings") ?: run { Prefs.aiReadsPages = true; Outcome.Done("The AI on this phone now reads risky-looking pages on sites ShieldLark does not know.") } }
                 }) else null,
             FeatureSwitch("server", "Backup check on a server", listOf("ai backup check", "server backup check", "backup ai check", "server ai check"),
                 { aiOn() && GuardPrefs.serverBackup(it) }, {
@@ -314,7 +314,7 @@ internal object ShieldMessages {
         ),
         actions = listOf(FeatureAction("review", "Review what the AI guard stopped", listOf("ai guard report", "review ai decisions", "check the ai guard")) {
             val seen = AiSecurityGateway.getRecentDecisions()
-            if (seen.isEmpty()) Outcome.Done("No decisions yet. One is recorded each time Vigil's AI reads a message or an email.")
+            if (seen.isEmpty()) Outcome.Done("No decisions yet. One is recorded each time ShieldLark's AI reads a message or an email.")
             else Outcome.Done("Decisions on the list: ${seen.size}. Stopped: ${seen.count { !AiSecurityGateway.isPermitted(it) }}. Text written to trick an AI: ${seen.count { AiSecurityGateway.aimedAtAi(it) }}.")
         }))
 

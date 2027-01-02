@@ -25,7 +25,7 @@ object SnatchLock {
         if (Edition.FULL && DeviceAdmin.isActive(ctx)) screen = DeviceAdmin.lockNow(ctx) == "device locked"
         if (!screen) screen = runCatching { accessibilityLock() }.getOrDefault(false)
         EventLog.add(EventKind.SYSTEM, Severity.MEDIUM, "Snatch lock ran",
-            if (screen) "A sudden grab was felt. Vigil locked its vault, your locked apps and the screen."
-            else "A sudden grab was felt. Vigil locked its vault and your locked apps. It could not lock the screen.")
+            if (screen) "A sudden grab was felt. ShieldLark locked its vault, your locked apps and the screen."
+            else "A sudden grab was felt. ShieldLark locked its vault and your locked apps. It could not lock the screen.")
     }
 }

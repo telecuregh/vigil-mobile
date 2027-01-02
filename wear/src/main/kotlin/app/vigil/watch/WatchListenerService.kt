@@ -12,9 +12,15 @@ class WatchListenerService : WearableListenerService() {
 
     override fun onDataChanged(events: DataEventBuffer) {
         for (e in events) {
-            if (e.type != DataEvent.TYPE_CHANGED || e.dataItem.uri.path != Proto.PATH_STATE) continue
+            if (e.dataItem.uri.path != Proto.PATH_STATE) continue
+            val source = e.dataItem.uri.host ?: continue
+            if (e.type == DataEvent.TYPE_DELETED) {
+                WatchStore.clearState(applicationContext, source)
+                continue
+            }
+            if (e.type != DataEvent.TYPE_CHANGED) continue
             val json = DataMapItem.fromDataItem(e.dataItem).dataMap.getString("json") ?: continue
-            WatchStore.saveState(applicationContext, json)
+            WatchStore.saveState(applicationContext, source, json)
         }
     }
 
@@ -22,14 +28,18 @@ class WatchListenerService : WearableListenerService() {
         val ctx = applicationContext
         when (m.path) {
             // The phone sends these only on Premium.
-            Proto.PATH_CALL -> CallWarning.parse(m.data)?.let { Alerts.callWarning(ctx, it) }
+            Proto.PATH_CALL -> CallWarning.parse(m.data)?.let {
+                if (PairedPhone.callCurrent(WatchStore.owner(ctx), m.sourceNodeId, it.ts, System.currentTimeMillis()))
+                    Alerts.callWarning(ctx, it)
+            }
             Proto.PATH_SOS_STATUS -> {
-                val r = Reply.parse(m.data)
-                WatchStore.setSos(r)
+                val r = Reply.parseSos(m.data, ctx.getString(R.string.emergency_guidance))
+                if (!WatchStore.acceptSos(ctx, m.sourceNodeId, r)) return
                 WatchStore.setStatus(r.text)
-                Alerts.status(ctx, r.sosTitle, r.text.ifBlank { "Check Vigil on your phone." })
+                Alerts.status(ctx, r.sosTitle, r.text.ifBlank { "Check ShieldLark on your phone." })
             }
             Proto.PATH_RING_STATUS -> {
+                if (!PairedPhone.accepts(WatchStore.owner(ctx), m.sourceNodeId)) return
                 val r = Reply.parse(m.data)
                 WatchStore.setStatus(r.text)
                 if (!r.ok || r.text.startsWith("Stopped")) WatchStore.setRinging(0L)
@@ -44,7 +54,8 @@ class WatchListenerService : WearableListenerService() {
 
     override fun onCapabilityChanged(info: CapabilityInfo) {
         if (info.name != Proto.CAP_PHONE) return
-        val nearby = info.nodes.any { it.isNearby }
+        val nearby = info.nodes.any { it.isNearby && PairedPhone.accepts(WatchStore.owner(applicationContext), it.id) }
+        WatchStore.awaySince(applicationContext, if (nearby) 0L else System.currentTimeMillis())
         // Back in reach: clear at once. Out of reach: wait 45 seconds so a brief drop doesn't buzz.
         LeftBehind.scheduleCheck(applicationContext, if (nearby) 0L else 45_000L)
     }

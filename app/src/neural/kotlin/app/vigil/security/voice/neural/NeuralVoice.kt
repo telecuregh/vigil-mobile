@@ -64,8 +64,8 @@ object NeuralVoice {
     @Volatile private var loaded = false
     @Volatile private var watching = false
     private const val IDLE_SECONDS = 60L
-    private const val TEST_SENTENCE = "Vigil checks your phone for scams, and tells you clearly what it found."
-    private const val TEST_SENTENCE_ES = "Vigil revisa su teléfono y le explica claramente lo que encontró."
+    private const val TEST_SENTENCE = "ShieldLark checks your phone for scams, and tells you clearly what it found."
+    private const val TEST_SENTENCE_ES = "ShieldLark revisa su teléfono y le explica claramente lo que encontró."
 
     // ---- Settings ----
 
@@ -154,7 +154,7 @@ object NeuralVoice {
                 prefs(ctx).edit().putString(key, VoicePack.ARCHIVE.sha256).apply()
             }
             var shown = -1
-            val result = download.run(VoicePack.ARCHIVE, VoicePack.URL, mapOf("User-Agent" to "Vigil/${BuildConfig.VERSION_NAME}"), go) { done, _ ->
+            val result = download.run(VoicePack.ARCHIVE, VoicePack.URL, mapOf("User-Agent" to "ShieldLark/${BuildConfig.VERSION_NAME}"), go) { done, _ ->
                 val pct = (done * 100 / VoicePack.ARCHIVE.bytes).toInt()
                 if (pct != shown && cancels == mine) { shown = pct; state.value = State.Downloading(pct) }
             }
@@ -164,7 +164,7 @@ object NeuralVoice {
                 is ModelDownload.Result.Refused -> {
                     state.value = State.Failed(when (result.why) {
                         ModelDownload.Why.NO_SPACE -> "Not enough free storage. The natural voice needs about 1.2 GB free while it is set up."
-                        ModelDownload.Why.WRONG_FILE -> "The downloaded voice was not the file Vigil expects, so it was deleted."
+                        ModelDownload.Why.WRONG_FILE -> "The downloaded voice was not the file ShieldLark expects, so it was deleted."
                         else -> "The voice could not be downloaded. Try again later."
                     })
                     return false

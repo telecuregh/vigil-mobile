@@ -1,5 +1,7 @@
 package app.vigil.security.update
 
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import androidx.work.*
 import app.vigil.security.BuildConfig
@@ -27,7 +29,7 @@ internal object PhoneUpdates {
         require(!BuildConfig.PLAY_BUILD && code.matches(Regex("[0-9]{12}")))
         val token = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         val hash = UpdateManager.sha256(token.byteInputStream())
-        val conn = URL("$root/pair").openConnection() as HttpsURLConnection
+        val conn = URL("$root/pair").openObservedConnection("Update pairing") as HttpsURLConnection
         try {
             conn.instanceFollowRedirects=false
             conn.connectTimeout=15000
@@ -67,7 +69,7 @@ class PhoneDownloadWorker(ctx:Context, params:WorkerParameters):CoroutineWorker(
             if (m!=null) UpdateManager.downloadDirect(applicationContext,m) { !isStopped && Prefs.updateAutoDownload && PhoneUpdates.paired(applicationContext) }
             if(UpdateManager.state.value is UpdateState.Error && runAttemptCount < 3) Result.retry() else Result.success()
         } catch (e:Exception) {
-            UpdateManager.state.value=UpdateState.Error("Download interrupted. Vigil will retry on a suitable connection.")
+            UpdateManager.state.value=UpdateState.Error("Download interrupted. ShieldLark will retry on a suitable connection.")
             if(runAttemptCount<3) Result.retry() else Result.failure()
         }
     }

@@ -11,6 +11,8 @@
 "es seguro este numero|es este numero seguro": "Is this number safe"
 },
 "phrases": {
+"revisa mi trafico de red|comprueba el trafico de red|mide el trafico en vivo": "check my network traffic",
+"trafico de red|trafico en vivo": "live traffic",
 "prioriza mis alertas|que debo revisar primero": "prioritize my alerts",
 "siguiente alerta": "next alert",
 "revisate y reparate|revisa y repara|reparate": "check and repair",
@@ -160,6 +162,7 @@
 "cifrado|encriptacion|encriptado": "encryption",
 "ingenieria social": "social engineering",
 "casa inteligente|dispositivos inteligentes|camaras inteligentes": "smart home iot",
+"credenciales de fabrica|contrasena de fabrica|contrasenas de fabrica|contrasena predeterminada|contrasenas predeterminadas": "default credentials",
 "nube|icloud|google drive": "cloud",
 "ninos|mis hijos|proteger a mis hijos|hijos": "child safety",
 "personas mayores|adultos mayores|mis abuelos|mi abuela|mi abuelo|proteger a mis padres|proteger a mi mama|ancianos": "protecting older family members",

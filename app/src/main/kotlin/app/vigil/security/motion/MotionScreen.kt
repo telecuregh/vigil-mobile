@@ -81,10 +81,10 @@ fun MotionScreen(onBack: () -> Unit = {}) {
                 !canSense || !canTwist -> "This phone lacks a motion sensor this needs, so snatch lock can't work here."
                 !snatch -> "Off"
                 state.snatch -> "On"
-                else -> "Turned on, but not running. Close and open Vigil."
+                else -> "Turned on, but not running. Close and open ShieldLark."
             })
             if (SnatchLock.canLockScreen(ctx)) Text("It can also lock the screen.")
-            else Text("It can't lock the screen: that needs Vigil's Accessibility service, or device admin where this edition has it. Vigil's own locks still work.")
+            else Text("It can't lock the screen: that needs ShieldLark's Accessibility service, or device admin where this edition has it. ShieldLark's own locks still work.")
             MotionWording.SNATCH_LIMITS.forEach { Bullet(it) }
         }
 
@@ -99,7 +99,7 @@ fun MotionScreen(onBack: () -> Unit = {}) {
                 problem != null -> problem
                 !fall -> "Off"
                 state.fall -> "On"
-                else -> "Turned on, but not running. Close and open Vigil."
+                else -> "Turned on, but not running. Close and open ShieldLark."
             })
             if (!canShow) Button({
                 if (Build.VERSION.SDK_INT >= 33 && !NotificationManagerCompat.from(ctx).areNotificationsEnabled()) askNotifications()
@@ -107,14 +107,14 @@ fun MotionScreen(onBack: () -> Unit = {}) {
             }) { Text("Allow notifications") }
             if (Prefs.sosShareLocation) {
                 if (!SosManager.hasLocationPermission(ctx)) Text("The text will not include your location: allow location on the SOS screen.")
-                else if (fall && !state.location) Text("The text may not include your location until you open Vigil again.")
+                else if (fall && !state.location) Text("The text may not include your location until you open ShieldLark again.")
             } else Text("The text will not include your location: that is turned off on the SOS screen.")
             if (!hasSms) Button({ sms.launch(Manifest.permission.SEND_SMS) }) { Text("Allow text messages") }
             if (!Settings.canDrawOverlays(ctx)) {
-                Text("To show the big I'm OK button over your lock screen, allow Vigil to display over other apps. Without it, the button is in the notification.")
+                Text("To show the big I'm OK button over your lock screen, allow ShieldLark to display over other apps. Without it, the button is in the notification.")
                 Button({
                     runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))) }
-                        .onFailure { message = "Open Android's Settings and allow Vigil to display over other apps." }
+                        .onFailure { message = "Open Android's Settings and allow ShieldLark to display over other apps." }
                 }) { Text("Open setting") }
             }
             if (canSense && !MotionWatchService.hasWakeUpAccelerometer(ctx))

@@ -1,0 +1,16 @@
+The discussion-style weights in routine_mail.txt are derived from
+“OCEAN mailing list data from open source communities” (2022), version 2,
+by Melanie Warrick, Samuel F. Rosenblatt, Jean-Gabriel Young, Amanda Casari,
+Laurent Hébert-Dufresne and James Bagrow.
+https://doi.org/10.6084/m9.figshare.19082540.v2
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+ShieldLark filtered and deduplicated the archive, held out validation data
+and computed aggregate statistical associations between common word pairs.
+The authors of the dataset do not endorse this product.
+
+The contrastive model also uses aggregate statistics from the phishing
+archives collected by José Nazario, 2017 through 2023, under CC BY 4.0.
+https://monkey.org/~jose/phishing/README.txt
+Visible message text was deduplicated and reduced to word pair counts.

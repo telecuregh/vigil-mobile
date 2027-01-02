@@ -1,5 +1,7 @@
 package app.vigil.security.threatintel
 
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -123,10 +125,10 @@ object ThreatFeedClient {
         val reply = try {
             httpGet(KevFeed.URL, if (haveCopy) p.getString(KEY_KEV_ETAG, "").orEmpty() else "", if (haveCopy) p.getString(KEY_KEV_MODIFIED, "").orEmpty() else "")
         } catch (e: IOException) {
-            return failed("Could not reach cisa.gov. Vigil will try again later.")
+            return failed("Could not reach cisa.gov. ShieldLark will try again later.")
         }
         if (reply.code == 304) { p.edit().putLong(KEY_LAST_OK, now).remove(KEY_LAST_ERROR).apply(); return 0 }
-        if (reply.code != 200) return failed("cisa.gov answered with an error (${reply.code}). Vigil will try again later.")
+        if (reply.code != 200) return failed("cisa.gov answered with an error (${reply.code}). ShieldLark will try again later.")
         val catalog = try { KevFeed.parse(reply.body) } catch (t: Throwable) {
             return failed("The list from cisa.gov could not be read. The copy on this phone was kept.")
         }
@@ -144,11 +146,11 @@ object ThreatFeedClient {
      * platform asks for a compressed transfer by itself, which brings the 2 MB list down to about 0.2 MB.
      */
     private fun httpGet(url: String, etag: String, lastModified: String): Reply {
-        val c = (URL(url).openConnection() as HttpsURLConnection).apply {
+        val c = (URL(url).openObservedConnection("Threat feed") as HttpsURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15_000
             readTimeout = 30_000
-            setRequestProperty("User-Agent", "Vigil-ThreatFeed/1.0")
+            setRequestProperty("User-Agent", "ShieldLark-ThreatFeed/1.0")
             setRequestProperty("Accept", "application/json")
             if (etag.isNotBlank()) setRequestProperty("If-None-Match", etag)
             if (lastModified.isNotBlank()) setRequestProperty("If-Modified-Since", lastModified)

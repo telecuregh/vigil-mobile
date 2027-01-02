@@ -1,5 +1,10 @@
 package app.vigil.security.train
 
+import app.vigil.security.traffic.Outbound
+import app.vigil.security.traffic.observedStatus
+
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import app.vigil.security.BuildConfig
 import app.vigil.security.ai.phone.PhoneSources
@@ -166,9 +171,9 @@ internal object ExampleShare {
         private fun open(path: String): HttpURLConnection {
             val base = EnterpriseClient.baseUrl()
             if (!ExampleRules.mayGoTo(base)) throw ExampleRules.NotAllowed()
-            return (URL(base + path).openConnection() as HttpURLConnection).apply {
+            return (URL(base + path).openObservedConnection("Example sharing") as HttpURLConnection).apply {
                 connectTimeout = 15_000; readTimeout = 30_000; instanceFollowRedirects = false; useCaches = false
-                setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}"); setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}"); setRequestProperty("Accept", "application/json")
             }
         }
         override fun send(ctx: Context, body: String): Int {
@@ -177,7 +182,7 @@ internal object ExampleShare {
             return try {
                 c.requestMethod = "POST"; c.doOutput = true; c.setRequestProperty("Content-Type", "application/json")
                 val bytes = body.toByteArray(); c.setFixedLengthStreamingMode(bytes.size)
-                c.outputStream.use { it.write(bytes) }; c.responseCode
+                c.outputStream.use { it.write(bytes) }; c.observedStatus(Outbound.EXAMPLE)
             } finally { c.disconnect() }
         }
         /** The key alone is enough, so the server isn't told which phone asks, and it works without a plan. */

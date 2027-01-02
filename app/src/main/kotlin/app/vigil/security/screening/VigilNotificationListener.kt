@@ -26,33 +26,22 @@ class VigilNotificationListener : NotificationListenerService() {
     /** Texting-app notifications wait a moment so the SMS check (which sees the real sender) can claim the same text first. */
     private val later = Executors.newSingleThreadScheduledExecutor()
 
-    /** Dedup cache: prevents re-scanning the same notification. */
-    private val seen = object : LinkedHashMap<String, Long>(256, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?) = size > 500
-    }
+    private val seen = NoticeWindow()
 
-    /**
-     * Per-app notification frequency tracker (LRU). Helps detect anomalous bursts
-     * from apps that normally send few notifications.
-     * Key: package name, Value: ring buffer of recent notification timestamps.
-     */
-    private val appHistory = object : LinkedHashMap<String, NotificationHistory>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, NotificationHistory>?) = size > 100
-    }
-
-    override fun onListenerConnected() { live = this; app.vigil.security.guardian.Guardian.checkRecovery(this); runCatching { app.vigil.security.guardian.CallWatch.start(this) } }
+    override fun onListenerConnected() { live = this; connection.value = true; app.vigil.security.guardian.Guardian.checkRecovery(this); runCatching { app.vigil.security.guardian.CallWatch.start(this) } }
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         if (sbn.packageName in CHAT_APPS) runCatching { app.vigil.security.guardian.CallStoryWatch.onAppCall(applicationContext, sbn, ended = true) }
     }
     override fun onListenerDisconnected() {
         if (live === this) {
             live = null
+            connection.value = false
             app.vigil.security.guardian.Guardian.checkRecovery(this)
         }
     }
 
     override fun onDestroy() {
-        if (live === this) live = null
+        if (live === this) { live = null; connection.value = false }
         exec.shutdown()
         later.shutdown()
         super.onDestroy()
@@ -80,12 +69,32 @@ class VigilNotificationListener : NotificationListenerService() {
         val pkg = sbn.packageName
         if (pkg == packageName) return
         val sms = pkg in SMS_APPS
+        // Android cannot reliably distinguish SMS and RCS in a texting app preview.
+        if (sms && (!Prefs.smsScreening || !Prefs.notifScreening)) return
         val mail = pkg in MAIL_APPS || sbn.notification.category == Notification.CATEGORY_EMAIL
         if (sms || mail || app.vigil.security.incident.ChannelContext.tag(pkg) != null) {
             val now = System.currentTimeMillis()
             val floor = app.vigil.security.core.NewMessages.since(if (sms) null else "", now)
             val received = NoticePreview.arrival(sbn.notification, sbn.postTime)
             if (!app.vigil.security.core.NewMessages.fresh(received, floor, now)) return
+        }
+        // Approval prompts may be system or service notifications rather than chat messages.
+        if (pkg in CodeFlood.APPROVERS) {
+            if (!Prefs.notifScreening) return
+            val n = sbn.notification
+            val extras = n.extras ?: return
+            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val body = extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+            val L = app.vigil.security.license.Licensing
+            if (CodeFlood.eligible(pkg, "$title $body", Prefs.notifScreening,
+                    L.has(app.vigil.security.license.Licensing.Feature.NOTIFICATION_GUARD),
+                    n.flags and Notification.FLAG_GROUP_SUMMARY != 0, System.currentTimeMillis() - NoticePreview.arrival(n, sbn.postTime))) {
+                val key = sbn.key
+                exec.execute { app.vigil.security.core.CrashReporter.guard("VigilNotificationListener.approvals") {
+                    if (Prefs.notifScreening) CodeFlood.seen(applicationContext, key, appLabel(pkg), pkg)
+                } }
+            }
+            return
         }
         callSigns(sbn, pkg)
         if (!Prefs.notifScreening) return
@@ -169,19 +178,25 @@ class VigilNotificationListener : NotificationListenerService() {
         val preview = NoticePreview.read(sbn.notification) ?: return
         val title = preview.sender.ifBlank { appLabel(pkg) }
         val text = preview.text
+        val thread = sbn.notification.shortcutId.orEmpty()
+        val group = ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)
+        // Mail apps with several accounts name the mailbox in the small line above the text.
+        val account = if (!mail) "" else sequenceOf(Notification.EXTRA_SUB_TEXT, Notification.EXTRA_SUMMARY_TEXT).mapNotNull { sbn.notification.extras?.getCharSequence(it)?.toString() }
+            .firstNotNullOfOrNull { Regex("[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+").find(it)?.value }.orEmpty()
+        val arrived = if (mail) NoticePreview.arrival(sbn.notification, sbn.postTime) else 0L
+        val noticeId = if (mail) sbn.key + "\u0000" + arrived else ""
+        val scope = if (mail) app.vigil.security.core.AlertDedup.mailbox(account, noticeId)
+            else app.vigil.security.core.AlertDedup.conversation(pkg, thread, preview.ids, group)
         if (mail) app.vigil.security.core.NewMessages.rememberPreview(pkg, text, sbn.postTime)
 
-        if (CodeFlood.isRequest(pkg, "$title\n$text")) runCatching { CodeFlood.seen(applicationContext, "$title\n$text ${sbn.postTime}", appLabel(pkg)) }
 
         // Fake receipts / invoices sent as text or email: automatic check (own filters; trusted senders skipped)
-        if (!(cat == "Email" && (isTrustedEmailNotification(title, text) || app.vigil.security.overlay.VigilAccessibilityService.readsOpenEmails())))
-            app.vigil.security.receipt.ReceiptScanner.scanMessageText(applicationContext, text, title, appLabel(pkg), cat)
+        if (!sms && !(cat == "Email" && (isTrustedEmailNotification(title, text) || app.vigil.security.overlay.VigilAccessibilityService.readsOpenEmails())))
+            app.vigil.security.receipt.ReceiptScanner.scanMessageText(applicationContext, text, title, appLabel(pkg), cat, scope)
 
         // --- LAYER 4: Content-level filtering ---
-        // Skip group chats with very short messages (reactions, thumbs up, etc.)
-        if (ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false) && text.length < 30) return
-        // Skip very short notifications -- status updates, not substantive messages. A text ("IRS: u owe $1500") can be short.
-        if (text.length < (if (pkg in SMS_APPS) 8 else 20)) return
+        // Short messages can contain a link, a code request or one step of a longer conversation.
+        if (text.length < 8 && !NoticeNoise.actionable(text)) return
 
         // Skip app status lines (likes, views, follows, order updates...). Texting and chat apps carry messages from people,
         // so only their own status lines are skipped there; the words of a message decide nothing at this stage.
@@ -194,31 +209,21 @@ class VigilNotificationListener : NotificationListenerService() {
         // A notification only shows a display name ("PayPal", "LinkedIn"), which anyone can set, so the email check reads every
         // email's content; trusted company mail is recognized there from the real address when the full email is available.
 
-        // --- LAYER 6: Per-app history check ---
-        // Track notification rate per app. If this app normally sends lots of
-        // notifications (like a group chat), we need the message to be more suspicious.
-        val history = synchronized(appHistory) {
-            appHistory.getOrPut(pkg) { NotificationHistory() }.also {
-                it.record(System.currentTimeMillis())
-            }
-        }
-
-        // Dedup
-        val key = "$pkg|$title|$text"
-        synchronized(seen) { if (seen.containsKey(key)) return; seen[key] = System.currentTimeMillis() }
+        // Reposts are common. A later delivery or another sender needs its own review.
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        val reviewThread = if (mail) "$thread\u0000$scope" else thread
+        if (seen.duplicate(pkg, title, text, preview.ids, elapsed, reviewThread, group)) return
 
         val appCtx = applicationContext
         try {
             exec.execute {
                 // An exception escaping an executor thread would kill the whole app process, so nothing may escape here.
                 try {
+                    if (!Prefs.notifScreening || (sms && !Prefs.smsScreening)) return@execute
                     if (cat == "Email") {
                         // A new preview may be the only copy, even when screen access is enabled.
                         if (app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.EMAIL)) {
-                            // Mail apps with several accounts name the mailbox in the small line above the text.
-                            val account = sequenceOf(Notification.EXTRA_SUB_TEXT, Notification.EXTRA_SUMMARY_TEXT).mapNotNull { sbn.notification.extras?.getCharSequence(it)?.toString() }
-                                .firstNotNullOfOrNull { Regex("[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+").find(it)?.value }.orEmpty()
-                            EmailScanner.scanNotification(appCtx, appLabel(pkg), title, text, account)
+                            EmailScanner.scanNotification(appCtx, appLabel(pkg), title, text, account, noticeId, arrived)
                         }
                     } else {
                         // Require HIGH severity for ALL notification-sourced messages.
@@ -226,16 +231,23 @@ class VigilNotificationListener : NotificationListenerService() {
                         val channel = "${appLabel(pkg)} message"
                         val smsCheckSeesIt = pkg in SMS_APPS && Prefs.smsScreening && androidx.core.content.ContextCompat.checkSelfPermission(
                             appCtx, android.Manifest.permission.RECEIVE_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        fun review() {
+                            if (!Prefs.notifScreening || (sms && !Prefs.smsScreening)) return
+                            if (sms && app.vigil.security.core.ScreenDedup.claimSms(title, text, preview.ids, group)) return
+                            if (sms) app.vigil.security.receipt.ReceiptScanner.scanMessageText(appCtx, text, title, appLabel(pkg), cat, scope)
+                            MessageScreener.screen(appCtx, channel, title, text, minAlertSeverity = Severity.HIGH, ids = preview.ids,
+                                originPackage = pkg, thread = thread, group = group, elapsed = elapsed)
+                        }
                         if (smsCheckSeesIt) {
                             // An SMS is screened by the SMS check; an RCS chat message never reaches it, so screen those here.
                             later.schedule({
                                 try {
-                                    if (!app.vigil.security.core.ScreenDedup.seenRecently(text)) MessageScreener.screen(appCtx, channel, title, text, minAlertSeverity = Severity.HIGH, ids = preview.ids, originPackage = pkg)
+                                    review()
                                 } catch (t: Throwable) {
                                     app.vigil.security.core.CrashReporter.recordCaught("VigilNotificationListener.scanLater", t)
                                 }
                             }, 4, TimeUnit.SECONDS)
-                        } else MessageScreener.screen(appCtx, channel, title, text, minAlertSeverity = Severity.HIGH, ids = preview.ids, originPackage = pkg)
+                        } else review()
                     }
                 } catch (t: Throwable) {
                     app.vigil.security.core.CrashReporter.recordCaught("VigilNotificationListener.scan", t)
@@ -260,26 +272,10 @@ class VigilNotificationListener : NotificationListenerService() {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
     }.getOrDefault(pkg)
 
-    /**
-     * Simple ring buffer to track per-app notification frequency.
-     * Used to raise the alert threshold for high-frequency apps (group chats).
-     */
-    class NotificationHistory(private val windowMs: Long = 30 * 60 * 1000L) {
-        private val timestamps = ArrayDeque<Long>(32)
-
-        fun record(ts: Long) {
-            timestamps.addLast(ts)
-            // Purge entries older than the window
-            val cutoff = ts - windowMs
-            while (timestamps.isNotEmpty() && timestamps.first() < cutoff) timestamps.removeFirst()
-        }
-
-        /** True if this app sent 5+ notifications in the last 30 minutes (group chat behavior). */
-        fun isHighFrequency(): Boolean = timestamps.size >= 5
-    }
-
     companion object {
         @Volatile private var live: VigilNotificationListener? = null
+        private val connection = kotlinx.coroutines.flow.MutableStateFlow(false)
+        internal val connectionState: kotlinx.coroutines.flow.StateFlow<Boolean> get() = connection
         internal val connected: Boolean get() = live != null
         /** The notifications on the phone now, or null when the listener is not running. Read only when the person asks. */
         fun shownNow(): List<StatusBarNotification>? = runCatching { live?.activeNotifications?.toList() }.getOrNull()

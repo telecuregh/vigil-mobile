@@ -47,8 +47,8 @@ import kotlinx.coroutines.withContext
 @Composable
 fun TrainScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Train Vigil", modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("What you teach here stays on this phone and is used from the next moment on.", style = MaterialTheme.typography.bodySmall)
+        Text("Train ShieldLark", modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Choose what ShieldLark learns on this phone.", style = MaterialTheme.typography.bodySmall)
         val ctx = LocalContext.current.applicationContext
         FileLearning(ctx)
         SentFiles(ctx)
@@ -70,7 +70,7 @@ private fun FileLearning(ctx: Context) {
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { Library.all(ctx) } } }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { FileTraining.start(ctx, it) }
     SectionCard("Learn from a file") {
-        Text("Choose a document and Vigil reads it on this phone. Then ask about it, by voice or in the chat. A list of messages marked scam or real teaches the scam check, and a list of questions and answers becomes its answers.", style = MaterialTheme.typography.bodySmall)
+        Text("Ask about a file by voice or chat. Labeled messages train scam checks. Question and answer pairs teach replies.", style = MaterialTheme.typography.bodySmall)
         Text("PDF, Word, Excel, PowerPoint, text, CSV, JSON, web pages, emails and photos of a page.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (state.busy) {
             Text(raw(tr("Reading:") + " " + state.reading + if (state.pages > 1) "  (${state.page}/${state.pages})" else ""), modifier = Modifier.announced(), style = MaterialTheme.typography.bodyMedium)
@@ -97,7 +97,7 @@ private fun FileLearning(ctx: Context) {
             color = if (l.good) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
         if (lessons.isNotEmpty()) {
             HorizontalDivider()
-            Text(raw(tr("Files Vigil learned from:") + " ${lessons.size}"), fontWeight = FontWeight.Medium)
+            Text(raw(tr("Files ShieldLark learned from:") + " ${lessons.size}"), fontWeight = FontWeight.Medium)
             for (l in lessons.reversed()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(raw(l.name), style = MaterialTheme.typography.bodyMedium)
@@ -116,8 +116,8 @@ private fun SentFiles(ctx: Context) {
     if (!remember(license) { OwnerFiles.included() }) return
     val state by OwnerFiles.state.collectAsStateWithLifecycle()
     val lessons = Library.lessons.collectAsStateWithLifecycle().value.filter { it.from != 0L }
-    SectionCard("Files from Vigil") {
-        Text("The makers of Vigil can send files about anything useful, and Vigil learns from them by itself. Then ask about them, by voice or in the chat. Your phone fetches them, checks their signature and reads them here. Vigil's server only learns whether a file could be read.", style = MaterialTheme.typography.bodySmall)
+    SectionCard("Files from ShieldLark") {
+        Text("ShieldLark downloads signed learning files automatically. Your phone verifies and reads them locally, then reports whether it could read them.", style = MaterialTheme.typography.bodySmall)
         if (lessons.isEmpty() && !state.busy) Text("No files yet.", style = MaterialTheme.typography.bodyMedium)
         for (l in lessons.reversed()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -176,10 +176,10 @@ private fun VoiceTraining(ctx: Context) {
         }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) go() else message = tr("Microphone access is off.") }
-    SectionCard("Your \"Hey Vigil\"") {
-        Text("Say \"Hey Vigil\" four times, the way you always say it. Vigil learns your voice and accent. The recordings are deleted right after.", style = MaterialTheme.typography.bodySmall)
+    SectionCard("Your \"Hey ShieldLark\"") {
+        Text("Say \"Hey ShieldLark\" four times, the way you always say it. ShieldLark learns your voice and accent. The recordings are deleted right after.", style = MaterialTheme.typography.bodySmall)
         when {
-            step > 0 -> Text(raw(tr("Say it now:") + " \"Hey Vigil\"  ($step/$TIMES)"), modifier = Modifier.announced(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            step > 0 -> Text(raw(tr("Say it now:") + " \"Hey ShieldLark\"  ($step/$TIMES)"), modifier = Modifier.announced(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             step < 0 -> Text("Learning...", style = MaterialTheme.typography.titleMedium)
             busy -> Text("Good. Once more in a moment...", style = MaterialTheme.typography.titleMedium)
         }
@@ -220,14 +220,14 @@ internal fun OwnVoiceCard(ctx: Context) {
                 val ok = withContext(Dispatchers.Default) { runCatching { own.learn(ctx, read) }.onFailure { app.vigil.security.core.CrashReporter.recordCaught("OwnVoice.learn", it) }.getOrDefault(false) }
                 read.fill(0f)
                 known = own.known(ctx); on = own.on(ctx)
-                message = tr(if (ok) "Learned. From now on Vigil listens to you and leaves out the television, noise and other people." else
+                message = tr(if (ok) "Learned. From now on ShieldLark listens to you and leaves out the television, noise and other people." else
                     "That was not clear enough. Turn off the television, make sure nobody else is talking, hold the phone as you usually do and read the whole text.")
             } finally { clock.cancel(); left = 0; busy = false; if (was) BackgroundListening.hold(ctx, false) }
         }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) go() else message = tr("Microphone access is off.") }
     SectionCard("Listen only to me") {
-        Text("While you talk with Vigil, it follows your voice and leaves out the television, the radio, noise and other people. When you stop, it answers, even if the television goes on.", style = MaterialTheme.typography.bodySmall)
+        Text("Help ShieldLark focus on your voice. It may still pick up other people or background noise.", style = MaterialTheme.typography.bodySmall)
         when (val s = state) {
             is app.vigil.security.voice.neural.OwnVoice.State.Getting -> {
                 LinearProgressIndicator({ s.pct / 100f }, Modifier.fillMaxWidth())
@@ -237,7 +237,7 @@ internal fun OwnVoiceCard(ctx: Context) {
             app.vigil.security.voice.neural.OwnVoice.State.Ready -> {
                 if (known) Row(Modifier.fillMaxWidth().toggleRow(on) { on = it; own.setOn(ctx, it) }, verticalAlignment = Alignment.CenterVertically) {
                     Text("Listen only to my voice", Modifier.weight(1f)); Switch(checked = on, onCheckedChange = null) }
-                if (known && own.slow(ctx)) Text("This phone could not keep up, so Vigil listens to everything for now. Teach it again to retry.", style = MaterialTheme.typography.bodySmall)
+                if (known && own.slow(ctx)) Text("Voice filtering is off because this phone could not keep up. Retrain to try again.", style = MaterialTheme.typography.bodySmall)
                 if (left > 0) {
                     Text(raw(tr("Read this aloud:") + "  $left"), modifier = Modifier.announced(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     Text(OWN_TEXT, style = MaterialTheme.typography.titleMedium)
@@ -245,7 +245,7 @@ internal fun OwnVoiceCard(ctx: Context) {
                 else if (!known) Text("In a quiet room, read a short text aloud. It takes about fifteen seconds.", style = MaterialTheme.typography.bodySmall)
             }
             is app.vigil.security.voice.neural.OwnVoice.State.Failed -> Text(s.why, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-            else -> Text("Vigil needs two small voice models for this: one download of 107 MB, over Wi-Fi.", style = MaterialTheme.typography.bodySmall)
+            else -> Text("ShieldLark needs two small voice models for this: one download of 107 MB, over Wi-Fi.", style = MaterialTheme.typography.bodySmall)
         }
         if (message.isNotEmpty()) Text(raw(message), modifier = Modifier.announced(), style = MaterialTheme.typography.bodyMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -255,12 +255,12 @@ internal fun OwnVoiceCard(ctx: Context) {
                 if (known && !busy) TextButton({ own.forget(ctx); known = false; message = "" }) { Text("Forget my voice") }
             } else if (state !is app.vigil.security.voice.neural.OwnVoice.State.Getting) Button({ own.download(ctx, mobileData = false) }) { Text("Download") }
         }
-        Text("Vigil keeps a pattern of your voice and three seconds of it, sealed on this phone. They are never sent and are in no backup. This is for hearing you better. It is not a lock: do not rely on it to keep others out.", style = MaterialTheme.typography.bodySmall)
+        Text("Your voice pattern and a three-second sample stay encrypted on this phone. They are never sent or backed up. Voice filtering cannot prevent others from using ShieldLark.", style = MaterialTheme.typography.bodySmall)
         Text(raw("VoxLock (Apache 2.0) · WeSpeaker CAM++ (CC BY 4.0)"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 private const val OWN_SECONDS = 15
-private const val OWN_TEXT = "Vigil, this is my voice. Please listen to me, and leave out the television, the radio and everyone else in the room. I may talk softly in the evening, or quickly when I am busy. When I stop talking, it is your turn to answer."
+private const val OWN_TEXT = "ShieldLark, this is my voice. Please listen to me, and leave out the television, the radio and everyone else in the room. I may talk softly in the evening, or quickly when I am busy. When I stop talking, it is your turn to answer."
 
 @Composable
 private fun ScamTraining(ctx: Context) {
@@ -287,13 +287,13 @@ private fun ScamTraining(ctx: Context) {
         text = ""; marked = label to words
     }
     SectionCard("Scam or real?") {
-        Text("Mark examples to teach Vigil on this phone. Forget an example to remove its influence.", style = MaterialTheme.typography.bodySmall)
+        Text("Mark examples to teach ShieldLark on this phone. Forget an example to remove its influence.", style = MaterialTheme.typography.bodySmall)
         personal?.let { model ->
             Text("On-device learning", fontWeight = FontWeight.SemiBold)
             Text(raw("${model.real} routine · ${model.scams} scam examples"), style = MaterialTheme.typography.bodySmall)
             when {
                 model.active -> Text(raw("${model.rules} learned phrases active · 4 of 4 checks passed · ${model.width} words per pattern"))
-                minOf(model.real, model.scams) < 5 -> Text("Add at least five distinct examples of each kind. Vigil tests new patterns before using them.")
+                minOf(model.real, model.scams) < 5 -> Text("Add at least five distinct examples of each kind. ShieldLark tests new patterns before using them.")
                 else -> Text("Still learning. The patterns need more consistent examples before they can affect warnings.")
             }
         }
@@ -314,7 +314,7 @@ private fun ScamTraining(ctx: Context) {
                         else -> result.summary
                     }
                 }
-            } }, enabled = ready) { Text("What would Vigil say?") }
+            } }, enabled = ready) { Text("What would ShieldLark say?") }
         }
         if (verdict.isNotEmpty()) Text(raw(verdict), modifier = Modifier.announced(), style = MaterialTheme.typography.bodyMedium)
         marked?.let { (label, words) -> app.vigil.security.ui.HelpVigilLearn(label, "TRAIN", words) }
@@ -332,9 +332,18 @@ private fun ScamTraining(ctx: Context) {
             var ready by remember { mutableStateOf("") }
             TextButton({ scope.launch { ready = withContext(Dispatchers.IO) { runCatching { Feedback.exportTsv(app.vigil.security.ai.phone.PhoneSources.names(ctx)) }.getOrDefault("") } } }) { Text("Prepare for training") }
             if (ready.isNotEmpty()) {
-                Text("This is everything that would be shared. Vigil took out names, numbers, addresses and links it recognized. Read it before you share it: something personal can remain.", style = MaterialTheme.typography.bodySmall)
-                Text(raw(ready.take(3_000)), style = MaterialTheme.typography.bodySmall)
-                if (ready.length > 3_000) Text("The list is longer than what is shown here.", style = MaterialTheme.typography.bodySmall)
+                Text("Review all examples before sharing. ShieldLark removed recognized names, numbers, addresses and links. Personal details may remain.", style = MaterialTheme.typography.bodySmall)
+                val pages = remember(ready) { ready.chunked(1500) }
+                var page by remember(ready) { mutableIntStateOf(0) }
+                if (pages.size > 1) {
+                    Text("Sharing sends all ${pages.size} pages.", style = MaterialTheme.typography.bodySmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton({ if (page > 0) page-- }, enabled = page > 0) { Text("Previous") }
+                        Text("${page + 1} / ${pages.size}", modifier = Modifier.announced())
+                        TextButton({ if (page < pages.lastIndex) page++ }, enabled = page < pages.lastIndex) { Text("Next") }
+                    }
+                }
+                Text(raw(pages[page]), style = MaterialTheme.typography.bodySmall)
                 OutlinedButton({ runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, ready), null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Share these examples") }
             }
         }
@@ -351,9 +360,9 @@ private fun AnswerTraining(ctx: Context) {
     LaunchedEffect(changes) { taught = withContext(Dispatchers.IO) { ConversationMemory.all(ctx).filter { it.ask.isNotEmpty() }.reversed() } }
     val scope = rememberCoroutineScope()
     SectionCard("Answers in your words") {
-        Text("When you say this, Vigil answers exactly that. You can also teach it by voice: \"When I say good night, say sleep well, boss.\"", style = MaterialTheme.typography.bodySmall)
+        Text("When you say this, ShieldLark answers exactly that. You can also teach it by voice: \"When I say good night, say sleep well, boss.\"", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(ask, { ask = it.take(200); note = "" }, Modifier.fillMaxWidth(), label = { Text("When I say") }, singleLine = true)
-        OutlinedTextField(say, { say = it.take(600); note = "" }, Modifier.fillMaxWidth(), label = { Text("Vigil says") })
+        OutlinedTextField(say, { say = it.take(600); note = "" }, Modifier.fillMaxWidth(), label = { Text("ShieldLark says") })
         Button({ scope.launch {
             val ok = withContext(Dispatchers.IO) { ConversationMemory.teach(ctx, ask.trim(), say.trim()) }
             note = tr(if (ok) "Learned." else "I did not keep that. I never keep passwords, codes or card and ID numbers.")

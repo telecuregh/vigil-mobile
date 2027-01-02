@@ -25,11 +25,11 @@ object SosWords {
     fun text(a: SosAlert, follow: Boolean, now: Long): String = plain(buildString {
         val p = a.place
         if (follow && p != null) {
-            append("Update to the emergency text").append(if (a.from.isBlank()) "" else " from ${a.from}").append(", sent by Vigil.\n").append(place(p, now))
+            append("Update to the emergency text").append(if (a.from.isBlank()) "" else " from ${a.from}").append(", sent by ShieldLark.\n").append(place(p, now))
             append("\n").append(clock(now, "h:mm a, MMM d"))
             return@buildString
         }
-        if (a.from.isNotBlank()) append("EMERGENCY SOS from ${a.from}, sent by Vigil.\n")
+        if (a.from.isNotBlank()) append("EMERGENCY SOS from ${a.from}, sent by ShieldLark.\n")
         append((if (p == null) SosText.withoutLocation(a.message) else a.message).trim())
         if (p != null) append("\n").append(place(p, now)) else if (a.wantsPlace) append("\nMy location is not known yet.")
         if (a.battery in 0..100) append("\nBattery: ${a.battery}%")
@@ -40,7 +40,7 @@ object SosWords {
     // ---- what the person is told ----
 
     private fun why(p: SosProblem?): String = when (p) {
-        SosProblem.NO_PERMISSION -> "Vigil may not send texts. Allow SMS for Vigil in Android settings."
+        SosProblem.NO_PERMISSION -> "ShieldLark may not send texts. Allow SMS for ShieldLark in Android settings."
         SosProblem.NO_CONTACTS -> "There is no emergency contact. Add one on the SOS screen."
         SosProblem.NO_SMS -> "This device cannot send text messages."
         SosProblem.BAD_NUMBER -> "A saved number is not valid. Check it on the SOS screen."
@@ -54,7 +54,7 @@ object SosWords {
         null -> ""
     }
 
-    private const val CALL = "Call someone, or call 911 if you are in danger."
+    private const val CALL = "If you are in danger, call your local emergency number."
 
     fun title(r: SosResult): String = when {
         r.sent > 0 && r.sent == r.total -> "SOS text sent"
@@ -71,9 +71,9 @@ object SosWords {
         r.total == 0 || r.failed == r.total -> "NO ONE was texted. ${why(r.problem)} $CALL"
         r.sent == r.total -> "SOS text sent to ${r.sent} of ${r.total} contact(s). Android does not say if they read it."
         r.waiting > 0 && !r.answered && r.sent == 0 -> "Sending your SOS text to ${r.total} contact(s). It is not sent yet."
-        r.waiting > 0 && r.sent == 0 -> "NOT sent yet. ${why(r.problem)} Vigil keeps trying for 2 hours. $CALL"
+        r.waiting > 0 && r.sent == 0 -> "NOT sent yet. ${why(r.problem)} ShieldLark keeps trying for 2 hours. $CALL"
         r.waiting > 0 && !r.answered -> "SOS text sent to ${r.sent} of ${r.total} contact(s). The others are still being sent."
-        r.waiting > 0 -> "SOS text sent to ${r.sent} of ${r.total} contact(s). Still waiting: ${r.waiting}. ${why(r.problem)} Vigil keeps trying."
+        r.waiting > 0 -> "SOS text sent to ${r.sent} of ${r.total} contact(s). Still waiting: ${r.waiting}. ${why(r.problem)} ShieldLark keeps trying."
         r.sent > 0 && r.failed > 0 -> "SOS text sent to ${r.sent} of ${r.total} contact(s). Not sent: ${r.failed}. ${why(r.problem)}"
         r.sent > 0 -> "SOS text sent to ${r.sent} of ${r.total} contact(s). You stopped the rest."
         else -> "NO ONE was texted. You stopped the texts before they were sent."

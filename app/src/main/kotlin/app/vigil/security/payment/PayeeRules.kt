@@ -675,7 +675,7 @@ object PayeeRules {
                         val d = fresh.first()
                         reasons += "${p.name} asks you to pay to ${d.describe()}. That is not saved for ${p.name}."
                         if (d.type == DestType.BANK_ACCOUNT && p.accountHint.length == 4 && p.destinations.none { it.type == d.type.name && it.fp.isNotEmpty() } && d.last4 == p.accountHint.takeLast(4))
-                            reasons += "The last 4 digits match the hint you saved, but 4 digits can't prove the whole account. Confirm it once and Vigil will remember it."
+                            reasons += "The last 4 digits match the hint you saved, but 4 digits can't prove the whole account. Confirm it once and ShieldLark will remember it."
                         var extra = pressure(reasons)
                         change?.let { extra++; reasons += "They say their details changed."; quote(it) }
                         val third = x.thirdParty != null || (x.holderName != null && nameKey(x.holderName).split(' ').none { it.length > 1 && it in nameKey(p.name).split(' ') })

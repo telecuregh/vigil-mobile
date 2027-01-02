@@ -53,7 +53,7 @@ internal fun AssistantAiSettings(onClose: () -> Unit) {
                 Row(Modifier.fillMaxWidth().toggleRow(think) { think = it; app.vigil.security.ai.Thoughts.setOn(ctx, it) }, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Think before answering", fontWeight = FontWeight.SemiBold)
-                        Text("Shows what Vigil thinks about your question before it writes. Answers start a few seconds later. Needs Smart or Max. Spoken talk stays quick, without it.", style = MaterialTheme.typography.bodySmall)
+                        Text("Shows what ShieldLark thinks about your question before it writes. Answers start a few seconds later. Needs Smart or Max. Spoken talk stays quick, without it.", style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(checked = think, onCheckedChange = null)
                 }
@@ -71,7 +71,7 @@ internal fun AssistantAiSettings(onClose: () -> Unit) {
                         Column(Modifier.padding(start = 8.dp).weight(1f)) {
                             Text(when (option) { AiChoice.MAX -> "Max"; AiChoice.SMART -> "Smart (default)"; AiChoice.FAST -> "Fast"; AiChoice.OFF -> "Off" }, fontWeight = FontWeight.SemiBold)
                             Text(when {
-                                option == AiChoice.OFF -> "Vigil's guides and tools still work."
+                                option == AiChoice.OFF -> "ShieldLark's guides and tools still work."
                                 model == null -> "This phone does not have enough memory."
                                 else -> "${model.name} · download ${model.sizeText} · uses up to ${model.roomText} of storage"
                             }, style = MaterialTheme.typography.bodySmall)
@@ -91,7 +91,7 @@ internal fun AssistantAiSettings(onClose: () -> Unit) {
                         TextButton({ act { LocalLlm.pause(it) } }) { Text("Pause") }
                         if (s.wifi) TextButton({ act { LocalLlm.download(it, mobileData = true) } }) { Text("Use mobile data") }
                     }
-                    is LocalLlm.State.Unsupported -> Text("This phone can't run the on-device AI. Vigil's guides and tools still work.", style = MaterialTheme.typography.bodySmall)
+                    is LocalLlm.State.Unsupported -> Text("This phone can't run the on-device AI. ShieldLark's guides and tools still work.", style = MaterialTheme.typography.bodySmall)
                     is LocalLlm.State.Off -> {}
                     else -> {
                         if (s is LocalLlm.State.Failed) Text(s.why, color = Color(0xFFC62828).readable(), style = MaterialTheme.typography.bodySmall)

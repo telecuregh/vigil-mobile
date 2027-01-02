@@ -32,8 +32,8 @@ import app.vigil.security.sos.SosManager
 
 /** Family, care, SOS, driving, remote help and the records. What tells or shows something to other people is only ever turned on by the person. */
 internal object LifeFamily {
-    private const val NOT_CONNECTED = "This phone is not connected to Vigil's server yet, so it has no family group. Activate your license first."
-    private const val NO_ANSWER = "Vigil's server did not answer. Check your internet connection and try again."
+    private const val NOT_CONNECTED = "This phone is not connected to ShieldLark's server yet, so it has no family group. Activate your license first."
+    private const val NO_ANSWER = "ShieldLark's server did not answer. Check your internet connection and try again."
 
     private val family = FeatureLink("family", listOf("my family", "family group", "family plan"),
         facts = Life.facts(Feature.FAMILY_LOCATION) {
@@ -48,7 +48,7 @@ internal object LifeFamily {
         }))
 
     private val codeWord = FeatureLink("codeword", listOf("my code word", "family password", "secret word"),
-        facts = { ctx -> listOf(Fact(if (app.vigil.security.family.CodeWord.read(ctx) != null) "A family code word is set. Vigil keeps only a scrambled form and cannot say it."
+        facts = { ctx -> listOf(Fact(if (app.vigil.security.family.CodeWord.read(ctx) != null) "A family code word is set. ShieldLark keeps only a scrambled form and cannot say it."
             else "No family code word is set yet. You set it on its own screen.")) })
 
     private fun outbox() = FeatureLink("outbox", listOf("text outbox", "texts waiting to send"),
@@ -60,14 +60,14 @@ internal object LifeFamily {
             say(if (FamilyLocationService.running.value) "Your family can see where this phone is." else "Your family cannot see where this phone is.")
             say("Family members on this phone's map: ${FamilyLocationStore.members.value.count { !it.isSelf }}")
             say("Safe zones that alert: ${FamilyLocationStore.geofences.value.count { it.enabled }}")
-            if (!FamilyLocationService.hasLocationPermission(ctx)) say("Location is not allowed for Vigil, so it cannot be shared.")
+            if (!FamilyLocationService.hasLocationPermission(ctx)) say("Location is not allowed for ShieldLark, so it cannot be shared.")
         },
         switches = listOf(Life.yours("share", "Share my location with my family", listOf("family location sharing", "sharing my location with my family", "location sharing with my family", "family location", "family tracking"), "family_location",
             "Your family would see where you are. Only you can turn that on, here.", Feature.FAMILY_LOCATION) { FamilyLocationService.running.value }))
 
     private fun caregiver() = FeatureLink("caregiver", listOf("caregiver mode", "caregiver sharing", "care alerts"),
         facts = Life.facts(Feature.CAREGIVER) {
-            say(if (Prefs.caregiverShare) "Your family is told when Vigil stops a serious scam on this phone." else "Your family is not told about scams on this phone.")
+            say(if (Prefs.caregiverShare) "Your family is told when ShieldLark stops a serious scam on this phone." else "Your family is not told about scams on this phone.")
             say(if (Prefs.caregiverLastAlertTs > 0) "Newest alert about someone you look after: ${PersonalAi.time(Prefs.caregiverLastAlertTs)}" else "No alert about someone you look after has come in.")
         },
         switches = listOf(Life.yours("share", "Share scam alerts with my family", listOf("sharing scam alerts", "scam alert sharing", "caregiver mode", "caregiver sharing", "family scam alerts"), "caregiver",
@@ -103,7 +103,7 @@ internal object LifeFamily {
             parent("safe_search", "Safe search", listOf("safe search for my child", "parental safe search")) { ContentFilter.getConfig().run { enabled && safeSearchEnabled } },
             parent("youtube", "YouTube restricted mode", listOf("restricted youtube", "youtube restriction", "youtube for kids mode")) { ContentFilter.getConfig().run { enabled && youtubeRestricted } },
             parent("approval", "Approve new apps first", listOf("app approval", "app approvals", "new app approval")) { AppCategoryManager.approvalModeEnabled },
-            if (!Edition.FULL) null else parent("settings_lock", "Close Android's settings pages about Vigil", listOf("settings lock", "locking the settings pages about vigil", "keep vigil switched on")) { ParentalWatch.controlsOn() && ParentalPin.isSetup && ParentalWatch.keepSettingsLocked },
+            if (!Edition.FULL) null else parent("settings_lock", "Close Android's settings pages about ShieldLark", listOf("settings lock", "locking the settings pages about vigil", "keep vigil switched on")) { ParentalWatch.controlsOn() && ParentalPin.isSetup && ParentalWatch.keepSettingsLocked },
             if (!Edition.FULL) null else parent("tell_parent", "Tell a parent's phone when controls are changed", listOf("parent alerts", "telling my parent phone")) { ParentalWatch.sharing },
         ))
 
@@ -111,16 +111,14 @@ internal object LifeFamily {
 
     private fun sosReady(ctx: Context) = listOf(
         if (Prefs.sosContacts.isEmpty()) "SOS has no emergency contact yet, so nobody would be told." else "Emergency contacts saved: ${Prefs.sosContacts.size}",
-        if (SosManager.hasPermissions(ctx)) "Vigil may send texts for SOS." else "Vigil may not send texts yet, so an SOS alert cannot go out.",
+        if (SosManager.hasPermissions(ctx)) "ShieldLark may send texts for SOS." else "ShieldLark may not send texts yet, so an SOS alert cannot go out.",
         when { !Prefs.sosShareLocation -> "An SOS alert goes out without your location."; SosManager.hasLocationPermission(ctx) -> "An SOS alert includes your location."
-            else -> "Location is not allowed for Vigil, so an SOS alert goes out without a map link." })
+            else -> "Location is not allowed for ShieldLark, so an SOS alert goes out without a map link." })
     private val sos = FeatureLink("sos", listOf("sos button", "sos alerts", "emergency alert"),
         facts = Life.facts { ctx -> sosReady(ctx).forEach { say(it) }; if (FamilySosManager.isActive()) say("An SOS alert is active right now.") },
         switches = listOfNotNull(
             Life.yours("location", "Include my location", listOf("location in sos", "sos location", "my location in sos alerts", "sos with location"), "sos",
                 "Your emergency contacts would get your location with an SOS alert. Turn it on here yourself.") { Prefs.sosShareLocation && SosManager.hasLocationPermission(it) },
-            if (!Edition.FULL) null else Life.yours("call_911", "Call 911 in a family SOS", listOf("calling 911 automatically", "automatic 911 call", "auto call 911"), "family_location",
-                "This would make the phone call 911 during a family SOS. Only you can turn that on, in the SOS settings of Family location.", Feature.FAMILY_LOCATION) { FamilySosManager.autoCall911(it) },
             if (!Edition.FULL) null else Life.yours("record", "Record sound in a family SOS", listOf("sos recording", "sound recording in sos", "recording during sos"), "family_location",
                 "This would record sound during a family SOS. Only you can turn that on, in the SOS settings of Family location.", Feature.FAMILY_LOCATION) { FamilySosManager.recordAudio(it) },
         ),
@@ -132,7 +130,7 @@ internal object LifeFamily {
         facts = Life.facts(Feature.DRIVE_SAFETY) { ctx ->
             say(if (DriveMonitorService.running.value) "Drive and crash detection is running." else "Drive and crash detection is not running.")
             DriveMonitorService.live.value?.let { say("Driving now. Distance so far: ${Units.distance(it.distanceKm)} · Hard brakes: ${it.hardBrakes}") }
-            if (!DriveMonitorService.hasPermission(ctx)) say("Location is not allowed for Vigil, so drives cannot be noticed.")
+            if (!DriveMonitorService.hasPermission(ctx)) say("Location is not allowed for ShieldLark, so drives cannot be noticed.")
             if (!Edition.FULL && Prefs.sosContacts.isEmpty()) say("You have no SOS contacts yet, so nobody would be told about a crash.")
         },
         switches = listOf(Life.yours("detect", "Drive & crash detection", listOf("drive detection", "crash detection", "driving safety", "drive safety", "drive monitoring"), "driving",
@@ -164,6 +162,23 @@ internal object LifeFamily {
     internal fun stories(all: List<Story>): List<String> = if (all.isEmpty()) listOf("There is no attack story. Separate warnings are in the activity log.") else listOfNotNull(
         "Attacks in progress: ${all.count { it.state == StoryState.ACTIVE }}", "Signs being watched: ${all.count { it.state == StoryState.FORMING }}", "Closed stories: ${all.count { it.state == StoryState.CLOSED }}",
         all.filter { it.open }.maxOfOrNull { it.lastTs }?.let { "Newest sign: ${PersonalAi.time(it)}" })
+    private val adPrivacy = FeatureLink("ad_privacy", listOf("ad privacy", "personalized ads", "ad tracking"),
+        facts = { listOf(Fact("Check published defaults and open privacy choices. Each account can have different settings.")) })
+    private val changedRatings = FeatureLink("changed_ratings", listOf("changed ratings", "rechecked alerts", "corrected warnings"),
+        facts = { listOf(Fact("Review the evidence for updated warnings in Activity Log.")) })
+    private val notices = FeatureLink("app_notices", listOf("app privacy notices", "privacy policy", "privacy switches"),
+        facts = { listOf(Fact("Check an app’s published privacy terms under Scan. A policy cannot confirm your account settings.")) })
+    private val activity = FeatureLink("privacy_activity", listOf("vigil privacy activity", "pause optional checks"),
+        facts = { listOf(Fact("Review recent ShieldLark checks and pause optional monitoring under Scan.")) })
+    private val brokers = FeatureLink("brokers", listOf("data broker removal", "broker opt out"),
+        facts = { listOf(Fact("Search by name or address, confirm your listings and track removal requests for free.")) })
+
+    private val removalTracker = FeatureLink("broker_tracker", listOf("removal tracker", "broker tracker", "track removals", "removal requests"),
+        facts = { listOf(Fact("Open the removal tracker to review requests, follow up and check whether a listing is still visible.")) })
+
+    private val detective = FeatureLink("detective", listOf("vigil detective", "recovery checklist", "incident report"),
+        facts = { listOf(Fact("ShieldLark Detective checks shared requests and saved warnings. You choose what to include before saving a report.")) })
+
     private val incidents = FeatureLink("incidents", listOf("attack stories", "attacks", "incidents"),
         facts = Life.facts { stories(IncidentCorrelationEngine.stories.value).forEach { say(it) } },
         actions = listOf(FeatureAction("summary", "Summarize attack stories", listOf("attack summary", "attack stories summary", "check for attacks", "incident summary", "attack check")) {
@@ -174,7 +189,7 @@ internal object LifeFamily {
         }))
 
     internal fun verdict(valid: Boolean, records: Int, problems: Int) = when {
-        records == 0 && valid -> "There are no evidence records yet. They are saved by themselves when Vigil finds a threat."
+        records == 0 && valid -> "There are no evidence records yet. They are saved by themselves when ShieldLark finds a threat."
         valid -> "Evidence records checked: $records\nEvery record is as it was saved."
         else -> "Evidence records checked: $records\nProblems found in the records: $problems\nSome evidence was changed or is missing. Open Evidence center for the details."
     }
@@ -189,5 +204,5 @@ internal object LifeFamily {
             EvidenceRepository.verifyIntegrity().let { r -> Outcome.Done(verdict(r.valid, r.totalRecords, r.brokenLinks.size)) }
         }))
 
-    val all: List<FeatureLink> = listOfNotNull(family, codeWord, if (Edition.FULL) outbox() else null, if (Edition.FULL) location() else null, if (Edition.FULL) caregiver() else null, parental, sos, driving, remote, incidents, evidence)
+    val all: List<FeatureLink> = listOfNotNull(family, codeWord, if (Edition.FULL) outbox() else null, if (Edition.FULL) location() else null, if (Edition.FULL) caregiver() else null, parental, sos, driving, remote, incidents, detective, brokers, removalTracker, notices, adPrivacy, changedRatings, activity, evidence)
 }

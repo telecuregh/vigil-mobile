@@ -54,7 +54,7 @@ internal class Ears(ctx: Context, to: Hearing) {
     fun start(handed: Handed) = false
     fun fresh() {}
     fun stop(keep: Boolean = false) {}
-    companion object { fun supported(ctx: Context) = false; fun fits() = false; fun again(ctx: Context) {}; fun warm(ctx: Context) {} }
+    companion object { fun words(ctx: Context, x: FloatArray): String? = null; fun supported(ctx: Context) = false; fun fits() = false; fun again(ctx: Context) {}; fun warm(ctx: Context) {} }
 }
 
 internal object WakeTraining {

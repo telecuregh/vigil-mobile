@@ -31,7 +31,10 @@ import java.io.File
  * same handle, and then only the newer one is told anything.
  */
 object DecoyFolder {
-    private const val DIR = "Vigil Backup"
+    private const val CURRENT_DIR = "ShieldLark Backup"
+    private const val LEGACY_DIR = "Vigil Backup"
+    @Volatile private var DIR = CURRENT_DIR
+    val displayPath get() = "Downloads/$DIR"
     private const val PREFS = "vigil_decoys"
     private const val KEY_TESTING = "testing"
     private const val SAMPLE = 64 * 1024
@@ -60,6 +63,8 @@ object DecoyFolder {
         try {
             observer?.stopWatching(); observer = null; live.value = false
             if (!guard && !honeypot) return
+            // Keep watching existing owned decoys in place across the rebrand.
+            DIR = if (entries(ctx, LEGACY_DIR).isNotEmpty()) LEGACY_DIR else CURRENT_DIR
             removeUnreachable(ctx)
             finishInterruptedTest(ctx)
             create(ctx)
@@ -134,12 +139,12 @@ object DecoyFolder {
     }
 
     /** The files in the folder that this installation of Vigil made. After a reinstall, older ones belong to nobody and new ones are made. */
-    private fun entries(ctx: Context): List<Entry> {
+    private fun entries(ctx: Context, directory: String = DIR): List<Entry> {
         val out = ArrayList<Entry>()
         val c = MediaStore.MediaColumns._ID; val n = MediaStore.MediaColumns.DISPLAY_NAME
         ctx.contentResolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, arrayOf(c, n),
             "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
-            arrayOf("${Environment.DIRECTORY_DOWNLOADS}/$DIR/", ctx.packageName), null)?.use { q ->
+            arrayOf("${Environment.DIRECTORY_DOWNLOADS}/$directory/", ctx.packageName), null)?.use { q ->
             while (q.moveToNext()) {
                 val name = q.getString(1) ?: continue
                 if (GuardRules.baseOf(name) != null) out += Entry(ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, q.getLong(0)), name)
@@ -170,7 +175,7 @@ object DecoyFolder {
 
     /** Older versions also kept decoys in Vigil's own folders, where no other app can go. */
     private fun removeUnreachable(ctx: Context) {
-        val old = listOfNotNull(File(ctx.filesDir, "Guard"), ctx.getExternalFilesDir(null)?.let { File(it, DIR) })
+        val old = listOfNotNull(File(ctx.filesDir, "Guard"), ctx.getExternalFilesDir(null)?.let { File(it, LEGACY_DIR) })
         for (d in old) if (d.isDirectory) { HoneypotManager.DECOY_NAMES.forEach { File(d, it).delete() }; d.delete() }
     }
 

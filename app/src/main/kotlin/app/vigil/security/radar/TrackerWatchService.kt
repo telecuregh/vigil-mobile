@@ -66,7 +66,7 @@ class TrackerWatchService : Service() {
         val stop = PendingIntent.getService(this, 1, Intent(this, TrackerWatchService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CH).setSmallIcon(R.drawable.ic_notif)
             .setContentTitle(tr("Tracker watch"))
-            .setContentText(tr("Silent. You'll only hear from Vigil if a tracker follows you."))
+            .setContentText(tr("Silent. You'll only hear from ShieldLark if a tracker follows you."))
             .setOngoing(true).setPriority(NotificationCompat.PRIORITY_MIN).setSilent(true).setContentIntent(open)
             .addAction(0, tr("Stop"), stop).build()
     }

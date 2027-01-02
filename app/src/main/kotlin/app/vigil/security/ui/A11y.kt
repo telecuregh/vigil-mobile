@@ -71,7 +71,11 @@ fun Modifier.decorative(): Modifier = clearAndSetSemantics { }
  * sentence and "…" is no help to someone who enlarged it to read it.
  */
 @Composable @ReadOnlyComposable
-fun roomyLines(normal: Int): Int = if (largeText()) Int.MAX_VALUE else normal
+fun roomyLines(normal: Int): Int = when {
+    largeText() -> Int.MAX_VALUE
+    androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380 -> maxOf(2, normal)
+    else -> normal
+}
 
 /** For the title in a top bar, whose height is fixed: with large text it starts smaller, so two enlarged lines still fit. */
 @Composable @ReadOnlyComposable
@@ -88,7 +92,8 @@ fun largeText(): Boolean = LocalDensity.current.fontScale >= 1.3f
  */
 @Composable
 fun SideBySide(modifier: Modifier = Modifier, spacing: Dp = 8.dp, vararg pieces: @Composable (Modifier) -> Unit) {
-    if (largeText()) Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) { pieces.forEach { it(Modifier.fillMaxWidth()) } }
+    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360
+    if (largeText() || (narrow && pieces.size > 2)) Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) { pieces.forEach { it(Modifier.fillMaxWidth()) } }
     else Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing)) { pieces.forEach { it(Modifier.weight(1f)) } }
 }
 

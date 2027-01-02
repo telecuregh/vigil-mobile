@@ -15,6 +15,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
@@ -63,6 +64,8 @@ object EmailOAuthManager {
         val refreshToken: String = "",
         val expiresAtMs: Long = 0L,
         val email: String = "",
+        /** Distinguishes two explicit connections even if a provider reuses a credential. */
+        val grant: String = "",
     )
 
     @Serializable
@@ -71,11 +74,10 @@ object EmailOAuthManager {
     )
 
     // In-flight PKCE state
-    private var pendingProvider: Provider? = null
     private var pendingVerifier: String? = null
     private var pendingState: String? = null
 
-    // Google loopback server
+    private var pendingSince = 0L
 
     // ---------- Token persistence (encrypted) ----------
 
@@ -87,19 +89,51 @@ object EmailOAuthManager {
 
     private fun read(file: java.io.File) = json.decodeFromString<TokenStore>(String(KeystoreCrypto.open(KEY_ALIAS, file.readBytes())))
 
-    /**
-     * Changes the list of mailboxes in one step. A background check that renewed one mailbox's access while another was being
-     * added used to write back the list it had read before, and the new mailbox was gone. A list that cannot be read is tried
-     * once more, and only then started over.
-     */
+    /** Never overwrite an unreadable store or install the result of a stale refresh. */
     @Synchronized
-    private fun change(ctx: Context, by: (List<OAuthTokens>) -> List<OAuthTokens>) {
+    private fun change(ctx: Context, by: (List<OAuthTokens>) -> List<OAuthTokens>?): Boolean {
         val file = java.io.File(ctx.filesDir, TOKEN_FILE)
-        val now = if (!file.exists()) TokenStore() else runCatching { read(file) }.recoverCatching { Thread.sleep(300); read(file) }.getOrElse { Log.w(TAG, "Token store damaged, starting over"); TokenStore() }
-        val blob = KeystoreCrypto.seal(KEY_ALIAS, json.encodeToString(now.copy(accounts = by(now.accounts))).toByteArray())
+        val now = if (file.exists()) read(file) else TokenStore()
+        val next = by(now.accounts) ?: return false
+        val blob = KeystoreCrypto.seal(KEY_ALIAS, json.encodeToString(TokenStore(next)).toByteArray())
         val part = java.io.File(ctx.filesDir, "$TOKEN_FILE.part")
         part.writeBytes(blob)
-        if (!part.renameTo(file)) { file.writeBytes(blob); part.delete() }
+        check(part.renameTo(file)) { "Could not save mailbox connection" }
+        return true
+    }
+
+    internal fun refreshed(all: List<OAuthTokens>, expected: OAuthTokens, updated: OAuthTokens): List<OAuthTokens>? {
+        if (updated.provider != expected.provider || updated.grant != expected.grant ||
+            (expected.email.isNotBlank() && !expected.email.equals(updated.email, true)) || expected !in all) return null
+        return all.map { if (it == expected) updated else it }
+    }
+
+    @Synchronized private fun install(ctx: Context, tokens: OAuthTokens, old: OAuthTokens? = null): Boolean {
+        if (!change(ctx) { all ->
+                if (old == null) others(TokenStore(all), tokens.provider, tokens.email) + tokens
+                else refreshed(all, old, tokens)
+            }) return false
+        if (old == null) {
+            MailHealth.clear(ctx, EmailFetcher.cursorKey(tokens.provider.name.lowercase(), tokens.email))
+            app.vigil.security.core.NewMessages.connected(tokens.email)
+        }
+        MailSignIn.worked(ctx, tokens.email)
+        return true
+    }
+
+    @Synchronized internal fun begin(ctx: Context, account: OAuthTokens): MailHealth.Attempt? {
+        if (getAccount(ctx, account.provider, account.email)?.grant != account.grant) return null
+        return MailHealth.begin(ctx, EmailFetcher.cursorKey(account.provider.name.lowercase(), account.email))
+    }
+
+    @Synchronized private fun refused(ctx: Context, old: OAuthTokens) {
+        if (old == getAccount(ctx, old.provider, old.email)) MailSignIn.failed(ctx, old.email)
+    }
+
+    /** The worker distinguishes a locked keystore from a disconnected mailbox. */
+    internal fun screeningAccounts(ctx: Context): List<OAuthTokens> {
+        val file = java.io.File(ctx.filesDir, TOKEN_FILE)
+        return if (file.exists()) read(file).accounts else emptyList()
     }
 
     /** Every signed-in mailbox. A person can have several from the same provider. */
@@ -115,17 +149,18 @@ object EmailOAuthManager {
     fun connectedEmail(ctx: Context, provider: Provider): String =
         getAccount(ctx, provider)?.email ?: ""
 
-    fun disconnect(ctx: Context, provider: Provider, email: String) {
-        runCatching {
-            change(ctx) { all -> all.filterNot { it.provider == provider && it.email.equals(email, true) } }
-        }.onFailure { Log.w(TAG, "disconnect failed", it) }
-        MailSignIn.worked(ctx, email)   // it is gone, so there is nothing to sign in to
-        getEncryptedPrefs(ctx).edit().remove(EmailFetcher.cursorKey(provider.name.lowercase(), email)).apply()
-    }
+    @Synchronized fun disconnect(ctx: Context, provider: Provider, email: String): Boolean = runCatching {
+        change(ctx) { all -> all.filterNot { it.provider == provider && it.email.equals(email, true) } }
+        MailHealth.clear(ctx, EmailFetcher.cursorKey(provider.name.lowercase(), email))
+        MailSignIn.worked(ctx, email)
+        true
+    }.onFailure { Log.w(TAG, "disconnect failed", it) }.getOrDefault(false)
 
     /** The mail server no longer takes this mailbox's token, although its time is not up: the next [getValidToken] gets a new one. */
-    internal fun expire(ctx: Context, provider: Provider, email: String) = change(ctx) { all ->
-        all.map { if (it.provider == provider && it.email.equals(email, true)) it.copy(expiresAtMs = 0L) else it }
+    internal fun expire(ctx: Context, provider: Provider, email: String, accessToken: String, job: MailHealth.Attempt) = change(ctx) { all ->
+        if (!job.current()) return@change null
+        val old = all.firstOrNull { it.provider == provider && it.email.equals(email, true) && it.accessToken == accessToken }
+        old?.let { refreshed(all, it, it.copy(expiresAtMs = 0L)) }
     }
 
     // ---------- PKCE helpers ----------
@@ -182,51 +217,65 @@ object EmailOAuthManager {
     private fun pendingPrefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("vigil_oauth_pending", Context.MODE_PRIVATE)
 
     private fun savePending(ctx: Context) {
-        pendingPrefs(ctx).edit().putString("p", pendingProvider?.name).putString("v", pendingVerifier)
-            .putString("s", pendingState).putLong("t", System.currentTimeMillis()).apply()
-    }
-
-    private fun restorePending(ctx: Context) {
-        if (pendingVerifier != null) return
         val sp = pendingPrefs(ctx)
-        if (System.currentTimeMillis() - sp.getLong("t", 0) > 15 * 60_000L) return
-        pendingProvider = sp.getString("p", null)?.let { runCatching { Provider.valueOf(it) }.getOrNull() }
-        pendingVerifier = sp.getString("v", null)
-        pendingState = sp.getString("s", null)
+        // A failed durable save can still be completed while this process is alive.
+        val encrypted = runCatching {
+            Base64.encodeToString(KeystoreCrypto.seal(KEY_ALIAS, requireNotNull(pendingVerifier).toByteArray()), Base64.NO_WRAP)
+        }.getOrNull()
+        sp.edit().clear().putString("sealed", encrypted).putString("s", pendingState).putLong("t", pendingSince).apply()
     }
 
-    private fun clearPending(ctx: Context) { pendingPrefs(ctx).edit().clear().apply() }
+    @Synchronized private fun takePending(ctx: Context, state: String): String? {
+        val sp = pendingPrefs(ctx)
+        val memory = pendingVerifier != null
+        val created = if (memory) pendingSince else sp.getLong("t", 0L)
+        val expected = if (memory) pendingState else sp.getString("s", null)
+        if (state.isBlank() || state != expected) return null
+        val verifier = if (!MailProviderData.currentGrant(created, System.currentTimeMillis())) null
+            else if (memory) pendingVerifier else runCatching {
+                val sealed = sp.getString("sealed", null) ?: return@runCatching null
+                String(KeystoreCrypto.open(KEY_ALIAS, Base64.decode(sealed, Base64.NO_WRAP)), Charsets.UTF_8)
+            }.getOrNull()
+        pendingState = null
+        pendingVerifier = null
+        pendingSince = 0L
+        sp.edit().clear().apply()
+        return verifier?.takeIf { it.isNotBlank() }
+    }
 
     // ---------- Gmail (Google Play services) ----------
 
-    /** Stores the Gmail read-only access Google just granted and looks up which address it belongs to. */
-    suspend fun saveGoogleAccess(ctx: Context, accessToken: String, wanted: String? = null): Boolean = withContext(Dispatchers.IO) {
-        val email = runCatching {
-            val conn = SecureHttp.openConnection("https://gmail.googleapis.com/gmail/v1/users/me/profile")
+    private fun googleAddress(accessToken: String): String? = runCatching {
+        val conn = SecureHttp.openConnection("https://gmail.googleapis.com/gmail/v1/users/me/profile")
+        try {
+            conn.instanceFollowRedirects = false
+            conn.useCaches = false
             conn.setRequestProperty("Authorization", "Bearer $accessToken")
             val code = conn.responseCode
-            val body = if (code in 200..299) conn.inputStream.bufferedReader().readText() else {
-                val err = conn.errorStream?.bufferedReader()?.readText() ?: ""
+            if (code !in 200..299) {
+                val error = conn.errorStream?.let { MailProviderData.read(it, 65536) }.orEmpty()
                 lastError = when {
-                    "SERVICE_DISABLED" in err || "has not been used" in err || "accessNotConfigured" in err ->
-                        "Gmail API is turned off in the Google Cloud project. Enable \"Gmail API\" there, then connect again."
-                    code == 403 -> "Google refused Gmail access (403). If the app is in Testing, add your Gmail address as a test user."
+                    "SERVICE_DISABLED" in error || "accessNotConfigured" in error -> "Enable Gmail API in the Google Cloud project and connect again."
+                    code == 403 -> "Google refused Gmail access (403). If the app is in testing, add the mailbox as a test user."
                     else -> "Gmail answered $code"
                 }
                 null
-            }
-            conn.disconnect()
-            body?.let { json.decodeFromString<JsonObject>(it)["emailAddress"]?.jsonPrimitive?.content }
-        }.getOrNull() ?: return@withContext false
-        // Google answered for another account than the one that was picked: saving it would look as if nothing had been added.
-        if (wanted != null && !email.equals(wanted, true) && getAccount(ctx, Provider.GOOGLE, email) != null) {
-            lastError = "Google gave access to $email again, not to $wanted. Use an app password for $wanted below."
+            } else json.decodeFromString<JsonObject>(MailProviderData.read(conn.inputStream, 65536))["emailAddress"]?.jsonPrimitive?.contentOrNull
+        } finally { conn.disconnect() }
+    }.getOrNull()
+
+    /** Stores the Gmail read-only access Google just granted and looks up which address it belongs to. */
+    suspend fun saveGoogleAccess(ctx: Context, accessToken: String, wanted: String? = null): Boolean = withContext(Dispatchers.IO) {
+        val email = googleAddress(accessToken) ?: return@withContext false
+        if (!MailProviderData.sameMailbox(wanted, email)) {
+            lastError = "Google returned a different mailbox. Choose the intended account and connect again."
             return@withContext false
         }
-        val tokens = OAuthTokens(Provider.GOOGLE, accessToken, "", System.currentTimeMillis() + 50 * 60_000L, email)
-        app.vigil.security.core.NewMessages.connected(email)
-        change(ctx) { all -> others(TokenStore(all), Provider.GOOGLE, email) + tokens }
-        MailSignIn.worked(ctx, email)
+        val tokens = OAuthTokens(Provider.GOOGLE, accessToken, "", System.currentTimeMillis() + 50 * 60_000L, email, java.util.UUID.randomUUID().toString())
+        if (!runCatching { install(ctx, tokens) }.getOrDefault(false)) {
+            lastError = "Could not save mailbox connection"
+            return@withContext false
+        }
         lastError = ""
         true
     }
@@ -243,12 +292,13 @@ object EmailOAuthManager {
      *
      * Microsoft only (custom-scheme redirect app.vigil.security:/oauth2callback). Gmail uses GoogleMailAuth instead.
      */
-    fun buildAuthIntent(provider: Provider): Intent {
+    @Synchronized fun buildAuthIntent(provider: Provider): Intent {
+        require(provider == Provider.MICROSOFT)
         val verifier = generateVerifier()
         val challenge = generateChallenge(verifier)
         val state = randomState()
 
-        pendingProvider = provider
+        pendingSince = System.currentTimeMillis()
         pendingVerifier = verifier
         pendingState = state
         appCtx?.let { savePending(it) }
@@ -299,31 +349,19 @@ object EmailOAuthManager {
      * (app.vigil.security:/oauth2callback). Returns the provider if exchange succeeds.
      */
     suspend fun handleCallback(ctx: Context, uri: Uri): Provider? {
-        restorePending(ctx)
-        val code = uri.getQueryParameter("code") ?: run {
-            lastError = uri.getQueryParameter("error_description")?.substringBefore("\r")?.substringBefore("Trace ID")?.trim()
-                ?: uri.getQueryParameter("error") ?: "Microsoft did not return a sign-in code"
-            Log.w(TAG, "OAuth callback missing code param")
-            return null
-        }
-        val state = uri.getQueryParameter("state")
-        if (state != pendingState) {
+        if (!uri.isHierarchical || uri.scheme != "app.vigil.security" || uri.authority != null ||
+            uri.path != "/oauth2callback" || uri.fragment != null) return null
+        val state = uri.getQueryParameters("state").singleOrNull() ?: return null
+        val verifier = takePending(ctx, state) ?: run {
             lastError = "This sign-in link is out of date. Tap Connect again."
-            Log.w(TAG, "OAuth state mismatch")
             return null
         }
-        val provider = pendingProvider ?: return null
-        val verifier = pendingVerifier ?: return null
-
-        // Clear pending state
-        pendingProvider = null
-        pendingVerifier = null
-        pendingState = null
-        clearPending(ctx)
-
-        return withContext(Dispatchers.IO) {
-            exchangeCode(ctx, provider, code, verifier)
+        val code = uri.getQueryParameters("code").singleOrNull()
+        if (code.isNullOrBlank() || uri.getQueryParameter("error") != null) {
+            lastError = "Microsoft sign-in was canceled or could not be completed."
+            return null
         }
+        return withContext(Dispatchers.IO) { exchangeCode(ctx, Provider.MICROSOFT, code, verifier) }
     }
 
     private fun exchangeCode(ctx: Context, provider: Provider, code: String, verifier: String): Provider? {
@@ -364,17 +402,20 @@ object EmailOAuthManager {
             // Play services hands out a fresh token silently while the user's grant stands.
             return@withContext when (val o = GoogleMailAuth.authorize(ctx, tokens.email.ifBlank { null })) {
                 is GoogleMailAuth.Outcome.Token -> {
-                    change(ctx) { all -> all.map {
-                        if (it.provider == Provider.GOOGLE && it.email == tokens.email) it.copy(accessToken = o.accessToken, expiresAtMs = System.currentTimeMillis() + 50 * 60_000L) else it
-                    } }
-                    o.accessToken
+                    val address = googleAddress(o.accessToken) ?: return@withContext null
+                    if (!MailProviderData.sameMailbox(tokens.email, address)) {
+                        refused(ctx, tokens)
+                        return@withContext null
+                    }
+                    val next = tokens.copy(accessToken = o.accessToken, expiresAtMs = System.currentTimeMillis() + 50 * 60_000L)
+                    if (install(ctx, next, tokens)) o.accessToken else null
                 }
                 // Google wants the person to agree again. (Failed can also mean no connection, so that says nothing.)
-                is GoogleMailAuth.Outcome.NeedsUser -> { MailSignIn.failed(ctx, tokens.email); null }
+                is GoogleMailAuth.Outcome.NeedsUser -> { refused(ctx, tokens); null }
                 else -> null
             }
         }
-        if (tokens.refreshToken.isBlank()) { MailSignIn.failed(ctx, tokens.email); return@withContext null }
+        if (tokens.refreshToken.isBlank()) { refused(ctx, tokens); return@withContext null }
         refreshToken(ctx, provider, tokens)
     }
 
@@ -395,11 +436,11 @@ object EmailOAuthManager {
         }
         var code = 0
         val result = httpPost(tokenUrl, body) { code = it } ?: run {
-            if (code == 400 || code == 401) MailSignIn.failed(ctx, old.email)   // refused, not merely unreachable
+            if (code == 400 || code == 401) refused(ctx, old)   // refused, not merely unreachable
             return null
         }
         val saved = saveTokenResponse(ctx, provider, result, old)
-        return if (saved != null) getAccount(ctx, provider, old.email)?.accessToken else null
+        return if (saved != null) getAccount(ctx, provider, old.email)?.takeIf { it.grant == old.grant }?.accessToken else null
     }
 
     // ---------- HTTP + JSON helpers ----------
@@ -407,40 +448,42 @@ object EmailOAuthManager {
     private fun httpPost(url: String, body: String, answered: (Int) -> Unit = {}): JsonObject? {
         return runCatching {
             val conn = SecureHttp.openConnection(url)
-            conn.requestMethod = "POST"
-            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-            conn.doOutput = true
-            OutputStreamWriter(conn.outputStream).use { it.write(body) }
-
-            val code = conn.responseCode
-            answered(code)
-            val resp = if (code in 200..299) conn.inputStream.bufferedReader().readText()
-            else {
-                val err = conn.errorStream?.bufferedReader()?.readText() ?: ""
-                lastError = runCatching { json.decodeFromString<JsonObject>(err)["error_description"]?.jsonPrimitive?.content }
-                    .getOrNull()?.substringBefore("\r")?.substringBefore("Trace ID")?.trim()?.take(300)
-                    ?: "Sign-in server answered $code"
-                Log.w(TAG, "Token endpoint returned $code")
-                null
-            }
-            conn.disconnect()
-            resp?.let { json.decodeFromString<JsonObject>(it) }
+            try {
+                conn.instanceFollowRedirects = false
+                conn.useCaches = false
+                conn.requestMethod = "POST"
+                conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                conn.doOutput = true
+                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+                val code = conn.responseCode
+                answered(code)
+                if (code in 200..299) json.decodeFromString<JsonObject>(MailProviderData.read(conn.inputStream, 131072))
+                else {
+                    lastError = "Sign-in server answered $code"
+                    null
+                }
+            } finally { conn.disconnect() }
         }.getOrElse {
-            Log.e(TAG, "HTTP POST failed", it)
+            lastError = "Could not complete mailbox sign-in. Check your connection and try again."
             null
         }
     }
 
     private fun saveTokenResponse(ctx: Context, provider: Provider, obj: JsonObject, old: OAuthTokens? = null): Provider? {
-        val accessToken = obj["access_token"]?.jsonPrimitive?.content ?: return null
+        val accessToken = obj["access_token"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
         val expiresIn = obj["expires_in"]?.jsonPrimitive?.content?.toLongOrNull() ?: 3600L
-        val refreshToken = obj["refresh_token"]?.jsonPrimitive?.content
+        val refreshToken = obj["refresh_token"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
             ?: old?.refreshToken ?: ""
+        if (expiresIn !in 1L..31_536_000L) return null
         val expiresAtMs = System.currentTimeMillis() + expiresIn * 1000
 
         // Try to extract email from id_token (JWT) if present
         val email = obj["id_token"]?.jsonPrimitive?.content?.let { extractEmailFromIdToken(it) } ?: ""
 
+        if (old == null && !MailProviderData.sameMailbox(null, email)) {
+            lastError = "Microsoft did not supply a mailbox address. Check the account and connect again."
+            return null
+        }
         val tokens = OAuthTokens(
             provider = provider,
             accessToken = accessToken,
@@ -448,11 +491,13 @@ object EmailOAuthManager {
             expiresAtMs = expiresAtMs,
             // A refreshed token stays with the mailbox it was refreshed for.
             email = old?.email?.ifBlank { null } ?: email,
+            grant = old?.grant ?: java.util.UUID.randomUUID().toString(),
         )
 
-        if (old == null) app.vigil.security.core.NewMessages.connected(tokens.email)
-        change(ctx) { all -> others(TokenStore(all), provider, tokens.email) + tokens }
-        MailSignIn.worked(ctx, tokens.email)
+        if (!runCatching { install(ctx, tokens, old) }.getOrElse {
+                lastError = "Could not save mailbox connection"
+                false
+            }) return null
         return provider
     }
 
@@ -462,7 +507,9 @@ object EmailOAuthManager {
             if (parts.size < 2) return null
             val payload = String(Base64.decode(parts[1], Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
             val obj = json.decodeFromString<JsonObject>(payload)
-            (obj["email"] ?: obj["preferred_username"])?.jsonPrimitive?.content
+            listOf("email", "preferred_username", "upn").firstNotNullOfOrNull { key ->
+                obj[key]?.jsonPrimitive?.contentOrNull?.takeIf { MailProviderData.sameMailbox(null, it) }
+            }
         }.getOrNull()
     }
 
@@ -481,7 +528,7 @@ object EmailOAuthManager {
         )
     }
 
-    fun incrementStats(ctx: Context, scanned: Int, threats: Int) {
+    @Synchronized fun incrementStats(ctx: Context, scanned: Int, threats: Int) {
         val sp = getEncryptedPrefs(ctx)
         sp.edit()
             .putInt("email_sync_scanned", sp.getInt("email_sync_scanned", 0) + scanned)

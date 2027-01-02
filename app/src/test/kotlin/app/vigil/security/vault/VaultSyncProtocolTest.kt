@@ -375,7 +375,7 @@ class VaultSyncProtocolTest {
 
     @Test fun aPlanThatEndedPausesSyncWithoutForgettingAnything() {
         val a = Phone("A"); a.add("x"); turnOn(a)
-        server.answerGetWith = { VaultSyncReply(402, "{\"error\":\"This is part of Vigil Privacy and the plans above it.\"}".toByteArray()) }
+        server.answerGetWith = { VaultSyncReply(402, "{\"error\":\"This is part of ShieldLark Privacy and the plans above it.\"}".toByteArray()) }
         assertEquals(VaultSyncOutcome.PLAN_REQUIRED, a.sync())
         assertNotNull(a.keys); assertEquals(VaultSyncStopped.NONE, a.stopped)
         server.answerGetWith = null

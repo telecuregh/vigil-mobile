@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Play edition uses HTTPS throughout, including in the browser. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors><certificates src="system" /></trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">shieldlark.holysteps.org</domain>
+        <domain includeSubdomains="false">vigil.holysteps.org</domain>
+        <domain includeSubdomains="false">vigil.getonthejob.com</domain>
+        <trust-anchors><certificates src="system" /></trust-anchors>
+        <!-- Pinned to Let's Encrypt's roots (the CA vigil.getonthejob.com uses): a certificate from any other CA, even one the
+             phone trusts, is refused for Vigil's server. After the expiration date pinning switches off by itself (fails open),
+             so a CA change can never lock the app out for good. Renew the date with each release. -->
+        <pin-set expiration="2027-06-30">
+            <pin digest="SHA-256">C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=</pin> <!-- ISRG Root X1 -->
+            <pin digest="SHA-256">diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI=</pin> <!-- ISRG Root X2 -->
+            <pin digest="SHA-256">sCkq5UWXjg+7mKu9lMhhYF5bGLsy7VI/UNW3tccdR7w=</pin> <!-- ISRG Root YE -->
+        </pin-set>
+    </domain-config>
+    <!-- Other getonthejob.com sites, sign-in and mail APIs: HTTPS only (their own certificates, no pins). -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">getonthejob.com</domain>
+        <domain includeSubdomains="true">googleapis.com</domain>
+        <domain includeSubdomains="true">microsoftonline.com</domain>
+        <domain includeSubdomains="true">graph.microsoft.com</domain>
+    </domain-config>
+</network-security-config>

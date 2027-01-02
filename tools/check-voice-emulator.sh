@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Run on a disposable Android 15 x86_64 emulator after installing the two
-# debug APKs from ./gradlew -PvigilVoiceLab=true :app:assembleDebug :app:assembleDebugAndroidTest
+# debug APKs from ./gradlew -PvigilAiLab=true -PvigilVoiceLab=true :app:assembleDebug :app:assembleDebugAndroidTest
 set -euo pipefail
 : "${ANDROID_SERIAL:?Choose a disposable emulator with ANDROID_SERIAL}"
 [[ "$ANDROID_SERIAL" == emulator-* ]]
 [[ "$(adb shell getprop ro.hardware | tr -d '\r')" == ranchu* ]]
 [[ "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" == x86_64 ]]
+[[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
+adb shell cmd wifi status | tr -d '\r' | grep -Fx 'Wifi is disabled' >/dev/null
+adb shell dumpsys connectivity | tr -d '\r' | grep -E '^ *Active default network: none$' >/dev/null
 package=app.vigil.security.debug
 runner="$package.test/app.vigil.security.DeviceChecks"
 # Test speech is generated locally. No recorded voice, account, or microphone needed.

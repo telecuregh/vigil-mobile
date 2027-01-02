@@ -42,6 +42,8 @@ internal object BrowserRules {
     }
 
     fun check(url: String): BrowserStep {
+        if (app.vigil.security.BuildConfig.EDITION == "play" && !url.startsWith("https://", ignoreCase = true))
+            return BrowserStep.Stop("This browser requires an HTTPS address. Check the address with the site owner.")
         val filter = ContentFilter.isActive(); val c = ContentFilter.getConfig()
         return step(url, ScreenTimeManager.ownBrowserBlocked(), if (filter) ContentFilter.checkUrl(url) else null, filter && c.safeSearchEnabled, filter && c.youtubeRestricted)
     }

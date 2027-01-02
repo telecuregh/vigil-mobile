@@ -97,7 +97,7 @@ class PackIndex private constructor(
 
     companion object {
         /** Name shown when a pack entry names no source of its own. */
-        const val DEFAULT_SOURCE = "Vigil threat list"
+        const val DEFAULT_SOURCE = "ShieldLark threat list"
         private const val MAX_SOURCES_PER_ENTRY = 8
         private const val MAX_WHY_CHARS = 160
         private val KINDS = arrayOf(IntelKind.DOMAIN, IntelKind.URL, IntelKind.FILE_HASH, IntelKind.PHONE)

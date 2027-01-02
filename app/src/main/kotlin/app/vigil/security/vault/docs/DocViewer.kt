@@ -46,7 +46,7 @@ internal object DocViewer {
 
     private fun open(ctx: android.content.Context, id: String): Shown = try {
         val bytes = VaultStore.readAttachment(id)
-        if (bytes.size > 4 && String(bytes, 0, 4, Charsets.ISO_8859_1) == "%PDF") try { Shown.Pdf(MemoryPdf(ctx, bytes)) } catch (_: SecurityException) { bytes.fill(0); Shown.Failed("This PDF has its own password, so Vigil can't show it. You can save a copy and open it in a PDF app.") }
+        if (bytes.size > 4 && String(bytes, 0, 4, Charsets.ISO_8859_1) == "%PDF") try { Shown.Pdf(MemoryPdf(ctx, bytes)) } catch (_: SecurityException) { bytes.fill(0); Shown.Failed("This PDF has its own password, so ShieldLark can't show it. You can save a copy and open it in a PDF app.") }
         else try { Shown.Picture(DocImages.decode(bytes, 2600)) } finally { bytes.fill(0) }
     } catch (_: OutOfMemoryError) { Shown.Failed(DocImages.NO_MEMORY) } catch (_: Exception) { Shown.Failed("This file could not be shown. It may be damaged.") }
 

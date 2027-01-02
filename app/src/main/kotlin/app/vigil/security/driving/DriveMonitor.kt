@@ -28,6 +28,8 @@ import app.vigil.security.R
 import app.vigil.security.core.EventKind
 import app.vigil.security.core.EventLog
 import app.vigil.security.core.Prefs
+import app.vigil.security.core.Notifier
+import app.vigil.security.core.SafetyPrompt
 import app.vigil.security.core.Severity
 import app.vigil.security.family.Caregiver
 import app.vigil.security.sos.SosSource
@@ -49,9 +51,8 @@ data class LiveDrive(val startedAt: Long, val distanceKm: Double, val kmh: Doubl
  * A drive starts when the phone moves faster than ~11 mph for 20 s and ends after 3 minutes below walking speed.
  * While driving the accelerometer is watched; a probable crash needs BOTH a violent jolt (> 4 g) AND the car's speed
  * collapsing from highway/city speed to nearly stopped within 6 s. That pair avoids false alarms from dropped phones.
- * A 30-second countdown notification lets the driver say "I'm OK"; otherwise the family is alerted with the location.
- * Completed drives (distance, top speed, hard braking, hard acceleration, high speed) are summarised to the family
- * dashboard; the route itself is not uploaded.
+ * Automatic alerts require an available cancellation prompt during the 30-second countdown.
+ * With separate consent the family can see summaries of subsequent drives, excluding the route.
  */
 class DriveMonitorService : Service(), SensorEventListener {
     companion object {
@@ -60,6 +61,8 @@ class DriveMonitorService : Service(), SensorEventListener {
         const val ACTION_OK = "app.vigil.security.driving.OK"; const val ACTION_HELP = "app.vigil.security.driving.HELP"
         private const val START_MS = 5.0; private const val STOP_MS = 1.5
         private const val CRASH_G = 4.0 * 9.81; private const val HARD_DECEL = 3.5; private const val HIGH_SPEED_KMH = 120.0
+        private val _questionOpen = MutableStateFlow(false)
+        val questionOpen: StateFlow<Boolean> get() = _questionOpen
         private val _running = MutableStateFlow(false); val running: StateFlow<Boolean> get() = _running
         private val _live = MutableStateFlow<LiveDrive?>(null); val live: StateFlow<LiveDrive?> get() = _live
         private val _status = MutableStateFlow("Off"); val status: StateFlow<String> get() = _status
@@ -69,9 +72,9 @@ class DriveMonitorService : Service(), SensorEventListener {
         fun canStartInBackground(ctx: Context) = hasPermission(ctx) && (Build.VERSION.SDK_INT < 29 ||
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED)
         fun start(ctx: Context): Boolean {
-            if (!app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.DRIVE_SAFETY)) { _status.value = "Drive safety is part of the Vigil Family plan."; return false }
+            if (!app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.DRIVE_SAFETY)) { _status.value = "Drive safety is part of the ShieldLark Family plan."; return false }
             if (!hasPermission(ctx)) { _status.value = "Location permission is needed to detect drives."; return false }
-            if (!app.vigil.security.core.ForegroundStart.locationAllowed(ctx)) { _status.value = "Paused: open Vigil to start it again."; return false }
+            if (!app.vigil.security.core.ForegroundStart.locationAllowed(ctx)) { _status.value = "Paused: open ShieldLark to start it again."; return false }
             return runCatching { ContextCompat.startForegroundService(ctx.applicationContext, Intent(ctx.applicationContext, DriveMonitorService::class.java).setAction(ACTION_START)); true }.getOrElse { _status.value = "Android blocked the service: ${it.message}"; false }
         }
         fun stop(ctx: Context) { runCatching { ctx.applicationContext.startService(Intent(ctx.applicationContext, DriveMonitorService::class.java).setAction(ACTION_STOP)) } }
@@ -97,7 +100,7 @@ class DriveMonitorService : Service(), SensorEventListener {
     }, { runCatching { lock?.let { if (it.isHeld) it.release() } } })
     /** A crash question that nobody answered yet, kept in case Android closes Vigil in the middle of it. */
     private val question by lazy { getSharedPreferences("drive_crash", MODE_PRIVATE) }
-    private fun asked(impact: Float?) { question.edit().apply { if (impact == null) clear() else putFloat("impact", impact).putLong("at", System.currentTimeMillis()) }.commit() }
+    private fun asked(impact: Float?) { _questionOpen.value = impact != null; question.edit().apply { if (impact == null) clear() else putFloat("impact", impact).putLong("at", System.currentTimeMillis()) }.commit() }
 
     private val cb = object : LocationCallback() {
         override fun onLocationResult(r: LocationResult) { for (l in r.locations) onFix(l) }
@@ -128,10 +131,10 @@ class DriveMonitorService : Service(), SensorEventListener {
             // Started from the background without "Allow all the time" location (or permission was removed):
             // Android refuses, so stop quietly instead of crashing. It starts again next time Vigil is opened.
             _running.value = false
-            _status.value = if (app.vigil.security.edition.Edition.FULL) "Paused: open Vigil, or set Location to \"Allow all the time\" so drives are detected in the background." else "Paused: open Vigil to start it again."
+            _status.value = if (app.vigil.security.edition.Edition.FULL) "Paused: open ShieldLark, or set Location to \"Allow all the time\" so drives are detected in the background." else "Paused: open ShieldLark to start it again."
             app.vigil.security.core.ForegroundStart.satisfy(this, NID) {
                 getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CH, tr("Drive detection"), NotificationManager.IMPORTANCE_LOW))
-                baseNotif("Drive detection", "Paused: open Vigil to start it again.")
+                baseNotif("Drive detection", "Paused: open ShieldLark to start it again.")
             }
             stopSelf(); return START_NOT_STICKY
         }
@@ -147,7 +150,7 @@ class DriveMonitorService : Service(), SensorEventListener {
     private fun startForegroundCompat(): Boolean = try {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CH, tr("Drive detection"), NotificationManager.IMPORTANCE_LOW))
-        val n = baseNotif("Vigil drive safety is on", "Detects drives and possible crashes")
+        val n = baseNotif("ShieldLark drive safety is on", "Detects drives and possible crashes")
         // If SOS audio recording is on, also claim the microphone now (Android only allows that while Vigil is open), so a
         // crash SOS can really record from a pocket. Falls back to location only if Android refuses.
         val wantMic = app.vigil.security.edition.Edition.FULL && Build.VERSION.SDK_INT >= 30 && app.vigil.security.family.FamilySosManager.recordAudio(this) &&
@@ -213,10 +216,19 @@ class DriveMonitorService : Service(), SensorEventListener {
         _live.value = null; _status.value = "Watching for drives"
         if (km < 1.0) return
         val score = (100 - hardBrakes * 4 - hardAccels * 3 - (highSpeedS / 60) * 3).coerceIn(0, 100)
-        if (app.vigil.security.edition.Edition.FULL) scope.launch { Caregiver.postDrive(buildJsonObject {
-            put("startedAt", startedAt); put("endedAt", now - 180_000); put("distanceKm", km); put("maxKmh", maxMs * 3.6); put("avgKmh", km / (mins / 60.0))
-            put("hardBrakes", hardBrakes); put("hardAccels", hardAccels); put("speedingS", highSpeedS); put("score", score)
-        }) }
+        val consent = Prefs.shareDrivesSince
+        if (Prefs.familyLocationSharing && consent in 1L..startedAt) {
+            val summary = buildJsonObject {
+                put("startedAt", startedAt); put("endedAt", now - 180_000); put("distanceKm", km)
+                put("maxKmh", maxMs * 3.6); put("avgKmh", km / (mins / 60.0))
+                put("hardBrakes", hardBrakes); put("hardAccels", hardAccels); put("speedingS", highSpeedS); put("score", score)
+            }
+            scope.launch {
+                if (!Prefs.familyLocationSharing || Prefs.shareDrivesSince != consent) return@launch
+                if (app.vigil.security.edition.Edition.FULL) Caregiver.postDrive(summary)
+                    .onFailure { _status.value = "Drive summary could not be shared" }
+            }
+        }
         EventLog.add(EventKind.FAMILY, Severity.INFO, "Drive finished", "${app.vigil.security.core.Units.distance(km)}, top speed ${app.vigil.security.core.Units.speed(maxMs * 3.6)}, score $score")
     }
 
@@ -234,7 +246,19 @@ class DriveMonitorService : Service(), SensorEventListener {
         if (crashPending || peakG <= 0 || now - peakTs > 6000) { if (now - peakTs > 6000) peakG = 0.0; return }
         if (probableStop(speedRing, peakTs, now, v, SystemClock.elapsedRealtime())) onProbableCrash((peakG / 9.81).toFloat())
     }
+    private fun noPrompt() {
+        asked(null)
+        crashPending = false
+        pendingImpact = null
+        awake.update(driving, false)
+        runCatching { NotificationManagerCompat.from(this).cancel(NID_CRASH) }
+        _status.value = "Crash alerts paused. Enable Alerts to allow cancellation."
+        EventLog.add(EventKind.FAMILY, Severity.HIGH, "Crash alert paused", "The cancellation prompt was unavailable. No automatic SOS was sent.")
+    }
+
     private fun onProbableCrash(impact: Float) {
+        peakG = 0.0
+        if (!Notifier.canAlert(this)) return noPrompt()
         crashPending = true
         pendingImpact = impact
         awake.update(driving, true)
@@ -244,13 +268,24 @@ class DriveMonitorService : Service(), SensorEventListener {
         val ok = PendingIntent.getService(this, 1, Intent(this, DriveMonitorService::class.java).setAction(ACTION_OK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val help = PendingIntent.getService(this, 2, Intent(this, DriveMonitorService::class.java).setAction(ACTION_HELP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(this, app.vigil.security.VigilApp.CH_ALERTS).setSmallIcon(R.drawable.ic_notif).setContentTitle(tr("Crash detected — are you OK?"))
-            .setContentText(tr(if (app.vigil.security.edition.Edition.FULL) "Vigil will try to alert your family in 30 seconds unless you tap I'm OK." else "Vigil will try to text your SOS contacts in 30 seconds unless you tap I'm OK.")).setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
-            .addAction(0, tr("I'm OK"), ok).addAction(0, tr("I need help"), help).setOngoing(true).setTimeoutAfter(35_000)
+            .setContentText(tr(if (app.vigil.security.edition.Edition.FULL) "ShieldLark will try to alert your family in 30 seconds unless you tap I'm OK." else "ShieldLark will try to text your SOS contacts in 30 seconds unless you tap I'm OK.")).setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
+            .addAction(0, tr("I'm OK"), ok).addAction(0, tr("I need help"), help).setOngoing(true).setTimeoutAfter(SafetyPrompt.TIMEOUT_MS)
             .setContentIntent(PendingIntent.getActivity(this, 3, Intent(this, app.vigil.security.ui.MainActivity::class.java).putExtra("route", "driving")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
-        runCatching { NotificationManagerCompat.from(this).notify(NID_CRASH, n) }
+        runCatching { NotificationManagerCompat.from(this).notify(NID_CRASH, n) }.onFailure { return noPrompt() }
+        val started = SystemClock.elapsedRealtime()
+        val deadline = started + 30_000L
         crashJob = scope.launch(Dispatchers.Main.immediate) {
-            delay(30_000)
+            do {
+                delay((deadline - SystemClock.elapsedRealtime()).coerceIn(1L, 1_000L))
+                val available = Notifier.canAlert(this@DriveMonitorService) &&
+                    runCatching { getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == NID_CRASH } }.getOrDefault(false)
+                val now = SystemClock.elapsedRealtime()
+                if (SafetyPrompt.mustPause(now - started, available)) {
+                    noPrompt()
+                    return@launch
+                }
+            } while (now < deadline)
             pendingImpact = null
             asked(null)
             sendCrash(false, impact)
@@ -278,10 +313,12 @@ class DriveMonitorService : Service(), SensorEventListener {
 
     private fun shutdown() {
         asked(null)
+        runCatching { NotificationManagerCompat.from(this).cancel(NID_CRASH) }
         runCatching { fused.removeLocationUpdates(cb) }; runCatching { sm.unregisterListener(this) }; scope.coroutineContext.cancelChildren()
         _running.value = false; _live.value = null; _status.value = "Off"; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
     }
     override fun onDestroy() {
+        _questionOpen.value = false
         if (::fused.isInitialized) runCatching { fused.removeLocationUpdates(cb) }
         if (::sm.isInitialized) sm.unregisterListener(this)
         _running.value = false

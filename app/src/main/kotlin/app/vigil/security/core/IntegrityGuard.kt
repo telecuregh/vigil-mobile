@@ -79,16 +79,35 @@ object IntegrityGuard {
         val s = signature(ctx)
         signature = s
         // A failed look-up says nothing, so it changes nothing that an earlier round found out.
-        if (s != SignatureVerdict.UNKNOWN) tampered = s == SignatureVerdict.REPACKAGED
+        if (s == SignatureVerdict.REPACKAGED) {
+            tampered = true
+            app.vigil.security.license.Licensing.invalidateReceipt()
+        }
         debugged = Debug.isDebuggerConnected() || Debug.waitingForDebugger() || hasFrida() || hasXposed()
         rooted = checkRoot(ctx)
+    }
+
+    /** Paid operations require a positive verdict. A transient lookup failure does not destroy the receipt. */
+    fun allowsPaid(ctx: Context): Boolean {
+        if (tampered) return false
+        if (signature != SignatureVerdict.GENUINE) {
+            val result = signature(ctx)
+            signature = result
+            if (result == SignatureVerdict.REPACKAGED) {
+                tampered = true
+                app.vigil.security.license.Licensing.invalidateReceipt()
+            }
+        }
+        return !tampered && signature == SignatureVerdict.GENUINE
     }
 
     private fun signature(ctx: Context): SignatureVerdict {
         if (BuildConfig.DEBUG) return SignatureVerdict.GENUINE
         val hex = runCatching {
             val info = ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-            info.signingInfo?.apkContentsSigners?.firstOrNull()?.let { sig ->
+            val signers = info.signingInfo?.apkContentsSigners
+            if (signers != null && signers.size > 1) return SignatureVerdict.REPACKAGED
+            signers?.singleOrNull()?.let { sig ->
                 MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
             }
         }.getOrNull()
@@ -138,6 +157,6 @@ object IntegrityGuard {
         if (debugged) append("⚠ Debugger or instrumentation detected. ")
         if (rooted) append("⚠ Device appears to be rooted — app sandbox may be compromised. ")
         if (!tampered && !debugged && !rooted) append(
-            if (signature == SignatureVerdict.GENUINE) "App integrity verified." else "Vigil could not confirm its own signature on this phone.")
+            if (signature == SignatureVerdict.GENUINE) "App integrity verified." else "ShieldLark could not confirm its own signature on this phone.")
     }
 }

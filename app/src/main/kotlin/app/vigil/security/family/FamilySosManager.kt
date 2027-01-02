@@ -2,10 +2,8 @@ package app.vigil.security.family
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaRecorder
-import android.net.Uri
 import android.os.Build
 import android.os.CountDownTimer
 import android.util.Log
@@ -42,7 +40,6 @@ import java.util.Locale
  * - Marks location pushes to the Vigil console as reason "sos" when the device is enrolled (see FamilyLocationService)
  * - Switches location service to high-frequency mode (every 10 s)
  * - Optional audio recording during SOS
- * - Optional auto-call to 911
  * - Continuous location streaming until ended: in the app, on the SOS notice, or by itself after 4 hours
  *
  * A new call for help while an SOS runs texts again (at most once a minute). The texts themselves are [SosSender]'s work.
@@ -73,8 +70,6 @@ object FamilySosManager {
 
     // ── Persisted SOS options (the dialog switches are real settings, not UI state) ──
     private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences("family_sos", Context.MODE_PRIVATE)
-    fun autoCall911(ctx: Context): Boolean = Edition.FULL && sp(ctx).getBoolean("auto_call_911", false)
-    fun setAutoCall911(ctx: Context, v: Boolean) { sp(ctx).edit().putBoolean("auto_call_911", v).apply() }
     fun recordAudio(ctx: Context): Boolean = Edition.FULL && sp(ctx).getBoolean("record_audio", false)
     fun setRecordAudio(ctx: Context, v: Boolean) { sp(ctx).edit().putBoolean("record_audio", v).apply() }
 
@@ -91,11 +86,10 @@ object FamilySosManager {
      * Start the 3-second countdown. The user can cancel during the countdown.
      * After countdown completes, SOS activates automatically.
      */
-    fun startCountdown(ctx: Context, autoCall911: Boolean? = null, recordAudio: Boolean? = null) {
+    fun startCountdown(ctx: Context, recordAudio: Boolean? = null) {
         if (_state.value == SosState.ACTIVE) { activateImmediate(ctx); return }
         if (_state.value != SosState.IDLE) return
         val app = ctx.applicationContext
-        val call = autoCall911 ?: autoCall911(app)
         val rec = recordAudio ?: recordAudio(app)
         alert.value = 0L; notes.value = emptyList()
         _state.value = SosState.COUNTDOWN
@@ -107,7 +101,7 @@ object FamilySosManager {
             }
             override fun onFinish() {
                 _countdownSeconds.value = 0
-                activateSos(app, call, rec, SosSource.FAMILY, null)
+                activateSos(app, rec, SosSource.FAMILY, null)
             }
         }.start()
 
@@ -126,10 +120,10 @@ object FamilySosManager {
 
     /**
      * Immediate activation (skip countdown): watch and crash. Returns the number of the alert in [SosSender.results].
-     * While an SOS runs, a new call for help sends the texts again. It never calls 911 a second time.
+     * While an SOS runs, a new call for help sends the texts again.
      */
     @Synchronized
-    fun activateImmediate(ctx: Context, autoCall911: Boolean? = null, recordAudio: Boolean? = null, source: SosSource = SosSource.FAMILY, place: SosPlace? = null): Long {
+    fun activateImmediate(ctx: Context, recordAudio: Boolean? = null, source: SosSource = SosSource.FAMILY, place: SosPlace? = null): Long {
         val app = ctx.applicationContext
         expireIfDue(app)
         val now = System.currentTimeMillis()
@@ -145,7 +139,7 @@ object FamilySosManager {
                 countdownTimer?.cancel()
                 countdownTimer = null
                 _countdownSeconds.value = 0
-                activateSos(app, autoCall911 ?: autoCall911(app), recordAudio ?: recordAudio(app), source, place)
+                activateSos(app, recordAudio ?: recordAudio(app), source, place)
             }
         }
     }
@@ -222,11 +216,11 @@ object FamilySosManager {
     // ── Core activation ─────────────────────────────────────────────────────────
 
     @Synchronized
-    private fun activateSos(ctx: Context, autoCall911: Boolean, recordAudio: Boolean, source: SosSource, place: SosPlace?): Long {
+    private fun activateSos(ctx: Context, recordAudio: Boolean, source: SosSource, place: SosPlace?): Long {
         begin(ctx, System.currentTimeMillis())
         notes.value = emptyList()
 
-        EventLog.add(EventKind.FAMILY, Severity.CRITICAL, "SOS ACTIVATED", if (Edition.FULL) "Sending alerts to all family contacts" else "Sending SOS texts to your emergency contacts")
+        EventLog.add(EventKind.FAMILY, Severity.CRITICAL, "SOS ACTIVATED", if (Edition.FULL) "Sending alerts to the contacts you chose" else "Sending SOS texts to your emergency contacts")
 
         // The Google Play edition has no live map to follow: it texts the person's own SOS contacts once, and is then
         // ready again. There is no screen to end a running SOS there, so it must not stay "active" and ignore the next one.
@@ -243,13 +237,6 @@ object FamilySosManager {
             startRecording(ctx)
         }
 
-        // 4. Optional auto-call 911
-        if (autoCall911) {
-            scope.launch {
-                delay(1500) // slight delay so SMS goes first
-                call911(ctx)
-            }
-        }
         return id
     }
 
@@ -264,8 +251,8 @@ object FamilySosManager {
     /** The texts: to members who agreed to be contacted, plus the dedicated SOS contacts. */
     private fun text(ctx: Context, source: SosSource, place: SosPlace?): Long = SosSender.start(ctx) {
         val self = if (Edition.FULL) FamilyLocationStore.getSelf() else null
-        val members = if (Edition.FULL) FamilyLocationStore.members.value.filter { !it.isSelf && it.phone.isNotBlank() && it.sharingConsent }.map { it.phone } else emptyList()
-        SosRequest(source, Prefs.sosMessage, members + Prefs.sosContacts, from = self?.name?.takeIf { it != "Me" } ?: "a Vigil user",
+        val members = if (Edition.FULL) FamilyLocationStore.members.value.filter { it.receivesSos() }.map { it.phone } else emptyList()
+        SosRequest(source, Prefs.sosMessage, members + Prefs.sosContacts, from = self?.name?.takeIf { it != "Me" } ?: "a ShieldLark user",
             wantsPlace = Edition.FULL || Prefs.sosShareLocation, battery = Edition.FULL, place = place.takeIf { Edition.FULL || Prefs.sosShareLocation })
     }.also { alert.value = it; sp(ctx).edit().putLong("alert", it).apply() }
 
@@ -341,24 +328,6 @@ object FamilySosManager {
 
     /** Delete a specific recording. */
     fun deleteRecording(file: File): Boolean = file.delete()
-
-    // ── Call 911 ────────────────────────────────────────────────────────────────
-
-    private fun call911(ctx: Context) {
-        val canCall = ContextCompat.checkSelfPermission(ctx, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
-        try {
-            // Without the call permission, open the dialer pre-filled (the user taps call) instead of failing silently.
-            val intent = Intent(if (canCall) Intent.ACTION_CALL else Intent.ACTION_DIAL).apply {
-                data = Uri.parse("tel:911")
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-            ctx.startActivity(intent)
-            EventLog.add(EventKind.FAMILY, Severity.CRITICAL, if (canCall) "SOS auto-call to 911" else "SOS opened dialer for 911", "")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to call 911", e)
-            note("Could not start the 911 call: ${e.message}")
-        }
-    }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────
 

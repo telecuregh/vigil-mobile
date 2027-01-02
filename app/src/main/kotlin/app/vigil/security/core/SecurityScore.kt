@@ -31,18 +31,25 @@ object SecurityScore {
         val screeningRole = runCatching { ctx.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_CALL_SCREENING) }.getOrDefault(false)
         val accessibility = runCatching { OverlayGuard.isAccessibilityEnabled(ctx) }.getOrDefault(false)
         val listener = runCatching { OverlayGuard.isNotificationListenerEnabled(ctx) }.getOrDefault(false)
+        val alerts = Notifier.canAlert(ctx)
+        val connected = accessibility && app.vigil.security.overlay.VigilAccessibilityService.connected.value
+        val notifications = listener && app.vigil.security.screening.VigilNotificationListener.connected
         val factors = listOf(
-            Factor("Call screening", Prefs.callScreening && screeningRole, 12),
-            Factor("SMS screening", Prefs.smsScreening && perm(Manifest.permission.RECEIVE_SMS), 12),
-            Factor("Notification screening", Prefs.notifScreening && listener, 8),
-            paid("Overlay guard", Licensing.Feature.OVERLAY_GUARD, Prefs.overlayGuard && accessibility, 10),
-            paid("Link scanning", Licensing.Feature.LINK_SCREEN_SCAN, Prefs.linkScanOnScreen && accessibility, 10),
+            Factor("Call screening", Prefs.callScreening && screeningRole && alerts, 12),
+            Factor("SMS screening", Prefs.smsScreening && perm(Manifest.permission.RECEIVE_SMS) && alerts, 12),
+            paid("Notification screening", Licensing.Feature.NOTIFICATION_GUARD, Prefs.notifScreening && notifications && alerts, 8),
+            paid("Overlay guard", Licensing.Feature.OVERLAY_GUARD, Prefs.overlayGuard && connected, 10),
+            paid("Link scanning", Licensing.Feature.LINK_SCREEN_SCAN, Prefs.linkScanOnScreen && connected && alerts && !app.vigil.security.identity.PrivacyActivity.paused.value, 10),
         )
-        var score = 100
-        for (f in factors) if (f.inPlan && !f.ok) score -= f.weight
-        // Recent high-risk alerts cost up to 15 points.
-        score -= (threats7d * 3).coerceAtMost(15)
-        return score.coerceIn(0, 100) to factors
+        return readiness(factors, threats7d) to factors
+    }
+
+    internal fun readiness(factors: List<Factor>, threats7d: Int): Int {
+        val eligible = factors.filter { it.inPlan }
+        val total = eligible.sumOf { it.weight }
+        if (total == 0) return 0
+        val configured = eligible.filter { it.ok }.sumOf { it.weight }
+        return (100 * configured / total - threats7d.coerceIn(0, 5) * 3).coerceIn(0, 100)
     }
 
     private fun paid(label: String, f: Licensing.Feature, on: Boolean, weight: Int): Factor {

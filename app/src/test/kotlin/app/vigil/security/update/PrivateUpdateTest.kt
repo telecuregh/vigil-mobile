@@ -12,7 +12,7 @@ class PrivateUpdateTest {
     private val key = Ed25519PrivateKeyParameters(ByteArray(32) { (it + 1).toByte() }, 0)
     private val publicHex = hex(key.generatePublicKey().encoded)
     private val unsigned = UpdateManifest(versionCode = 119, versionName = "2.1.82", apkUrl = PhoneUpdates.apk,
-        sha256 = "ab".repeat(32), size = 781919526, notes = "Private Vigil update", minSdk = 29, mandatory = false, signature = "")
+        sha256 = "ab".repeat(32), size = 781919526, notes = "Private ShieldLark update", minSdk = 29, mandatory = false, signature = "")
     private val release = unsigned.copy(signature = Ed25519Signer().run {
         init(true, key)
         val text = unsigned.canonical().toByteArray(); update(text, 0, text.size)
@@ -34,6 +34,6 @@ class PrivateUpdateTest {
 
     /** The exact text tools/sign-phone-update.py signs. If this changes, phones refuse every update. */
     @Test fun signedTextMatchesTheSigningTool() {
-        assertEquals("119\n2.1.82\n${PhoneUpdates.apk}\n${"ab".repeat(32)}\n781919526\nPrivate Vigil update\n29\nfalse", unsigned.canonical())
+        assertEquals("119\n2.1.82\n${PhoneUpdates.apk}\n${"ab".repeat(32)}\n781919526\nPrivate ShieldLark update\n29\nfalse", unsigned.canonical())
     }
 }

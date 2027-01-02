@@ -83,6 +83,10 @@ import app.vigil.security.ui.toggleRow
 import androidx.compose.ui.semantics.Role
 import app.vigil.security.ui.asHeading
 import app.vigil.security.ui.announced
+import app.vigil.security.ui.expands
+import app.vigil.security.core.Prefs
+import app.vigil.security.ui.screens.hasPerm
+import app.vigil.security.overlay.OverlayGuard
 
 /** One way to be paid, as offered in the "add an account" menu. */
 private class DestChoice(val label: String, val type: DestType, val service: String, val hint: String, val keyboard: KeyboardType)
@@ -141,6 +145,7 @@ fun TrustedPayeesScreen(onBack: () -> Unit = {}) {
     val payees by PaymentGuard.payees.collectAsState()
     val cases by PaymentGuard.cases.collectAsState()
     var draft by remember { mutableStateOf<PayeeDraft?>(null) }
+    var checking by remember { mutableStateOf<String?>(null) }
     var confirming by remember { mutableStateOf<VerificationCase?>(null) }
     var scamClosed by remember { mutableStateOf<VerificationCase?>(null) }
     var removing by remember { mutableStateOf<TrustedPayee?>(null) }
@@ -193,17 +198,49 @@ fun TrustedPayeesScreen(onBack: () -> Unit = {}) {
             return@Column
         }
 
-        Text("The people you really pay, with the phone numbers you already had for them. When a message says a number changed or asks you to pay somewhere new, Vigil reminds you to call the saved number first.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (PaymentGuard.storageError) Text("Vigil could not open its saved payees on this phone. Changes you make now may not be kept.",
+        var sms by remember { mutableStateOf(false) }
+        var previews by remember { mutableStateOf(false) }
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+            sms = Prefs.smsScreening && ctx.hasPerm(android.Manifest.permission.RECEIVE_SMS)
+            previews = Prefs.notifScreening && OverlayGuard.isNotificationListenerEnabled(ctx)
+        }
+        SectionCard("Automatic social engineering checks") {
+            Text(when {
+                sms && previews -> "SMS and supported notifications"
+                sms -> "SMS only · Notification screening off"
+                previews -> "Supported notifications only · SMS screening off"
+                else -> "SMS and notification screening off"
+            }, style = MaterialTheme.typography.bodyMedium)
+            if (!sms || !previews) TextButton({ app.vigil.security.ui.EventNav.request.value = "screening" }) {
+                Text("Screening settings")
+            }
+        }
+        if (PaymentGuard.storageError) Text("ShieldLark could not open its saved payees on this phone. Changes you make now may not be kept.",
             color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         note?.let { Text(it, modifier = Modifier.announced(), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+
+        if (payees.isNotEmpty()) SectionCard("Verify an invoice or message") {
+            Text("Choose the supplier you expected to pay. Compare the full account before sending money.")
+            payees.forEach { p ->
+                OutlinedButton({ checking = p.id }) { Text(raw("Check ${p.name}")) }
+            }
+        }
+        val insights = remember(cases, payees, now) {
+            payees.mapNotNull { p -> PaymentReview.changes(cases, p.id, now).takeIf { it.isNotEmpty() }?.let { p.name to it } }
+        }
+        if (insights.isNotEmpty()) SectionCard("Changes across conversations") {
+            Text("Based on recent payment checks for the same payee. These patterns cannot identify the sender.")
+            insights.forEach { (name, reasons) ->
+                Text(raw(name), fontWeight = FontWeight.Bold)
+                reasons.forEach { Bullet(it) }
+            }
+        }
 
         // ---- Open checks ----
         val open = cases.filter { it.open }
         if (open.isEmpty()) {
             SectionCard("Check before you pay") {
-                Text("Nothing is waiting. If a message asks you to pay somewhere new, or someone says their number changed, it will show up here with a button to call the number you saved.",
+                Text("No payments need review.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
@@ -218,7 +255,7 @@ fun TrustedPayeesScreen(onBack: () -> Unit = {}) {
         // ---- Payees ----
         SectionCard("People you pay") {
             if (payees.isEmpty()) {
-                Text("No one yet. Add the people and businesses you send money to: family, your landlord, anyone who could be imitated. Use a number you have already called them on.",
+                Text("Save a number you already trust for callbacks.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else payees.forEachIndexed { i, p ->
                 if (i > 0) HorizontalDivider()
@@ -230,19 +267,16 @@ fun TrustedPayeesScreen(onBack: () -> Unit = {}) {
             }
         }
 
-        // ---- How it works ----
-        SectionCard("How it works") {
-            Bullet("You save the people you pay and a number you already trust for each of them.")
-            Bullet("Vigil reads incoming messages on this phone. If one says a number or account changed, or asks you to pay somewhere that isn't saved for that person, it opens a check here.")
-            Bullet("You call the saved number, never one from the message, and tell Vigil what they said. Vigil never moves or blocks money.")
+        var settingsOpen by remember { mutableStateOf(false) }
+        TextButton({ settingsOpen = !settingsOpen }, Modifier.expands(settingsOpen)) {
+            Text(if (settingsOpen) "Hide settings" else "Payment settings")
         }
-
-        // ---- Settings ----
-        SectionCard("Settings") { PayeeSettings(scope) }
+        if (settingsOpen) SectionCard("Settings") { PayeeSettings(scope) }
 
         // ---- History ----
-        val closed = cases.filter { !it.open }.take(10)
-        if (closed.isNotEmpty()) SectionCard("Recent checks") {
+        val closed = cases.filter { !it.open }
+        if (closed.isNotEmpty()) SectionCard("Recent checks and callback receipts") {
+            Text("Self-reported outcomes. Closed checks are kept for up to 30 days.")
             closed.forEach { c ->
                 val outcome = when (c.status) {
                     CaseStatus.VERIFIED.name -> "Confirmed by a call"
@@ -251,48 +285,36 @@ fun TrustedPayeesScreen(onBack: () -> Unit = {}) {
                 }
                 Column(Modifier.padding(vertical = 2.dp)) {
                     Text(c.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    CallbackHistory(c)
                     Text("$outcome · ${whenText(c.closedAt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
     }
 
-    // ---- "They confirmed it" ----
+    checking?.let { id ->
+        payees.firstOrNull { it.id == id }?.let { p ->
+            InvoiceCheck(p, { checking = null }) { message ->
+                checking = null
+                note = message
+            }
+        }
+    }
     confirming?.let { c ->
         val p = payees.firstOrNull { it.id == c.payeeId }
-        val newAccount = c.destinations.any { it.fp.isNotEmpty() && it.type != DestType.GIFT_CARD.name }
-        val newNumber = c.numberChange && c.senderIsPhone && !c.senderKnown
-        val canRemember = p != null && (newAccount || newNumber)
-        var keepDetails by remember(c.id) { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { confirming = null },
-            title = { Text("Did you call the number you saved?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Only confirm if you reached ${p?.name ?: "them"} on a number you already had, and they told you the request is real. A reply to the message, or a call to a number from the message, does not count.")
-                    if (canRemember) Row(modifier = Modifier.toggleRow(keepDetails, role = Role.Checkbox) { keepDetails = it }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = keepDetails, onCheckedChange = null, modifier = Modifier.padding(14.dp))
-                        Text(when {
-                            newAccount && newNumber -> "Save the new number and account for ${p?.name}"
-                            newNumber -> "Save the new number for ${p?.name}"
-                            else -> "Save the new account for ${p?.name}"
-                        }, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    if (p == null) Text("Add them under People you pay so Vigil knows their numbers next time.", style = MaterialTheme.typography.bodySmall)
+        CallbackDialog(c, p, now, { confirming = null }) { number, answer, keep ->
+            confirming = null
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) { PaymentGuard.recordCallback(c, number, answer, keep) }
+                note = when {
+                    !saved -> "This request or number changed. Review the latest details before recording a call."
+                    PaymentGuard.storageError -> "Storage unavailable. This receipt may not survive a restart."
+                    else -> "Callback recorded · $answer"
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val keep = keepDetails && canRemember
-                    scope.launch(Dispatchers.IO) { PaymentGuard.markVerified(c.id, keep) }
-                    confirming = null
-                }) { Text("Yes, they confirmed it") }
-            },
-            dismissButton = { TextButton(onClick = { confirming = null }) { Text("Not yet") } },
-        )
+            }
+        }
     }
 
-    // ---- After "It was a scam" ----
     scamClosed?.let { c ->
         val stranger = c.senderIsPhone && !c.senderKnown
         var blocked by remember(c.id) { mutableStateOf(false) }
@@ -302,15 +324,15 @@ fun TrustedPayeesScreen(onBack: () -> Unit = {}) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Don't send money or codes, and don't reply. If you already paid, call your bank or mobile money provider now and ask them to stop it.")
-                    if (stranger) Text("Vigil will treat any new message from this number as High risk.")
-                    else Text("The message came from someone you know, so their phone or account may have been taken over. Tell them, on the number you saved.")
+                    if (stranger) Text("ShieldLark will treat any new message from this number as High risk.")
+                    else if (!c.manual) Text("The message came from someone you know, so their phone or account may have been taken over. Tell them, on the number you saved.")
                     Text("In the US you can report it at ReportFraud.ftc.gov.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (stranger && blocked) Text("Calls from ${c.sender} are now blocked.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = { TextButton(onClick = { scamClosed = null }) { Text("Done") } },
             dismissButton = {
-                if (stranger && !blocked) TextButton(onClick = { runCatching { NumberIntel.block(c.sender) }; blocked = true }) { Text("Block this number") }
+                if (stranger && !blocked && app.vigil.security.screening.PhoneNumbers.canBlock(c.sender)) TextButton(onClick = { runCatching { NumberIntel.block(c.sender) }; blocked = true }) { Text("Block this number") }
             },
         )
     }
@@ -320,7 +342,7 @@ fun TrustedPayeesScreen(onBack: () -> Unit = {}) {
         AlertDialog(
             onDismissRequest = { removing = null },
             title = { Text("Remove ${p.name}?") },
-            text = { Text("Vigil will forget their saved numbers and accounts, and will no longer check messages that use their name.") },
+            text = { Text("ShieldLark will forget their saved numbers and accounts, and will no longer check messages that use their name.") },
             confirmButton = {
                 TextButton(onClick = { scope.launch(Dispatchers.IO) { PaymentGuard.removePayee(p.id) }; removing = null }) { Text("Remove") }
             },
@@ -346,11 +368,19 @@ private fun CaseCard(c: VerificationCase, payees: List<TrustedPayee>, now: Long,
             Icon(Icons.Outlined.Sms, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(6.dp))
             val from = c.sender.ifBlank { "an unknown sender" }
-            Text("From ${if (contactName != null) "$contactName ($from)" else from} · ${c.channel}" + if (c.asks > 1) " · ${c.asks} messages" else "",
+            Text(if (c.manual) c.channels.joinToString(" · ") else "From ${if (contactName != null) "$contactName ($from)" else from} · ${c.channel}" + if (c.asks > 1) " · ${c.asks} messages" else "",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        c.reasons.forEach { Bullet(it) }
-        if (c.quotes.isNotEmpty()) {
+        var expanded by remember(c.id) { mutableStateOf(false) }
+        c.reasons.take(1).forEach { Bullet(it) }
+        if (c.reasons.size > 1 || c.quotes.isNotEmpty()) {
+            TextButton({ expanded = !expanded }, Modifier.expands(expanded)) {
+                Text(if (expanded) "Hide details" else "Details")
+            }
+        }
+        if (expanded) c.reasons.drop(1).forEach { Bullet(it) }
+        CallbackHistory(c)
+        if (expanded && c.quotes.isNotEmpty()) {
             Text("They wrote", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             c.quotes.forEach { Text("\u201C$it\u201D", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic) }
         }
@@ -392,7 +422,7 @@ private fun CaseCard(c: VerificationCase, payees: List<TrustedPayee>, now: Long,
         if (hasSafeWord) Text("Ask for your family safe word. Let them say it; don't say it first.", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedButton(onClick = onConfirmed, modifier = Modifier.weight(1f)) { Text("They confirmed it") }
+            OutlinedButton(onClick = onConfirmed, modifier = Modifier.weight(1f)) { Text("Record callback") }
             OutlinedButton(onClick = onScam, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("It was a scam") }
         }
@@ -444,7 +474,7 @@ private fun PayeeEditor(d: PayeeDraft, onCancel: () -> Unit, onSave: (PayeeDraft
                 Relationship.entries.forEach { r -> DropdownMenuItem(text = { Text(r.label) }, onClick = { d.relationship = r; relationOpen = false }) }
             }
         }
-        Text("This lets Vigil link a message like \"Hi mom, new number\" or \"this is your landlord\" to the right person.",
+        Text("This lets ShieldLark link a message like \"Hi mom, new number\" or \"this is your landlord\" to the right person.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
@@ -460,7 +490,7 @@ private fun PayeeEditor(d: PayeeDraft, onCancel: () -> Unit, onSave: (PayeeDraft
             }
         }
         if (d.phones.size < 4) TextButton(onClick = { d.phones.add("") }) { Text("Add another number") }
-        Text("Vigil offers these numbers when a message needs checking. Include the country code (+1, +233...) for anyone abroad.",
+        Text("ShieldLark offers these numbers when a message needs checking. Include the country code (+1, +233...) for anyone abroad.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
@@ -481,7 +511,7 @@ private fun PayeeEditor(d: PayeeDraft, onCancel: () -> Unit, onSave: (PayeeDraft
             }
         }
         if (d.legacyHint.isNotBlank() && kept.none { it.type == DestType.BANK_ACCOUNT.name })
-            Text("An older version saved only \"account ending ${d.legacyHint}\". Add the full account number below so Vigil can recognize it.",
+            Text("An older version saved only \"account ending ${d.legacyHint}\". Add the full account number below so ShieldLark can recognize it.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         HorizontalDivider()
         Box {
@@ -501,7 +531,7 @@ private fun PayeeEditor(d: PayeeDraft, onCancel: () -> Unit, onSave: (PayeeDraft
             if (parsed == null) valueError = "That doesn't look right for this kind of account. Check it and try again."
             else { d.added.add(parsed to label.trim()); value = ""; label = "" }
         }) { Text("Add this account") }
-        Text("Vigil keeps only a scrambled fingerprint and the last 4 characters of each account. The full number is never stored.",
+        Text("ShieldLark keeps only a scrambled fingerprint and the last 4 characters of each account. The full number is never stored.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
@@ -528,14 +558,14 @@ private fun PayeeSettings(scope: CoroutineScope) {
     FeatureToggleRow(
         icon = Icons.Outlined.Sms,
         title = "Check messages for payment changes",
-        subtitle = if (on) "On. Texts, chat notifications and emails Vigil already screens are checked on this phone." else "Off. Messages are not checked against your payees.",
+        subtitle = if (on) "On. Texts, chat notifications and emails ShieldLark already screens are checked on this phone." else "Off. Messages are not checked against your payees.",
         checked = on,
         onCheckedChange = { on = it; PaymentGuard.enabled = it },
     )
     HorizontalDivider()
     Text("Family safe word", fontWeight = FontWeight.SemiBold)
-    Text(if (hasWord) "A safe word is set. Vigil keeps only a scrambled check of it and cannot show it to anyone. Open checks remind you to ask for it."
-        else "Agree on a word only your family knows. If someone asks for money in a hurry, ask them for it. Vigil keeps only a scrambled check of the word, never the word itself.",
+    Text(if (hasWord) "A safe word is set. ShieldLark keeps only a scrambled check of it and cannot show it to anyone. Open checks remind you to ask for it."
+        else "Agree on a word only your family knows. If someone asks for money in a hurry, ask them for it. ShieldLark keeps only a scrambled check of the word, never the word itself.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     OutlinedTextField(word, { word = it.take(60); result = null }, label = { Text(if (hasWord) "Type a word to check it" else "Safe word or phrase") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -565,4 +595,82 @@ private fun PayeeSettings(scope: CoroutineScope) {
         }
     }
     result?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+}
+
+@Composable
+private fun InvoiceCheck(p: TrustedPayee, dismiss: () -> Unit, done: (String) -> Unit) {
+    var input by remember(p.id) { mutableStateOf("") }
+    var source by remember { mutableStateOf("Invoice") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    AlertDialog(onDismissRequest = { if (!busy) dismiss() }, title = { Text(raw("Check ${p.name}")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Paste a payment request to check for pressure, secrecy or a request to avoid calls. For account comparison, enter one account or IBAN. Routing numbers are not compared.")
+                OutlinedTextField(input, { input = it }, label = { Text("Message, invoice or account") }, maxLines = 5, enabled = !busy)
+                if (input.length > 6000) Text("Shorten the request to 6,000 characters or fewer.")
+                Text("Where did the request arrive?")
+                FlowRow { PaymentReview.channels.forEach { value ->
+                    androidx.compose.material3.FilterChip(selected = value == source, onClick = { source = value }, label = { Text(value) }, enabled = !busy)
+                } }
+                Text("ShieldLark discards pasted text. It keeps masked details, fingerprints, warnings and channel history on this phone.")
+            }
+        }, confirmButton = {
+            Button(enabled = !busy && input.isNotBlank() && input.length <= 6000, onClick = {
+                busy = true
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) { PaymentGuard.checkAccount(p.id, input, source) }
+                    input = ""
+                    done(result.explanation)
+                }
+            }) { Text("Compare") }
+        }, dismissButton = { TextButton(enabled = !busy, onClick = dismiss) { Text("Cancel") } })
+}
+
+@Composable
+private fun CallbackHistory(c: VerificationCase) {
+    for (r in c.callbacks.asReversed()) {
+        val end = if (r.phoneEnd.isBlank()) "" else " ending ${r.phoneEnd}"
+        Text("${whenText(r.at)} · ${r.result}", fontWeight = FontWeight.SemiBold)
+        Text("${r.method}$end" + if (r.remembered) " · Details saved" else "")
+        if (r.endings.isNotEmpty()) Text("Destination endings · " + r.endings.joinToString())
+    }
+}
+
+@Composable
+private fun CallbackDialog(c: VerificationCase, p: TrustedPayee?, now: Long, dismiss: () -> Unit,
+                           save: (String?, String, Boolean) -> Unit) {
+    val phones = p?.callbackPhones(now).orEmpty()
+    var selected by remember(c.id) { mutableStateOf<String?>(null) }
+    var answer by remember(c.id) { mutableStateOf("") }
+    var keep by remember(c.id) { mutableStateOf(false) }
+    val canSave = p != null && c.destinations.size <= 1 &&
+        (c.destinations.any { it.fp.isNotBlank() } || (c.numberChange && c.senderIsPhone && !c.senderKnown))
+    AlertDialog(onDismissRequest = dismiss, title = { Text("Record callback") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(raw(c.title), fontWeight = FontWeight.Bold)
+            c.destinations.forEach { Text(it.describe()) }
+            Text("Choose the number you called. Never use a number supplied with the request. This record reflects your answer only.")
+            (phones + "").forEach { n ->
+                androidx.compose.material3.FilterChip(selected == n, { selected = n }, {
+                    Text(if (n.isEmpty()) "Other independently known number" else pretty(n))
+                })
+            }
+            Text("What did they say?")
+            FlowRow {
+                listOf("Confirmed", "Denied", "No answer").forEach { status ->
+                    androidx.compose.material3.FilterChip(answer == status, { answer = status }, { Text(status) })
+                }
+            }
+            if (answer == "Denied") Text("This will close the check as a scam.")
+            if (answer == "No answer") Text("The check stays open. Wait before paying.")
+            if (answer == "Confirmed" && canSave) Row(Modifier.toggleRow(keep, role = Role.Checkbox) { keep = it }, verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(keep, null)
+                Text("Add the confirmed details to this payee")
+            }
+        }
+    }, confirmButton = {
+        Button(enabled = answer.isNotEmpty() && (selected == "" || phones.any { it == selected }),
+            onClick = { save(selected?.ifEmpty { null }, answer, canSave && keep && answer == "Confirmed") }) { Text("Save receipt") }
+    }, dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } })
 }

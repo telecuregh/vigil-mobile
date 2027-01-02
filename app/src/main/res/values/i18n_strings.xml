@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Names Android itself shows (share sheet, Accessibility settings). Vigil's own screens use assets/i18n instead. -->
-    <string name="label_scan_with_vigil">Scan with Vigil</string>
+    <string name="label_scan_with_vigil">Scan with ShieldLark</string>
     <string name="label_safe_to_share">Safe to share</string>
-    <string name="label_remote_help">Vigil Remote Help</string>
+    <string name="label_remote_help">ShieldLark Remote Help</string>
 </resources>

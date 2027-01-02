@@ -134,44 +134,8 @@ object Feedback {
         if (label == 0) runCatching { app.vigil.security.knowledge.KnowledgeHub.noteNotScam(text) }
         // A message the person cleared must not stay a sign inside an attack story.
         if (label == 0) runCatching { app.vigil.security.incident.IncidentCorrelationEngine.retractMessage(channel, sender, text) }
-        EventLog.add(EventKind.SYSTEM, Severity.INFO, if (label == 1) "Reported as scam" else "Marked as not a scam", text.take(120), sender)
-        if (label == 1 && Prefs.orgToken.isNotBlank()) {
-            // Only the scam's own number, address or website goes to the community list: never the message text,
-            // and never a chat app sender (that is a contact or group name on this phone).
-            val v = sender.trim()
-            val type = communityReportType(channel, v)
-            if (type != null) Thread {
-                runCatching {
-                    val number = if(type=="phone") {
-                        val sim = runCatching {
-                            app.vigil.security.VigilApp.instance.getSystemService(android.telephony.TelephonyManager::class.java)
-                                ?.simCountryIso.orEmpty()
-                        }.getOrDefault("")
-                        reportNumber(v,sim)
-                    } else v
-                    app.vigil.security.enterprise.EnterpriseClient.reportScamToServer(type, number.take(200))
-                }
-            }.start()
-        }
-    }
-
-    /** What may go to the community scam list for a report: the scam's own phone number, email address or website.
-     *  Null for anything else (a chat app sender is a contact or group name, and a text sender name is not a number). */
-    internal fun reportNumber(raw:String, simCountry:String):String {
-        val region=simCountry.uppercase(Locale.ROOT)
-        if(region !in app.vigil.security.ml.AfricaMoney.currencies && !raw.startsWith("+")) return raw
-        if(!Regex("""\+?[0-9 ()-]{7,32}""").matches(raw)) return raw
-        return app.vigil.security.callerid.CallerId.norm(raw,region).ifBlank { raw }
-    }
-
-    internal fun communityReportType(channel: String, sender: String): String? {
-        val v = sender.trim()
-        return when (channel.uppercase(Locale.ROOT)) {
-            "SMS", "CALL" -> "phone".takeIf { v.count(Char::isDigit) >= 5 && v.none(Char::isLetter) }
-            "EMAIL" -> "email".takeIf { Regex("""[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}""").matches(v) }
-            "LINK" -> "website".takeIf { ' ' !in v && '.' in v }
-            else -> null
-        }
+        EventLog.add(EventKind.SYSTEM, Severity.INFO, if (label == 1) "Marked as scam on this phone" else "Marked as not a scam", text.take(120), sender)
+        // This correction stays on this device. Sharing an identifier requires a separate confirmation.
     }
 
     @Synchronized

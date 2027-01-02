@@ -35,17 +35,20 @@ class VigilTileService : TileService() {
         }
 
     private fun tile(device: DeviceParametersBuilders.DeviceParameters): TileBuilders.Tile {
-        val s = WatchStore.state(this)
+        val cached = WatchStore.state(this)
+        val s = cached?.takeIf { it.fresh(System.currentTimeMillis()) }
         val score = s?.score ?: 0
         val color = when {
             s == null -> 0xFF9E9E9E
-            score >= 80 -> 0xFF26A69A
+            score >= 80 && s.missing.isBlank() -> 0xFF26A69A
             score >= 50 -> 0xFFFFB300
             else -> 0xFFEF5350
         }.toInt()
         val secondary = when {
-            s == null -> "Open Vigil on your phone"
-            !s.premium -> "Premium adds Vigil to your watch"
+            s == null && cached != null -> "Out of date. Tap to refresh"
+            s == null -> "Open ShieldLark on your phone"
+            !s.premium -> "Premium adds ShieldLark to your watch"
+            s.missing.isNotBlank() -> s.label
             s.alertTitle.isBlank() -> "${s.label} · no serious alerts"
             else -> s.alertTitle
         }
@@ -56,7 +59,7 @@ class VigilTileService : TileService() {
                     .setCircularProgressIndicatorColors(ProgressIndicatorColors(color, 0x33FFFFFF))
                     .build()
             )
-            .setPrimaryLabelTextContent(Text.Builder(this, "Vigil").setTypography(Typography.TYPOGRAPHY_CAPTION1).setColor(argb(color)).build())
+            .setPrimaryLabelTextContent(Text.Builder(this, "ShieldLark").setTypography(Typography.TYPOGRAPHY_CAPTION1).setColor(argb(color)).build())
             .setContent(Text.Builder(this, if (s == null) "–" else "$score").setTypography(Typography.TYPOGRAPHY_DISPLAY1).setColor(argb(0xFFFFFFFF.toInt())).build())
             .setSecondaryLabelTextContent(Text.Builder(this, secondary).setTypography(Typography.TYPOGRAPHY_CAPTION2).setMaxLines(2).setColor(argb(0xFFBDBDBD.toInt())).build())
             .build()
@@ -76,7 +79,7 @@ class VigilTileService : TileService() {
             .build()
         return TileBuilders.Tile.Builder()
             .setResourcesVersion(RES)
-            .setFreshnessIntervalMillis(30 * 60_000L)
+            .setFreshnessIntervalMillis(5 * 60_000L)
             .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(root))
             .build()
     }

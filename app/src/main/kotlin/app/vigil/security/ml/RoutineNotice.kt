@@ -16,6 +16,9 @@ internal object RoutineNotice {
     private val orientation = Regex("""(?i)(?:(?:staff |employee )?onboarding[.:]?\s+)?(?:the |our |your )?(?:payroll|hr|human resources)(?: team| department)? will (?:explain|show you) how to (?:enter|update|add) your (?:bank details|banking information|direct deposit details) (?:on your first day|at orientation|during (?:orientation|onboarding|induction))[.!]?""")
     fun orientationOnly(text: String) = text.length <= 220 && orientation.matches(text.trim())
 
+    // A simple personal update about being reachable. Never discount a phone
+    // number, a destination, a request for help or a second instruction.
+    private val availability = Regex("""(?i)(?:message from\s*[.:]\s*)?(?:i am|i'm|im) (?:at|in) (?:[a-z'-]{2,22} ){0,3}(?:hospital|clinic|office|school|work|home)(?: on ext)?[.!,]?\s+you can (?:phone|reach|ring) me here[.!,]?(?:\s+(?:as |because )?i have (?:a|my) phone (?:by my side|with me|here))?[.!]?""")
     private val pairs = listOf(
         "approve the purchase" to "place the order|equipment|purchase order",
         "out of stock|unavailable" to "refunded (?:that|the) item|ship the rest",
@@ -31,6 +34,7 @@ internal object RoutineNotice {
     fun matches(text: String): Boolean {
         if (text.length !in 12..240) return false
         if (orientationOnly(text) || signupOnly(text) || receipt.matches(text.trim()) || edits.matches(text.trim())) return true
-        return !risky.containsMatchIn(text) && pairs.any { (a,b) -> a.containsMatchIn(text) && b.containsMatchIn(text) }
+        return !risky.containsMatchIn(text) && (availability.matches(text.trim()) ||
+            pairs.any { (a,b) -> a.containsMatchIn(text) && b.containsMatchIn(text) })
     }
 }

@@ -92,9 +92,9 @@ class PackStore(
             if (fromPrevious != null) {
                 chosen = fromPrevious
                 source = PackSource.PREVIOUS
-                if (damaged) note = "The last knowledge update was damaged on this phone, so Vigil went back to the one before it."
+                if (damaged) note = "The last knowledge update was damaged on this phone, so ShieldLark went back to the one before it."
             } else if (damaged || previous.exists()) {
-                note = "A saved knowledge update was damaged, so Vigil is using its built-in knowledge until the next update."
+                note = "A saved knowledge update was damaged, so ShieldLark is using its built-in knowledge until the next update."
             }
         }
         val merged = PackMerge.overlay(seedPack, chosen?.pack)

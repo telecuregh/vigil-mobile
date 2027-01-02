@@ -104,11 +104,11 @@ internal object BackupWords {
                 left > 0 -> "Encrypted backup saved. Files in it: $files. Files that could not be read on this phone and are not in it: $left."
                 else -> "Encrypted backup saved. Files in it: $files. You need your master password to restore it." }
         }
-        BackupCopy.End.UNCHECKED -> "The backup was written, but Vigil could not read it back to check it. Keep any older backup, and save this one to another place too."
+        BackupCopy.End.UNCHECKED -> "The backup was written, but ShieldLark could not read it back to check it. Keep any older backup, and save this one to another place too."
         BackupCopy.End.FAILED -> "The backup could not be saved there. Nothing in your vault has changed. Choose another place."
         BackupCopy.End.OLD_KEPT -> "The backup could not be saved there. The older file you chose to replace is back as it was. Choose another place."
         BackupCopy.End.OLD_DAMAGED -> "The backup could not be saved completely. If the file you chose held something before, it may be damaged now, so do not rely on it. Save the backup to another place now."
-        BackupCopy.End.NO_ROOM -> "Vigil could not keep a copy of the file you chose to replace, so it did not touch it. Save the backup under a new name."
+        BackupCopy.End.NO_ROOM -> "ShieldLark could not keep a copy of the file you chose to replace, so it did not touch it. Save the backup under a new name."
     }
 
     fun opened(r: VaultStore.Imported, restored: Boolean, putBack: Boolean): String = listOfNotNull(

@@ -1,5 +1,6 @@
 package app.vigil.security.voice
 
+import app.vigil.security.identity.PrivacyActivity
 import android.Manifest
 import android.app.Activity
 import android.app.Application
@@ -64,7 +65,9 @@ object VoicePrefs {
     /** How long a silence ends the person's turn. */
     fun pauseMs(ctx: Context) = p(ctx).getLong("pause", TurnAssembler.DEFAULT_PAUSE_MS).coerceIn(TurnAssembler.MIN_PAUSE_MS, TurnAssembler.MAX_PAUSE_MS)
     fun setPauseMs(ctx: Context, ms: Long) = p(ctx).edit().putLong("pause", ms).apply()
-    fun talkOver(ctx: Context) = p(ctx).getBoolean("talk_over", true)
+    fun continuous(ctx: Context) = p(ctx).getBoolean("continuous_conversation", false)
+    fun setContinuous(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("continuous_conversation",on).apply()
+    fun talkOver(ctx: Context) = p(ctx).getBoolean("interrupt_by_voice", false)
     /** Reads alerts, messages, mail and check results aloud when asked. Off until the person turns it on: others may be in earshot. */
     internal fun readAloud(ctx: Context, group: ReadingGroup) = p(ctx).run {
         getBoolean("read_aloud_${group.name}", getBoolean("read_aloud", app.vigil.security.ai.Creator.ownerBuild()))
@@ -72,9 +75,9 @@ object VoicePrefs {
     internal fun setReadAloud(ctx: Context, group: ReadingGroup, on: Boolean) =
         p(ctx).edit().putBoolean("read_aloud_${group.name}", on).apply()
     /** The orb's talk goes on when the person opens another app. */
-    fun keepTalking(ctx: Context) = p(ctx).getBoolean("keep_talking", true)
-    fun setKeepTalking(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("keep_talking", on).apply()
-    fun setTalkOver(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("talk_over", on).apply()
+    fun keepTalking(ctx: Context) = p(ctx).getBoolean("continue_offscreen", false)
+    fun setKeepTalking(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("continue_offscreen", on).apply()
+    fun setTalkOver(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("interrupt_by_voice", on).apply()
 }
 
 /** Tells [GreetGate] when the app's window goes away and comes back. */
@@ -257,7 +260,6 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
     private var calledAt = 0L
     private var unsure = false
     /** The small ear had no doubt about "Hey Vigil". */
-    private var clearHit = false
     /** This turn follows an answer: nobody tapped or called for it. */
     private var following = false
     private var turnBegan = 0L
@@ -305,11 +307,8 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
                 replayingWake = false
                 if (acknowledgeName(text, whole)) return
                 named(text, whole)
-                if (unsure && clearHit && calledAt != 0L && whole == text && WakePhrase.likely(text) && acknowledgeName(text, "")) return
-                if (unsure && calledAt != 0L && whole == text && !(clearHit && WakePhrase.request(text))) {
-                    log("It was not Hey Vigil after all")
-                    // The usual way to be misheard is a wrong word, not silence. Calling again must work then too.
-                    if (clearHit && WakePhrase.maybe(text)) CallGuard.doubt(now())
+                if (unsure && calledAt != 0L && whole == text) {
+                    log("It was not Hey ShieldLark after all")
                     stop(); return
                 }
                 unsure = false   // the words were there
@@ -333,13 +332,10 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
                 if (phase != Phase.LISTENING) return
                 turnParts.discardPartial()
                 heard = turnParts.caption
-                // An uncertain speaker can wake the orb, but cannot supply a question or a command.
-                if (acknowledgeName(text, afterCall(text))) return
-                // "Hey Vigil, what time is it" in one breath: the call counts, the question is dropped and has to be said again after "Yes?".
-                if (calledAt != 0L && (WakePhrase.match(text, BackgroundPrefs.taught(ctx)) != null || WakePhrase.called(text, BackgroundPrefs.taught(ctx)) != null ||
-                        unsure && clearHit && WakePhrase.likely(text)) && acknowledgeName(text, "")) return
+                // Do not let an unrecognized speaker activate a wake session or supply a request.
+                if (unsure && calledAt != 0L) { stop(); return }
                 log("Left out another voice")
-                notice = "I heard a voice that did not sound like yours and left it out. If it was you, say it again closer, or teach Vigil your voice again in Settings."
+                notice = "I heard a voice that did not sound like yours and left it out. If it was you, say it again closer, or teach ShieldLark your voice again in Settings."
                 // The person opened this talk a moment ago. Silence would seem as if nobody heard, so this is said once.
                 // Not after a call nobody confirmed or a greeting nobody asked for: then the voice may well be a television.
                 if (following || greeted || unsure || toldDoubt || SpokenContext.noise(text)) return
@@ -349,6 +345,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
             }
             override fun lost() { ears = null; log("The microphone stopped by itself"); if (phase == Phase.LISTENING) failed("The microphone stopped. Tap the orb to go on.") }
         })
+        PrivacyActivity.note(PrivacyActivity.Use.VOICE)
         val ok = if (handed != null) mine.start(handed) else mine.start()
         ears = mine.takeIf { ok }
         return ok
@@ -378,8 +375,8 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
     /** Talk in the room that was not for Vigil. The second time the talk ends without a word. */
     private fun leaveOut() {
         heard = ""
-        log("Left out talk that was not for Vigil")
-        notice = "I was not sure that was for me. Say Hey Vigil, or tap the orb."
+        log("Left out talk that was not for ShieldLark")
+        notice = "I was not sure that was for me. Say Hey ShieldLark, or tap the orb."
         if (++leftOut >= FollowUp.ENOUGH) handle(TalkEvent.Silence)
     }
 
@@ -410,12 +407,12 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
     /** Words while Vigil talks or thinks. Its own voice has been taken out already; what still sounds like the reply is not the person. */
     private fun overheard(text: String, done: Boolean) {
         val words = spokenWords(text)
-        if (words.isEmpty() || !VoicePrefs.talkOver(ctx)) return
+        if (words.isEmpty() || !VoicePrefs.talkOver(ctx) || SpokenContext.noise(text)) return
         when (phase) {
             Phase.SPEAKING -> {
-                if (!state.listenAfter && fixed == null) return
+                if (!state.listenAfter && state.questions == 0) return
                 if (!TalkOver.stops(text, said, SystemClock.elapsedRealtime() - spokeAt, done, open = handsFree == null)) return
-                log("You talked over Vigil")
+                log("You talked over ShieldLark")
                 overheard = text
                 // Real words, not a noise: the reply is over.
                 gotWords = true
@@ -476,30 +473,30 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
     /** The person tapped the orb: greet, then listen. [called]: they said "Hey Vigil", and go on talking at once. */
     internal fun start(called: Boolean = false, handed: Handed? = null, fromChat: Boolean = false) {
         if (phase != Phase.IDLE) { handed?.drop(); return }
-        if (inCall()) { handed?.drop(); notice = "Vigil stays quiet during a call."; return }
+        if (inCall()) { handed?.drop(); notice = "ShieldLark stays quiet during a call."; return }
         // A greeting that is still being put together gives way to the tap.
         talk++; job?.cancel(); silence()
         notice = ""; heard = ""; said = ""; written = ""; pending = null
         cut = null; falseStarts = 0; retries = 0
         app.vigil.security.ai.Companion.cutOff = ""
-        session.forgetWaiting()
+        session.forgetWaiting(continueRecent = !called && !locked())
         screen(true)
         val licensed = Licensing.has(Licensing.Feature.AI_ASSISTANT)
         val allowed = ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val listen = licensed && allowed && canRecognize()
-        if (!licensed) notice = "Talking with Vigil needs a plan that includes Ask Vigil."
+        if (!licensed) notice = "Talking with ShieldLark needs a plan that includes Ask ShieldLark."
         else if (Ears.fits() && !Ears.supported(ctx)) notice = BackgroundListening.EARS_FAILED
-        else if (!canRecognize()) notice = "This phone has no on-device speech recognition, so Vigil cannot listen. You can type in Ask Vigil."
-        else if (!allowed) notice = "Microphone access is off. You can still type in Ask Vigil."
+        else if (!canRecognize()) notice = "This phone has no on-device speech recognition, so ShieldLark cannot listen. You can type in Ask ShieldLark."
+        else if (!allowed) notice = "Microphone access is off. You can still type in Ask ShieldLark."
         if (fromChat && !listen) { screen(false); return }
         if (!takeFocus()) { notice = "Another app is using the sound. Try again when it has finished."; handed?.drop(); screen(false); return }
         aloud = true
         val id = ++talk
-        flinches = 0; tail = null; guessed = 0; doubted = 0; toldDoubt = false; clearHit = false; resumed = false
+        flinches = 0; tail = null; guessed = 0; doubted = 0; toldDoubt = false; resumed = false
         log(if (called) "Answering your call" else "Talk started by a tap")
         warm()
         if (listen) openEars(handed) else handed?.drop()
-        if (fromChat && listen) { handle(TalkEvent.Called); return }
+        if ((fromChat || (!called && !VoicePrefs.continuous(ctx))) && listen) { handle(TalkEvent.Called); return }
         if (called && listen) { called(handed); return }
         // One short greeting, then the person is listened to.
         handle(TalkEvent.Start(app.vigil.security.ai.Companion.greeting(ctx), listen))
@@ -510,8 +507,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
         val now = SystemClock.elapsedRealtime()
         calledAt = now; heardName = false; unanswered = true
         replayingWake = handed?.sure == true
-        // Called by nobody several times just now: the speech model has to hear the words as well.
-        clearHit = handed?.sure == true
+        // Never accept an unconfirmed hit just because two similar sounds were close together.
         unsure = handed != null && CallGuard.needsConfirmation(handed.sure, handed.confirmed, now)
         handle(TalkEvent.Called)
     }
@@ -527,7 +523,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
         if (!takeFocus()) { log("Could not get audio focus for the wake reply"); handed?.drop(); return false }
         aloud = true
         talk++
-        flinches = 0; tail = null; guessed = 0; doubted = 0; toldDoubt = false; clearHit = false; resumed = false
+        flinches = 0; tail = null; guessed = 0; doubted = 0; toldDoubt = false; resumed = false
         log("Answering your call")
         warm()
         openEars(handed)
@@ -545,7 +541,12 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
     fun tapOrb() {
         when (phase) {
             Phase.IDLE -> start()
-            Phase.LISTENING -> turnParts.done()?.let { closeMic(); cut = null; settled(); greeted = false; unanswered = false; guessed = 0; doubted = 0; CallGuard.somebody(); heard = it; handle(TalkEvent.Heard(it)) } ?: stop()
+            Phase.LISTENING -> turnParts.done()?.let {
+                if (SpokenContext.noise(it)) stop() else {
+                    following = false
+                    verdict(TurnAssembler.Verdict.Turn(it))
+                }
+            } ?: stop()
             // A task on the phone has its own Stop button, and waits for taps of its own.
             Phase.THINKING -> if (!app.vigil.security.agent.AgentRunner.active) interrupt(voice = false)
             Phase.SPEAKING -> interrupt(voice = false)
@@ -602,7 +603,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
     private fun startBarge(natural: Boolean) {
         stopBarge()
         ears?.mode = Ears.Mode.DEAF
-        if ((!state.listenAfter && fixed == null) || !VoicePrefs.talkOver(ctx) || falseStarts >= 2 || !canListen() || (locked() && fixed == null)) return
+        if ((!state.listenAfter && state.questions == 0) || !VoicePrefs.talkOver(ctx) || falseStarts >= 2 || !canListen() || (locked() && fixed == null)) return
         val id = talk
         // "Hey." and the greeting are over before anybody could stop them.
         if (said.length <= SHORT_SAY) return
@@ -611,6 +612,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
         if (natural && ears != null) { ears?.fresh(); ears?.mode = Ears.Mode.OVER; return }
         if (Ears.fits()) return
         val monitor = BargeMonitor(BargeMonitor.headset(ctx)) { main.post { if (id == talk && phase == Phase.SPEAKING) interrupt(voice = true) } }
+        PrivacyActivity.note(PrivacyActivity.Use.VOICE)
         if (monitor.start()) barge = monitor
     }
 
@@ -621,7 +623,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
         val (reply, chars) = cut ?: return false
         cut = null
         app.vigil.security.ai.Companion.cutOff = ""
-        if (++falseStarts >= 2) notice = "Vigil keeps hearing itself. Tap the orb to interrupt, or use headphones."
+        if (++falseStarts >= 2) notice = "ShieldLark keeps hearing itself. Tap the orb to interrupt, or use headphones."
         val growing = this.reply
         val rest = Echo.rest(growing?.text ?: reply, chars)
         if (rest.isBlank() && growing?.done != false) return false
@@ -654,12 +656,12 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
                 runCatching { ctx.getSystemService(NotificationManager::class.java).currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL }.getOrDefault(true),
                 audio.getStreamVolume(AudioManager.STREAM_MUSIC), audio.isMusicActive,
                 ctx.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true)
-            val answer = canListen()
+            val answer = VoicePrefs.continuous(ctx) && canListen()
             notice = if (answer) "" else "Tap the orb to reply."
             if (quiet || !takeFocus()) { said = text; notice = "Tap the orb to reply."; screen(false); return@launch }
             aloud = true
             cut = null; falseStarts = 0; retries = 0; heard = ""; written = ""; pending = null
-            flinches = 0; tail = null; guessed = 0; doubted = 0; toldDoubt = false; clearHit = false; resumed = false; log("Greeting")
+            flinches = 0; tail = null; guessed = 0; doubted = 0; toldDoubt = false; resumed = false; log("Greeting")
             if (answer) { warm(); openEars(null); firstWait = GREET_WAIT_MS; greeted = true; unanswered = true }
             handle(TalkEvent.Start(text, answer))
         }
@@ -671,15 +673,31 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
     }
 
     private fun handle(event: TalkEvent) {
-        val (next, action) = Conversation.step(state, event, tr("Goodbye."))
+        val continuous = when {
+            fixed != null -> !fixed.once
+            handsFree != null -> VoicePrefs.continuous(ctx) && !BackgroundPrefs.everyTime(ctx)
+            else -> VoicePrefs.continuous(ctx)
+        }
+        val (next, action) = Conversation.step(state, event, tr("Goodbye."), continuous)
         val was = phase
         app.vigil.security.core.Quiet.talking = next.phase != Phase.IDLE
-        state = if (event is TalkEvent.Answered && handsFree?.once == true) next.copy(listenAfter = false) else next
+        state = next
         when (action) {
             null -> {}
             is TalkAction.Say -> { dropReply(); sayBase = 0; closeMic(); said = action.text; say(action.text) }
             TalkAction.Listen -> { stopBarge(); if (was != Phase.LISTENING) beginTurn() }
-            is TalkAction.Ask -> { dropReply(); heard = action.text; written = ""; pending = null; ask(action.text) }
+            is TalkAction.Ask -> {
+                if (!VoicePrefs.talkOver(ctx)) {
+                    closeMic()
+                    ears?.stop()
+                    ears = null
+                }
+                dropReply()
+                heard = action.text
+                written = ""
+                pending = null
+                ask(action.text)
+            }
             TalkAction.End -> { dropReply(); if (was == Phase.THINKING && !app.vigil.security.agent.AgentRunner.active) LocalLlm.stop(); talk++; job?.cancel(); silence() }
         }
     }
@@ -717,7 +735,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
                 when (change) {
                     AudioManager.AUDIOFOCUS_LOSS -> { log("Another app took the sound"); stop() }
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { log("Another app is making a sound")
-                        val id = talk; focusLoss = scope.launch { delay(FOCUS_MS); if (id == talk && phase == Phase.SPEAKING) { log("It went on, so Vigil stopped"); stop() } } }
+                        val id = talk; focusLoss = scope.launch { delay(FOCUS_MS); if (id == talk && phase == Phase.SPEAKING) { log("It went on, so ShieldLark stopped"); stop() } } }
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> log("A short sound from another app")
                 }
             }, main)
@@ -898,7 +916,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
     /** A new turn of the person's: it goes on across the recognizer's sessions until they are done. */
     private fun beginTurn() {
         val id = talk
-        turnParts = TurnAssembler(VoicePrefs.pauseMs(ctx), idleMs = firstWait ?: handsFree?.followUpMs ?: if (state.questions > 0) FOLLOW_MS else TurnAssembler.IDLE_MS, interrupted = cut != null)
+        turnParts = TurnAssembler(VoicePrefs.pauseMs(ctx), idleMs = firstWait ?: handsFree?.followUpMs ?: if (state.questions > 0) FOLLOW_MS else if (!VoicePrefs.continuous(ctx)) 8_000L else TurnAssembler.IDLE_MS, interrupted = cut != null)
         following = state.questions > 0 && cut == null && preload == null && !byVoice && !resumed
         resumed = false; leftOut = 0
         val began = SystemClock.elapsedRealtime()
@@ -929,9 +947,9 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
                 val since = if (calledAt == 0L || ears == null || heardName) calledAt else if (readyAt != 0L) maxOf(readyAt, calledAt) else if (now - calledAt > READY_MS) calledAt else 0L
                 if (since != 0L && unsure) {
                     // It only sounded a little like "Hey Vigil", and no words came: nobody called.
-                    if (turnParts.caption.isEmpty() && now - since > (if (turnParts.quiet && !turnParts.hasSpeech(now)) CONFIRM_MS else 2 * NOISY_MS)) { log("Only a sound, nobody called"); if (clearHit) CallGuard.doubt(now); stop(); break }
+                    if (turnParts.caption.isEmpty() && now - since > (if (turnParts.quiet && !turnParts.hasSpeech(now)) CONFIRM_MS else 2 * NOISY_MS)) { log("Only a sound, nobody called"); stop(); break }
                 } else if (since != 0L && now - since >= (if (heardName) 350L else ANSWER_CALL_MS) && (turnParts.quiet || (turnParts.caption.isEmpty() && (!turnParts.hasSpeech(now) || now - since >= NOISY_MS)))) {
-                    log("Answering Hey Vigil")
+                    log("Answering Hey ShieldLark")
                     calledAt = 0L; replayingWake = false; heardName = false; firstWait = FIRST_WAIT_MS; resumed = true
                     handle(TalkEvent.Resume(tr(HERE.random()))); break
                 }
@@ -957,6 +975,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
                 notice = if (unasked) "" else "I stopped listening after a long quiet. Tap the orb to go on."
             }
             is TurnAssembler.Verdict.Turn -> {
+                if (unsure && calledAt != 0L) { stop(); return }
                 if (SpokenContext.noise(v.text)) {
                     heard = ""
                     log("Ignored an incomplete sound")
@@ -1026,7 +1045,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> again(100)
                         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
                             failed("This phone has no on-device speech for your language. Add it in the phone's voice input settings.")
-                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> failed("Microphone access is off. You can still type in Ask Vigil.")
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> failed("Microphone access is off. You can still type in Ask ShieldLark.")
                         // Busy, restarted or disconnected: tried again a few times before giving up.
                         else -> if (++retries <= 4) again(400L * retries)
                             else failed("Could not transcribe locally. Check the installed speech language and try again.")
@@ -1041,6 +1060,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
             val pause = VoicePrefs.pauseMs(ctx)
+            PrivacyActivity.note(PrivacyActivity.Use.VOICE)
             ear.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE, I18n.locale().toLanguageTag())
@@ -1116,7 +1136,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
                     card != null -> speakable(tr(card.summary), masks())
                     answer.source.startsWith("Event log") || answer.source == "Your alerts" ->
                         tr("I found a warning. Say read it aloud when you're ready.")
-                    !answer.quoted && answer.source == "Vigil local checks" -> speakable(answer.text, masks())
+                    !answer.quoted && answer.source == "ShieldLark local checks" -> speakable(answer.text, masks())
                     else -> tr("This result may include private details. You can use the speaker button to hear it.")
                 }
                 Voicing.STATUS -> statusText()
@@ -1148,7 +1168,6 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
     private fun begin(r: Reply) {
         handle(TalkEvent.Begun)
         if (phase != Phase.SPEAKING) return
-        if (handsFree?.once == true) state = state.copy(listenAfter = false)
         closeMic()
         said = r.text
         sayBase = 0
@@ -1189,7 +1208,7 @@ class VoiceTalk internal constructor(context: Context, private val session: Assi
         if (!tap || answer.source in inboxSources) return text
         session.forgetWaiting()
         hf.needsScreen(question)
-        return tr("I need your confirmation. Tap the Vigil notification to continue.")
+        return tr("I need your confirmation. Tap the ShieldLark notification to continue.")
     }
 
     private suspend fun statusText(): String = compose("", withHello = false)

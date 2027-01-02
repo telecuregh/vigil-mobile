@@ -1,5 +1,10 @@
 package app.vigil.security.enterprise
 
+import app.vigil.security.traffic.Outbound
+import app.vigil.security.traffic.observedStatus
+
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
@@ -12,6 +17,7 @@ import app.vigil.security.edition.Edition
 import app.vigil.security.license.Licensing
 import app.vigil.security.vault.VaultStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -26,6 +32,8 @@ data class OrgPolicy(
     val sensitiveApps: List<String> = emptyList(), val blockedSenderHashes: List<String> = emptyList(), val blockedHostHashes: List<String> = emptyList(),
     val forceSettings: Map<String, Boolean> = emptyMap(), val allowUserDisable: Boolean = false, val minVersionCode: Int = 1,
     val telemetryIntervalMin: Int = 60, val shareIndicators: Boolean = true,
+    val reportedSenderHashes: List<String> = emptyList(), val reportedHostHashes: List<String> = emptyList(),
+    val reportsUntil: Long = 0L,
 )
 
 /**
@@ -62,7 +70,7 @@ object EnterpriseClient {
     }
 
     /** No internet, or Vigil's server can't be reached. Still an IOException, so code that treats "offline" specially keeps working. */
-    class Offline(cause: Throwable) : java.io.IOException("No internet connection, or Vigil's server can't be reached. This needs the internet; Vigil's on-phone protection keeps working offline.", cause)
+    class Offline(cause: Throwable) : java.io.IOException("No internet connection, or ShieldLark's server can't be reached. This needs the internet; ShieldLark's on-phone protection keeps working offline.", cause)
 
     /** [proveAs]: this phone's id, on every request that can return a device token or joins a family ([DeviceProof]). */
     private fun post(url: String, body: JsonObject, token: String? = null, licenseKey: String? = null, integrity: Context? = null, proveAs: String? = null): JsonObject =
@@ -70,16 +78,23 @@ object EnterpriseClient {
 
     private fun postRaw(url: String, body: JsonObject, token: String?, licenseKey: String?, integrity: Context?, proveAs: String?, serverTime: Long?): JsonObject {
         require(url.startsWith("https://")) { "Console URL must use https://" }
+        if (url.endsWith("/api/device/activate") || url.endsWith("/api/device/trial")) {
+            check(integrity != null && IntegrityGuard.allowsPaid(integrity)) { "Install the official ShieldLark app to activate this plan." }
+        }
         val proof = integrity?.let { app.vigil.security.integrity.PlayIntegrity.headers(it) } ?: emptyMap()
         val same = proveAs?.let { DeviceProof.headers("POST", java.net.URL(url).path, it, serverTime ?: System.currentTimeMillis(), DeviceProof::byThisPhone) } ?: emptyMap()
-        val c = (java.net.URL(url).openConnection() as HttpsURLConnection).apply {
+        // Location reporting is not present in the Play edition, including its traffic attribution.
+        val locationReport = Edition.FULL && url.endsWith("/api/device/location")
+        val c = (java.net.URL(url).openObservedConnection("Device service") as HttpsURLConnection).apply {
+            if (url.endsWith("/api/scams/report") || locationReport) instanceFollowRedirects = false
             requestMethod = "POST"; connectTimeout = 15000; readTimeout = 20000; doOutput = true
-            setRequestProperty("Content-Type", "application/json"); setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("Content-Type", "application/json"); setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}")
             token?.let { setRequestProperty("Authorization", "Bearer $it") }
             licenseKey?.let { setRequestProperty("X-License-Key", it); Prefs.orgDeviceId.takeIf { h -> h.isNotBlank() }?.let { h -> setRequestProperty("X-Device-Hash", h) } }
             (proof + same).forEach { (k, v) -> setRequestProperty(k, v) }
         }
         c.outputStream.use { it.write(body.toString().toByteArray()) }
+        if (locationReport) c.observedStatus(Outbound.LOCATION)
         // This phone's clock is off: once more, with the server's time.
         if (same.isNotEmpty() && serverTime == null) DeviceProof.retryAt(c.responseCode, c.getHeaderField(DeviceProof.SERVER_TIME))?.let { at ->
             c.disconnect()
@@ -92,6 +107,14 @@ object EnterpriseClient {
         if (obj["off"]?.jsonPrimitive?.booleanOrNull == true) { app.vigil.security.core.ServiceFlags.setVigilVpn(false); throw VpnServiceOff(err) }
         if (obj["capped"]?.jsonPrimitive?.booleanOrNull == true) { parseUsage(obj["usage"] as? JsonObject)?.let { vpnUsage.value = it }; throw VpnCapReached(err) }
         if (c.responseCode >= 400) throw ServerError(c.responseCode, err)
+        if (url.endsWith("/api/device/activate")) {
+            val license = Licensing.parse(body.getValue("key").jsonPrimitive.content)
+            check(license != null && Licensing.verifySeat(
+                license.id, body.getValue("deviceHash").jsonPrimitive.content,
+                body.getValue("seatChallenge").jsonPrimitive.content, same[DeviceProof.KEY].orEmpty(),
+                obj["seatReceipt"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            )) { "Could not confirm access for this phone. Please try again." }
+        }
         return obj
     }
 
@@ -107,8 +130,8 @@ object EnterpriseClient {
 
     /** Asks Vigil's server which optional services it offers right now (public, no sign-in) and updates [ServiceFlags]. */
     suspend fun refreshServices(): Result<Boolean> = io {
-        val c = (java.net.URL(baseUrl() + "/api/public/features").openConnection() as HttpsURLConnection).apply {
-            connectTimeout = 10_000; readTimeout = 10_000; setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}")
+        val c = (java.net.URL(baseUrl() + "/api/public/features").openObservedConnection("Service availability") as HttpsURLConnection).apply {
+            connectTimeout = 10_000; readTimeout = 10_000; setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}")
         }
         val o = c.inputStream.use { json.parseToJsonElement(it.readBytes().toString(Charsets.UTF_8)).jsonObject }
         val on = o["vpn"]?.jsonPrimitive?.booleanOrNull ?: true
@@ -160,7 +183,7 @@ object EnterpriseClient {
         if (orgToken.isNotBlank()) return post(baseUrl() + path, body, token = orgToken)
         val license = Licensing.current.value
         if (license != null && Licensing.paid) return post(baseUrl() + path, body, licenseKey = Prefs.licenseKey)
-        throw IllegalStateException(if (Edition.FULL) "Needs a premium license or organization enrollment — see More → Account (license) or More → Organization." else "Needs a paid Vigil plan. See More, Account.")
+        throw IllegalStateException(if (Edition.FULL) "Needs a premium license or organization enrollment — see More → Account (license) or More → Organization." else "Needs a paid ShieldLark plan. See More, Account.")
     }
 
     /**
@@ -185,7 +208,11 @@ object EnterpriseClient {
         FleetCommandVerifier.setEnrollment(ctx, Enrollment.ORGANIZATION)
         Prefs.orgToken = token; Prefs.orgName = r["orgName"]?.jsonPrimitive?.contentOrNull ?: ""
         r["policy"]?.let { applyPolicy(json.decodeFromJsonElement<OrgPolicy>(it)) }
-        r["licenseKey"]?.jsonPrimitive?.contentOrNull?.let { Licensing.activate(it) }
+        r["licenseKey"]?.jsonPrimitive?.contentOrNull?.let { issued ->
+            Licensing.activate(issued).onSuccess {
+                runCatching { confirmSeat(ctx, issued) }
+            }
+        }
         enrolled.value = true; lastError.value = null
         EventLog.add(EventKind.SYSTEM, Severity.INFO, Enrollment.LOG_JOINED, Prefs.orgName)
         schedule(ctx); Prefs.orgName
@@ -194,7 +221,7 @@ object EnterpriseClient {
     fun unenroll(ctx: Context) {
         runCatching { post(baseUrl() + "/api/device/unenroll", buildJsonObject {}, Prefs.orgToken) }
         FleetCommandVerifier.setEnrollment(ctx, Enrollment.PERSONAL)
-        useServer(ctx, "")   // the license and everything after this belong to Vigil's own server again
+        useServer(ctx, "")   // the license and everything after this belong to ShieldLark's own server again
         Prefs.orgToken = ""; Prefs.orgName = ""; Prefs.orgPolicyJson = ""; policy.value = OrgPolicy(); enrolled.value = false
         WorkManager.getInstance(ctx).cancelUniqueWork("org-sync")
         EventLog.add(EventKind.SYSTEM, Severity.INFO, Enrollment.LOG_LEFT, "")
@@ -241,6 +268,10 @@ object EnterpriseClient {
     // needToken: only a phone without a working device token asks the console for a new one (a new token replaces the old).
     private fun deviceBody(ctx: Context, key: String?, needToken: Boolean = Prefs.orgToken.isBlank()) = buildJsonObject {
         key?.let { put("key", it.trim()) }
+        if (key != null) {
+            put("bindSeat", true)
+            put("seatChallenge", java.util.UUID.randomUUID().toString().replace("-", ""))
+        }
         put("needToken", needToken); put("edition", Edition.WIRE)
         put("deviceHash", deviceUid(ctx)); put("name", Build.MODEL ?: "Android"); put("model", "${Build.MANUFACTURER} ${Build.MODEL}")
         put("android", Build.VERSION.RELEASE); put("appVersion", BuildConfig.VERSION_NAME)
@@ -262,7 +293,7 @@ object EnterpriseClient {
         Prefs.orgToken = token; Prefs.orgName = e["orgName"]?.jsonPrimitive?.contentOrNull ?: Prefs.orgName
         e["policy"]?.let { runCatching { applyPolicy(json.decodeFromJsonElement<OrgPolicy>(it)) } }
         enrolled.value = true; lastError.value = null
-        if (first) EventLog.add(EventKind.SYSTEM, Severity.INFO, "Device registered with the Vigil console", Prefs.orgName)
+        if (first) EventLog.add(EventKind.SYSTEM, Severity.INFO, "Device registered with the ShieldLark console", Prefs.orgName)
         schedule(ctx); scheduleFamilyLocation(ctx)
     }
 
@@ -278,7 +309,7 @@ object EnterpriseClient {
         val token = e["token"]?.jsonPrimitive?.contentOrNull ?: return false
         Prefs.orgToken = token
         e["orgName"]?.jsonPrimitive?.contentOrNull?.let { Prefs.orgName = it }
-        EventLog.add(EventKind.SYSTEM, Severity.INFO, "Reconnected to the Vigil console", Prefs.orgName)
+        EventLog.add(EventKind.SYSTEM, Severity.INFO, "Reconnected to the ShieldLark console", Prefs.orgName)
         return true
     }
 
@@ -287,7 +318,7 @@ object EnterpriseClient {
         val local = Licensing.parse(key) ?: throw IllegalArgumentException("Invalid or forged license key")
         if (local.expired) throw IllegalArgumentException("This license expired")
         val r = try { post(baseUrl() + "/api/device/activate", deviceBody(ctx, key), integrity = ctx, proveAs = deviceUid(ctx)) }
-        catch (e: java.io.IOException) { throw IllegalStateException("Can't reach the Vigil console — connect to the internet to activate your license.") }
+        catch (e: java.io.IOException) { throw IllegalStateException("Can't reach the ShieldLark console — connect to the internet to activate your license.") }
         check(r["ok"]?.jsonPrimitive?.booleanOrNull == true) { "License validation not confirmed" }
         val remembered = r["remembered"]?.jsonPrimitive?.booleanOrNull == true
         runCatching { applyAutoEnrollment(ctx, r) }
@@ -300,9 +331,14 @@ object EnterpriseClient {
     /** Starts the one free 7-day Premium trial for this phone: the console issues a normal signed key, then it is activated like any other. */
     suspend fun startTrial(ctx: Context): Result<app.vigil.security.license.License> = io {
         val r = try { post(baseUrl() + "/api/device/trial", deviceBody(ctx, null), integrity = ctx, proveAs = deviceUid(ctx)) }
-        catch (e: java.io.IOException) { throw IllegalStateException("Can't reach Vigil — connect to the internet to start your trial.") }
+        catch (e: java.io.IOException) { throw IllegalStateException("Can't reach ShieldLark — connect to the internet to start your trial.") }
         val key = r["key"]?.jsonPrimitive?.contentOrNull ?: throw IllegalStateException("Trial unavailable right now.")
         activateLicense(ctx, key).getOrThrow()
+    }
+
+    private fun confirmSeat(ctx: Context, key: String) {
+        val r = post(baseUrl() + "/api/device/activate", deviceBody(ctx, key), integrity = ctx, proveAs = deviceUid(ctx))
+        if (r["ok"]?.jsonPrimitive?.booleanOrNull == true && Licensing.confirmOnline(key)) applyAutoEnrollment(ctx, r)
     }
 
     /** On launch: re-check the stored license. A reinstall requires the original license key. */
@@ -322,7 +358,7 @@ object EnterpriseClient {
     /** Gets (or refreshes) the Vigil VPN profile. The private key is generated on this phone and never sent; only the public key is. */
     suspend fun getVigilVpn(ctx: Context): Result<String> = io {
         app.vigil.security.vpnguard.VpnConfigStore.init(ctx)
-        val existing = app.vigil.security.vpnguard.VpnConfigStore.getServers().firstOrNull { it.name == "Vigil VPN" }
+        val existing = app.vigil.security.vpnguard.VpnConfigStore.getServers().firstOrNull { it.name == "ShieldLark VPN" }
         val enc = java.util.Base64.getEncoder()
         val (priv, pub) = if (existing != null && existing.privateKey.isNotBlank())
             existing.privateKey to enc.encodeToString(app.vigil.security.vpnguard.WireGuardTunnel.publicKeyFor(java.util.Base64.getDecoder().decode(existing.privateKey)))
@@ -333,10 +369,10 @@ object EnterpriseClient {
         app.vigil.security.core.ServiceFlags.setVigilVpn(true)
         fun str(k: String) = r[k]?.jsonPrimitive?.contentOrNull ?: throw IllegalStateException("Incomplete VPN reply from the server")
         val profile = app.vigil.security.vpnguard.ServerProfile(
-            id = existing?.id ?: java.util.UUID.randomUUID().toString(), name = "Vigil VPN", endpoint = str("endpoint"), publicKey = str("serverPublicKey"),
+            id = existing?.id ?: java.util.UUID.randomUUID().toString(), name = "ShieldLark VPN", endpoint = str("endpoint"), publicKey = str("serverPublicKey"),
             privateKey = priv, localAddress = str("address"), dns = (r["dns"] as? JsonArray)?.map { it.jsonPrimitive.content } ?: listOf("1.1.1.1"),
             allowedIPs = (r["allowedIPs"] as? JsonArray)?.map { it.jsonPrimitive.content } ?: listOf("0.0.0.0/0", "::/0"),
-            keepaliveInterval = r["keepalive"]?.jsonPrimitive?.intOrNull ?: 25, location = "Vigil")
+            keepaliveInterval = r["keepalive"]?.jsonPrimitive?.intOrNull ?: 25, location = "ShieldLark")
         if (existing != null) app.vigil.security.vpnguard.VpnConfigStore.updateServer(profile) else app.vigil.security.vpnguard.VpnConfigStore.addServer(profile)
         app.vigil.security.vpnguard.VpnConfigStore.setActiveServer(profile.id)
         profile.id
@@ -375,8 +411,9 @@ object EnterpriseClient {
 
     /** Swaps a short VIGIL-XXXX-XXXX-XXXX code for its full key, then activates it like a scanned or pasted key. */
     suspend fun redeemCode(ctx: Context, code: String): Result<app.vigil.security.license.License> = io {
+        check(IntegrityGuard.allowsPaid(ctx)) { "Install the official ShieldLark app to activate this plan." }
         val r = try { post(baseUrl() + "/api/device/redeem-code", buildJsonObject { put("code", code) }) }
-        catch (e: java.io.IOException) { throw IllegalStateException("Can't reach Vigil. Connect to the internet to activate your code.") }
+        catch (e: java.io.IOException) { throw IllegalStateException("Can't reach ShieldLark. Connect to the internet to activate your code.") }
         val key = r["key"]?.jsonPrimitive?.contentOrNull ?: throw IllegalStateException("That code is not right.")
         activateLicense(ctx, key).getOrThrow()
     }
@@ -394,7 +431,7 @@ object EnterpriseClient {
                 put("model", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".take(60)); put("android", android.os.Build.VERSION.RELEASE)
                 put("appVersion", BuildConfig.VERSION_NAME); put("country", java.util.Locale.getDefault().country); put("tier", app.vigil.security.license.Licensing.tier.wire)
             })
-        } catch (e: java.io.IOException) { throw IllegalStateException("Can't reach Vigil. Connect to the internet and try again.") }
+        } catch (e: java.io.IOException) { throw IllegalStateException("Can't reach ShieldLark. Connect to the internet and try again.") }
         val status = r["status"]?.jsonPrimitive?.contentOrNull ?: "pending"
         Prefs.accessStatus = status
         val key = r["key"]?.jsonPrimitive?.contentOrNull
@@ -408,7 +445,7 @@ object EnterpriseClient {
         if (have != null && have.id == granted.id && !have.expired) return false
         return activateLicense(ctx, key).onSuccess {
             Prefs.accessStatus = "granted"
-            EventLog.add(EventKind.SYSTEM, Severity.INFO, "Full access granted by Vigil", it.tier.label)
+            EventLog.add(EventKind.SYSTEM, Severity.INFO, "Full access granted by ShieldLark", it.tier.label)
         }.isSuccess
     }
 
@@ -441,9 +478,13 @@ object EnterpriseClient {
      *  family member's own phone telling them "you just left School" is a feature, not a privacy issue;
      *  what OTHER family members see is governed entirely server-side by their own consent flag. */
     suspend fun reportLocation(ctx: Context, reason: String): Result<Unit> = io {
+        check(Edition.FULL) { "Location reporting unavailable in this edition" }
         val token = Prefs.orgToken; if (token.isBlank()) return@io
         val loc = LocationReporter.getOneShotLocation(ctx) ?: throw IllegalStateException("no location fix available (GPS/network location off, or no permission)")
-        val r = post(baseUrl() + "/api/device/location", buildJsonObject { put("lat", loc.latitude); put("lon", loc.longitude); put("accuracyM", loc.accuracy.toDouble()); put("reason", reason) }, token)
+        val r = post(baseUrl() + "/api/device/location", buildJsonObject { put("lat", loc.latitude); put("lon", loc.longitude); put("accuracyM", loc.accuracy.toDouble()); put("reason", reason); put("observedAt", loc.time)
+            put("familyAlertAcks", JsonArray(SyncDelivery.receipts(ctx, token).map { JsonPrimitive(it) })) }, token)
+        SyncDelivery.receive(ctx, token, r)
+        check(r["locationAccepted"]?.jsonPrimitive?.booleanOrNull != false) { "Location was too old to be accepted" }
         EventLog.add(EventKind.SYSTEM, Severity.INFO, "Location reported ($reason)", "Lat ${loc.latitude}, lon ${loc.longitude}, accuracy ${loc.accuracy}m")
         r["geofenceTransitions"]?.jsonArray?.forEach { t ->
             val obj = t.jsonObject; val name = obj["name"]?.jsonPrimitive?.contentOrNull ?: "a geofence"; val event = obj["event"]?.jsonPrimitive?.contentOrNull ?: "crossed"
@@ -464,35 +505,66 @@ object EnterpriseClient {
         lastErrorTemporary.value = e is Offline || (e is ServerError && e.code >= 500) || e is java.io.IOException
         lastError.value = when {
             e is PlanRequired -> e.message
-            e is Offline || e is java.io.IOException -> "Couldn't reach Vigil's server. Vigil tries again by itself."
-            e is ServerError && e.code >= 500 -> "Vigil's server had a problem (error ${e.code}). Vigil tries again by itself."
+            e is Offline || e is java.io.IOException -> "Couldn't reach ShieldLark's server. ShieldLark tries again by itself."
+            e is ServerError && e.code >= 500 -> "ShieldLark's server had a problem (error ${e.code}). ShieldLark tries again by itself."
             e is ServerError && e.code == 401 -> "The console doesn't recognize this phone anymore. Tap Leave, then enroll again with a new code from your administrator."
             e is ServerError && e.code == 403 -> "Your administrator removed this phone from ${Prefs.orgName.ifBlank { "the organization" }}. Tap Leave, then enroll again if they send you a new code."
             else -> e.message ?: "Check-in failed"
         }
     }
 
-    private suspend fun syncOnce(ctx: Context) {
+    private val checkinLock = kotlinx.coroutines.sync.Mutex()
+    private suspend fun syncOnce(ctx: Context) = checkinLock.withLock {
+        syncPage(ctx)
+    }
+    private suspend fun syncPage(ctx: Context) {
         val token = Prefs.orgToken; if (token.isBlank()) return
-        val since = Prefs.orgLastSync
-        val events = EventLog.events.value.filter { it.ts > since }
-        val counts = events.groupBy { it.kind to it.severity }.map { (k, v) -> buildJsonObject { put("kind", k.first.name); put("severity", k.second.name); put("count", v.size) } }
-        val indicators = if (policy.value.shareIndicators) events.filter { it.severity >= Severity.HIGH && it.source.isNotBlank() }.mapNotNull { e ->
-            when (e.kind) { EventKind.LINK, EventKind.EMAIL -> "host"; EventKind.CALL, EventKind.SMS -> "sender"; else -> null }?.let { t ->
-                val src = if (t == "sender") senderKey(e.source) else hostKey(runCatching { java.net.URI(if ("://" in e.source) e.source else "http://${e.source}").host }.getOrNull() ?: e.source)
-                buildJsonObject { put("type", t); put("hash", sha256(src)) } } }.distinct().take(100) else emptyList()
+        val owner = sha256(baseUrl() + "/" + Prefs.orgDeviceId + "/" + Prefs.orgName)
+        val history = EventLog.reviewEvents()?.let { UpdateReview.current(it) }
+        val page = SyncDelivery.begin(ctx, owner, history.orEmpty())
+        val events = page.events
+        val counts = events.groupBy { Triple(it.kind, it.severity, it.ts / 86_400_000L) }.map { (k, v) ->
+            buildJsonObject { put("kind", k.first.name); put("severity", k.second.name); put("count", v.size); put("ts", v.first().ts) }
+        }
+        val sharing = policy.value.shareIndicators
+        val indicators = if (sharing) events.filter {
+            it.severity >= Severity.HIGH && it.source.isNotBlank() && EventLog.TAG_READ_ON_SCREEN !in it.tags
+        }.mapNotNull { sharedIndicator(it) }.distinct() else emptyList()
+        // Record only already submitted identities, never the original number or site.
+        // A dropped response must not lose the ability to withdraw a subsequent correction.
+        val ledger = syncPrefs(ctx)
+        val prior = if (ledger.getString("reportOwner", null) == owner)
+            ledger.getStringSet("reported", null).orEmpty().toSet() else emptySet()
+        fun identity(i: JsonObject) = i.getValue("type").jsonPrimitive.content + ":" + i.getValue("hash").jsonPrimitive.content
+        val sent = prior + indicators.map(::identity)
+        val withdrawn = if (sharing && prior.isNotEmpty()) FleetIndicators.withdrawals(
+            prior, history?.asSequence()?.mapNotNull { sharedIndicator(it) }?.map(::identity)?.toSet()
+        ).take(2_000) else emptyList()
+        if (sent != prior) check(ledger.edit().putString("reportOwner", owner).putStringSet("reported", sent).commit())
+        val alertsReady = Notifier.canAlert(ctx)
         val protection = buildJsonObject {
-            put("calls", Prefs.callScreening && ctx.hasRole()); put("sms", Prefs.smsScreening && ctx.checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED); put("notifs", Prefs.notifScreening && app.vigil.security.overlay.OverlayGuard.isNotificationListenerEnabled(ctx))
-            put("overlay", Prefs.overlayGuard && app.vigil.security.overlay.OverlayGuard.isAccessibilityEnabled(ctx)); put("accessibility", app.vigil.security.overlay.OverlayGuard.isAccessibilityEnabled(ctx))
+            put("calls", alertsReady && Prefs.callScreening && ctx.hasRole()); put("sms", alertsReady && Prefs.smsScreening && ctx.checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED); put("notifs", alertsReady && app.vigil.security.screening.VigilNotificationListener.connected && Licensing.has(Licensing.Feature.NOTIFICATION_GUARD) && Prefs.notifScreening && app.vigil.security.overlay.OverlayGuard.isNotificationListenerEnabled(ctx))
+            put("overlay", Licensing.has(Licensing.Feature.OVERLAY_GUARD) && app.vigil.security.overlay.VigilAccessibilityService.connected.value && Prefs.overlayGuard && app.vigil.security.overlay.OverlayGuard.isAccessibilityEnabled(ctx)); put("accessibility", app.vigil.security.overlay.OverlayGuard.isAccessibilityEnabled(ctx))
             put("vault", VaultStore.exists()); put("honeypot", Prefs.honeypotEnabled && Licensing.has(Licensing.Feature.HONEYPOT))
         }
         val acks = pendingAcks.toList()   // removed only once the console has them
         val r = post(baseUrl() + "/api/device/sync", buildJsonObject {
+            if (events.isNotEmpty()) put("batchId", page.batch)
+            put("indicatorVersion", 2)
+            if (!sharing) put("clearContributions", true)
+            if (withdrawn.isNotEmpty()) put("withdrawIndicators", JsonArray(withdrawn.map { JsonPrimitive(it) }))
+            put("familyAlertAcks", JsonArray(SyncDelivery.receipts(ctx, token).map { JsonPrimitive(it) }))
             put("counts", JsonArray(counts)); put("protection", protection); put("appVersion", BuildConfig.VERSION_NAME); put("modelVersion", "3")
             put("indicators", JsonArray(indicators)); put("acks", JsonArray(acks))
         }, token)
         pendingAcks.removeAll(acks.toSet())
-        Prefs.orgLastSync = events.maxOfOrNull { it.ts } ?: since
+        if (token != Prefs.orgToken) return
+        if (r["withdrawalsApplied"]?.jsonPrimitive?.booleanOrNull == true && (withdrawn.isNotEmpty() || !sharing)) {
+            val kept = if (sharing) sent - withdrawn.toSet() else emptySet()
+            check(ledger.edit().putString("reportOwner", owner).putStringSet("reported", kept).commit())
+        }
+        SyncDelivery.receive(ctx, token, r)
+        SyncDelivery.accept(ctx, page, r)
         r["policy"]?.let { applyPolicy(json.decodeFromJsonElement<OrgPolicy>(it)) }
         val serverTime = r["serverTime"]?.jsonPrimitive?.longOrNull
         r["commands"]?.jsonArray?.forEach { handleCommand(ctx, it.jsonObject, serverTime) }
@@ -505,7 +577,7 @@ object EnterpriseClient {
         (r["familyLicense"] as? JsonPrimitive)?.contentOrNull?.let { runCatching { keepFamilyLicense(ctx, it) }.onFailure { e -> CrashReporter.recordCaught("EnterpriseClient.familyLicense", e) } }
         (r["returnPending"] as? JsonPrimitive)?.booleanOrNull.let { app.vigil.security.family.FamilyReturns.waiting(ctx, it == true) }
         runCatching { app.vigil.security.family.FamilySharing.retry(ctx) }
-        if (acksAdded()) syncNow(ctx)   // report command results promptly
+        if (acksAdded() || page.more) syncNow(ctx)   // report command results promptly
     }
 
     /** The owner renewed the family's plan: this member's key, which carries its own end date, is replaced by the new one. */
@@ -548,13 +620,13 @@ object EnterpriseClient {
                 result = verdict.result
                 FleetCommandVerifier.record(ctx, id.toLong(), type, result, ran = false, issuedAt = issuedAt)
                 val why = result.removePrefix("refused: ")
-                EventLog.add(EventKind.SECURITY, if (disruptive) Severity.HIGH else Severity.MEDIUM, "Vigil refused a command from the console",
+                EventLog.add(EventKind.SECURITY, if (disruptive) Severity.HIGH else Severity.MEDIUM, "ShieldLark refused a command from the console",
                     "${commandLabel(type)} was not carried out: $why.", source = console, tags = listOf("command", "command:$type", "command-refused"))
                 // A stale or expired command is routine. A lock, wipe or unenroll that was unsigned, forged or sent too
                 // often is worth telling the person about, once.
                 val routine = why.startsWith("too old") || why.startsWith("expired") || why.startsWith("personal phones")
                 if (disruptive && !routine && AlertDedup.first("command-refused:$type:$why"))
-                    Notifier.alert(ctx, "Vigil refused a remote command", "\"${commandLabel(type)}\" from ${Prefs.orgName.ifBlank { "the console" }} was not carried out: $why. If your administrator did not send it, tell them.", Severity.HIGH, route = "org")
+                    Notifier.alert(ctx, "ShieldLark refused a remote command", "\"${commandLabel(type)}\" from ${Prefs.orgName.ifBlank { "the console" }} was not carried out: $why. If your administrator did not send it, tell them.", Severity.HIGH, route = "org")
             }
             CommandBrake.Verdict.Run -> {
                 // The brake already noted "being carried out" in the same step that said Run, so a command interrupted
@@ -578,7 +650,7 @@ object EnterpriseClient {
     private fun commandLabel(type: String) = when (type) {
         "LOCK_DEVICE" -> "Lock this phone"; "WIPE_DEVICE" -> "Erase this phone"; "LOCK_VAULT" -> "Lock the vault"; "WIPE_VAULT" -> "Erase the vault"
         "UNENROLL" -> "Remove this phone from the organization"; "LOCATE" -> "Locate this phone"; "RING" -> "Ring this phone"
-        "MESSAGE" -> "Message"; "FORCE_UPDATE" -> "Update Vigil"; "SYNC_NOW" -> "Check in"; else -> type
+        "MESSAGE" -> "Message"; "FORCE_UPDATE" -> "Update ShieldLark"; "SYNC_NOW" -> "Check in"; else -> type
     }
 
     private suspend fun runCommand(ctx: Context, type: String, payload: JsonObject): String = runCatching {
@@ -614,16 +686,16 @@ object EnterpriseClient {
         p.forceSettings["notifScreening"]?.let { if (it) Prefs.notifScreening = true }
         p.forceSettings["overlayGuard"]?.let { if (it) Prefs.overlayGuard = true }
         if (p.sensitiveApps.isNotEmpty()) Prefs.sensitiveApps = Prefs.sensitiveApps + p.sensitiveApps
-        if (p.minVersionCode > BuildConfig.VERSION_CODE) EventLog.add(EventKind.UPDATE, Severity.MEDIUM, "Organization requires a newer Vigil", "Minimum versionCode ${p.minVersionCode}, installed ${BuildConfig.VERSION_CODE}")
+        if (p.minVersionCode > BuildConfig.VERSION_CODE) EventLog.add(EventKind.UPDATE, Severity.MEDIUM, "Organization requires a newer ShieldLark", "Minimum versionCode ${p.minVersionCode}, installed ${BuildConfig.VERSION_CODE}")
     }
 
     // ---- Family self-service (device-owned groups) ----
 
     private fun getList(url: String, token: String): JsonArray {
         require(url.startsWith("https://")) { "Console URL must use https://" }
-        val c = (java.net.URL(url).openConnection() as HttpsURLConnection).apply {
+        val c = (java.net.URL(url).openObservedConnection("Family service") as HttpsURLConnection).apply {
             requestMethod = "GET"; connectTimeout = 15000; readTimeout = 20000
-            setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}")
             setRequestProperty("Authorization", "Bearer $token")
         }
         val text = (if (c.responseCode < 400) c.inputStream else c.errorStream)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: "[]"
@@ -707,22 +779,23 @@ object EnterpriseClient {
         Prefs.orgToken = token
         Prefs.orgName = r["orgName"]?.jsonPrimitive?.contentOrNull ?: ""
         r["policy"]?.let { applyPolicy(json.decodeFromJsonElement<OrgPolicy>(it)) }
-        r["licenseKey"]?.jsonPrimitive?.contentOrNull?.let { Licensing.activate(it) }
+        r["licenseKey"]?.jsonPrimitive?.contentOrNull?.let { issued ->
+            Licensing.activate(issued).onSuccess {
+                runCatching { confirmSeat(ctx, issued) }
+            }
+        }
         enrolled.value = true; lastError.value = null
         EventLog.add(EventKind.SYSTEM, Severity.INFO, "Enrolled via family invite", Prefs.orgName)
         schedule(ctx)
         r["familyName"]?.jsonPrimitive?.contentOrNull ?: "family group"
     }
 
-    /** Fire-and-forget: POSTs a scam report to the server's public /api/scams/report endpoint.
-     *  Called from Feedback.report() via Thread{} so it never blocks the calling coroutine. */
-    fun reportScamToServer(type: String, value: String) {
-        val base = baseUrl(); if (base.isBlank() || !base.startsWith("https://")) return
-        runCatching {
-            post(base + "/api/scams/report", buildJsonObject {
-                put("type", type); put("value", value)
-            })
-        }
+    /** Public reports have no organization token, licence or device ID. Post only after preview and confirmation. */
+    internal fun reportScamToServer(target: app.vigil.security.core.ReportTarget): Boolean {
+        val address = BuildConfig.WEBSITE_URL.trimEnd('/') + "/api/scams/report"
+        val result = post(address, target.payload())
+        check(result["success"]?.jsonPrimitive?.contentOrNull == "true")
+        return result["duplicate"]?.jsonPrimitive?.contentOrNull == "true"
     }
 
     /** Sends one AI answer the person flagged as harmful or wrong. Only that answer goes, and only after they confirm. Blocking. */
@@ -732,9 +805,29 @@ object EnterpriseClient {
         })
     }
 
-    /** Org blocklist check used by the screeners. */
-    /** Same sender, same key on every phone: "+1 (202) 555-0100", "2025550100" and "12025550100" all match. */
-    fun senderKey(sender: String): String { val d = sender.filter { it.isDigit() }; return if (d.length >= 7) d.takeLast(10) else sender.trim().lowercase() }
+    // Observations are advisory. Never propagate an email From address as a risky website.
+    private fun sharedIndicator(e: SecurityEvent): JsonObject? {
+        if (!policy.value.shareIndicators || e.severity < Severity.HIGH || EventLog.TAG_READ_ON_SCREEN in e.tags ||
+            e.basis == WarningBasis.POLICY) return null
+        val (type, key) = when (e.kind) {
+            EventKind.EMAIL -> "host" to (FleetIndicators.mailDestination(e.tags) ?: return null)
+            EventKind.LINK -> "host" to (FleetIndicators.destination(e.source) ?: return null)
+            EventKind.CALL, EventKind.SMS -> "sender" to senderKey(e.source).takeIf(FleetIndicators::international).orEmpty()
+            else -> return null
+        }
+        if (key.isEmpty() || (if (type == "host") isBlockedHost(key) else isBlockedSender(key))) return null
+        return buildJsonObject { put("type", type); put("hash", sha256(key)); put("ts", e.ts) }
+    }
+
+    fun senderKey(sender: String): String = FleetIndicators.sender(sender, app.vigil.security.screening.NumberIntel::normalize)
+    fun reportedSender(sender: String): Boolean = policy.value.let {
+        it.shareIndicators && it.reportsUntil > System.currentTimeMillis() && it.reportedSenderHashes.isNotEmpty() &&
+            sha256(senderKey(sender)) in it.reportedSenderHashes
+    }
+    fun reportedHost(host: String): Boolean = policy.value.let {
+        it.shareIndicators && it.reportsUntil > System.currentTimeMillis() && it.reportedHostHashes.isNotEmpty() &&
+            sha256(hostKey(host)) in it.reportedHostHashes
+    }
     fun hostKey(host: String): String = host.trim().lowercase().trimEnd('.').removePrefix("www.")
     fun isBlockedSender(sender: String) = sender.isNotBlank() && policy.value.blockedSenderHashes.let { b -> sha256(senderKey(sender)) in b || sha256(sender) in b }
     fun isBlockedHost(host: String) = host.isNotBlank() && policy.value.blockedHostHashes.let { b -> sha256(hostKey(host)) in b || sha256(host) in b }

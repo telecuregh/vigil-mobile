@@ -41,7 +41,7 @@ object LostPhoneAlarm {
         val secs = seconds.coerceIn(10, 300)
         val nm = c.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            return "could not ring: notifications are turned off for Vigil on this phone"
+            return "could not ring: notifications are turned off for ShieldLark on this phone"
         val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Find my phone alarm"), NotificationManager.IMPORTANCE_HIGH).apply {

@@ -112,7 +112,7 @@ internal object ExpiryReminders : VaultHints.Part {
         val open = Intent(ctx, MainActivity::class.java).setIdentifier("vault-reminder-$tag").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("route", route)
         val pi = PendingIntent.getActivity(ctx, NoticeIds.VAULT_EXPIRY, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         fun base() = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_notif).setCategory(NotificationCompat.CATEGORY_REMINDER)
-        val locked = base().setContentTitle("Vigil").setContentText(tr("You have a reminder. Unlock the phone to see it.")).build()
+        val locked = base().setContentTitle("ShieldLark").setContentText(tr("You have a reminder. Unlock the phone to see it.")).build()
         val n = base().setContentTitle(tr(title)).setContentText(tr(text)).setStyle(NotificationCompat.BigTextStyle().bigText(tr(text))).setContentIntent(pi).setAutoCancel(true)
             .hush(ctx, title).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(locked).build()
         try { nm.notify(tag, NoticeIds.VAULT_EXPIRY, n) } catch (_: SecurityException) { }

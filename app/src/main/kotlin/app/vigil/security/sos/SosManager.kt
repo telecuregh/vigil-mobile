@@ -11,7 +11,7 @@ import app.vigil.security.core.Prefs
 /**
  * SOS emergency button (task #18). Free, safety-critical — same tier as overlay guard and
  * ransomware detection. Primary action is an SMS burst to the user's own chosen contacts (never
- * 911/emergency services directly — this app has no way to verify it's not a false trigger, and a
+ * emergency services directly — this app has no way to verify it's not a false trigger, and a
  * misdialed emergency call has real consequences); calling a contact is a separate, explicit action.
  */
 object SosManager {

@@ -19,10 +19,11 @@ internal object UpdateReview {
     enum class Change { STRONGER, WEAKER, SAME, MISSING, UNSUPPORTED, ERROR }
     enum class Basis(val description:String) {
         CONTENT("Saved content only"), PHONE("Number today, no call audio"),
-        HOST("Domain only, no page"), MAIL("Email content only, no sender verification")
+        HOST("Domain only, no page"), MAIL("Email content only, no sender verification"),
+        RESEARCH("Saved evidence and domain checks")
     }
     @Serializable data class Row(val ts:Long,val old:Severity,val current:Severity?=null,
-                                 val skipped:Change?=null,val basis:Basis=Basis.CONTENT) {
+                                 val skipped:Change?=null,val basis:Basis=Basis.CONTENT, val research:DomainFinding?=null) {
         val change get() = skipped ?: when {
             current==null -> Change.MISSING
             current>old -> Change.STRONGER
@@ -38,7 +39,7 @@ internal object UpdateReview {
     }
     @Serializable data class Report(val version:Int,val finished:Long,val rows:Map<Long,Row>,val resetBefore:Long=0L) {
         fun prior(e:SecurityEvent):Row? = rows[e.id]?.takeIf {
-            e.isThreat && e.ts < resetBefore && it.ts==e.ts && it.old==e.severity
+            e.isThreat && (e.ts < resetBefore || it.research != null) && it.ts==e.ts && it.old==e.severity
         }
         fun unverified(e:SecurityEvent):Boolean =
             e.severity>=Severity.MEDIUM && prior(e)?.let { it.skipped!=null || it.current==null }==true
@@ -120,6 +121,7 @@ internal object UpdateReview {
             }.getOrNull()
             if (saved?.version==BuildConfig.VERSION_CODE) { report.value=saved; status.value="" }
             else schedule(app)
+            WarningResearch.schedule(app)
         }
     }
     fun schedule(ctx:Context, resetBefore:Long=0L) {
@@ -130,7 +132,14 @@ internal object UpdateReview {
                     .setInputData(workDataOf("resetBefore" to resetBefore)).build())
         }.onFailure { status.value="Review unavailable. Try again." }
     }
-    fun finish(ctx:Context,result:Report) {
+    @Synchronized fun mergeResearch(ctx: Context, expected: Report, checked: Map<Long, Row>): Boolean {
+        if (report.value !== expected || status.value.isNotEmpty()) return false
+        val merged = expected.copy(rows = expected.rows + checked)
+        finish(ctx, merged.copy(rows = merged.visible(EventLog.events.value)))
+        return true
+    }
+
+    @Synchronized fun finish(ctx:Context,result:Report) {
         val bytes=KeystoreCrypto.seal(KeystoreCrypto.KEY_LOG,Json.encodeToString(result).encodeToByteArray())
         val target=file(ctx)
         val output=target.startWrite()
@@ -157,7 +166,7 @@ class UpdateReviewWorker(ctx:Context,params:WorkerParameters):CoroutineWorker(ct
                     yield()
                 }
                 val proof=if (ProofStore.has(ctx,e.id)) ProofStore.read(ctx,e.id)?.text else null
-                rows[e.id]=UpdateReview.reassess(e,proof) { kind,input ->
+                val replayed=UpdateReview.reassess(e,proof) { kind,input ->
                     app.vigil.security.threatintel.HistoricalCheck.read {
                         when (kind) {
                             EventKind.CALL -> phones.getOrPut(input) {
@@ -165,18 +174,20 @@ class UpdateReviewWorker(ctx:Context,params:WorkerParameters):CoroutineWorker(ct
                             }
                             EventKind.EMAIL -> app.vigil.security.email.EmailScanner.scanRaw(ctx,"","",input).severity
                             EventKind.LINK -> UrlAnalyzer.analyze(ctx,input).also { v ->
-                                check(v.reasons.none { it.startsWith("Vigil could not fully analyze") })
+                                check(v.reasons.none { it.startsWith("ShieldLark could not fully analyze") })
                             }.severity
                             else -> ScamAnalyzer.analyze(ctx,input).severity
                         }
                     }
                 }
+                rows[e.id] = WarningResearch.protectOriginal(e, replayed)
             }
             val result=UpdateReview.Report(BuildConfig.VERSION_CODE,System.currentTimeMillis(),rows,cutoff)
             ensureActive()
             val retained=EventLog.events.value
             val saved=result.copy(rows=result.visible(retained))
             UpdateReview.finish(ctx,saved)
+            WarningResearch.followUp(ctx)
             runCatching { refreshAlerts(ctx,saved,retained) }
             Result.success()
         } catch (cancel:CancellationException) { throw cancel }

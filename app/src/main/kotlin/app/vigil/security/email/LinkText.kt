@@ -19,15 +19,19 @@ internal object LinkText {
      * @param sender the sender's own site. Most newsletters count clicks on a page that does not say where it goes on to.
      */
     fun judge(shown: String, opens: String, href: String, safe: Boolean, senderClean: Boolean, vouched: Boolean, sender: String = ""): Verdict {
-        val site = UrlFeaturizer.registeredDomain(shown)
-        if (site == UrlFeaturizer.registeredDomain(opens)) return Verdict.SAME
+        val site = UrlFeaturizer.linkSite(shown)
+        val destination = UrlFeaturizer.linkSite(opens)
+        if (site.isNotEmpty() && site == destination) return Verdict.SAME
+        // A different tenant cannot vouch for what the displayed site would open.
+        if (UrlFeaturizer.sharedHost(shown) && UrlFeaturizer.sharedHost(opens) &&
+            UrlFeaturizer.registeredDomain(shown) == UrlFeaturizer.registeredDomain(opens)) return Verdict.MISMATCH
         if (safe && senderClean && sender.isNotEmpty() && opens.isNotEmpty() && UrlRedirects.forwards(href).isEmpty()) {
             // A confirmed sender that shows its own address or a small site's one borrows nobody's name.
             if (site == sender || !UrlFeaturizer.isAllowlisted(UrlFeaturizer.parse(shown))) return Verdict.DETOUR
-            if (vouched && UrlFeaturizer.registeredDomain(opens) == sender) return Verdict.DETOUR
+            if (vouched && destination == sender) return Verdict.DETOUR
         }
         // Only a parameter made for sending people on counts, not an address placed anywhere in the link.
-        if (!safe || UrlRedirects.forwards(href).none { UrlFeaturizer.registeredDomain(it) == site }) return Verdict.MISMATCH
+        if (!safe || UrlRedirects.forwards(href).none { UrlFeaturizer.linkSite(it) == site }) return Verdict.MISMATCH
         if (vouched || UrlRedirects.carrier(href)) return Verdict.SAME
         // A well-known name is what a phishing mail would show. Without a sender the mail server confirmed, don't take its word.
         return if (UrlFeaturizer.isAllowlisted(UrlFeaturizer.parse(shown)) && !senderClean) Verdict.MISMATCH else Verdict.DETOUR

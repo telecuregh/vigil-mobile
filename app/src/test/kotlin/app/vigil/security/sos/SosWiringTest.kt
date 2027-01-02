@@ -29,8 +29,25 @@ class SosWiringTest {
         assertFalse("FLAG_MUTABLE" in read("sos/SosSender.kt"))
     }
 
-    @Test fun aRepeatedCallForHelpNeverCalls911Again() {
-        val again = read("family/FamilySosManager.kt").substringAfter("Trigger.AGAIN -> {").substringBefore("Trigger.START")
-        assertTrue("text(app" in again); assertFalse("911" in again)
+    @Test fun emergencyAdviceDoesNotAssumeACountry() {
+        for (path in listOf("family/FamilySosManager.kt", "sos/SosWords.kt", "watch/PhoneWearService.kt",
+            "ui/screens/FamilyLocationScreen.kt", "ui/screens/FollowedCheck.kt", "parental/ParentalSafetyUi.kt",
+            "motion/MotionWording.kt", "ai/features/LifeFamily.kt", "ai/AiAssistant.kt")) {
+            val code = read(path)
+            assertFalse(path, "911" in code || "tel:112" in code)
+        }
+        assertFalse(File("src/main/assets/i18n/es.json").readText().contains("911"))
+        assertTrue("local emergency number" in read("sos/SosWords.kt"))
+    }
+
+    @Test fun familySosAlwaysTextsWithoutOpeningThePhoneApp() {
+        val manager = read("family/FamilySosManager.kt")
+        val again = manager.substringAfter("Trigger.AGAIN -> {").substringBefore("Trigger.START")
+        assertTrue("text(app" in again)
+        assertTrue("text(ctx, source, place)" in manager)
+        for (token in listOf("ACTION_CALL", "ACTION_DIAL", "CALL_PHONE", "tel:", "auto_call_")) {
+            assertFalse(token, token in manager)
+        }
+        assertFalse("CALL_PHONE" in read("ui/screens/FamilyLocationScreen.kt"))
     }
 }

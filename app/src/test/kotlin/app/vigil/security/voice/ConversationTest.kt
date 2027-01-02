@@ -32,7 +32,7 @@ class ConversationTest {
     @Test fun silenceStopAndGoodbyeEnd() {
         assertEquals(TalkAction.End, run(TalkEvent.Start("Hi", true), TalkEvent.Spoken, TalkEvent.Silence).second.last())
         assertEquals(TalkAction.End, run(TalkEvent.Start("Hi", true), TalkEvent.Stop).second.last())
-        val (_, a) = run(TalkEvent.Start("Hi", true), TalkEvent.Spoken, TalkEvent.Heard("Goodbye, Vigil"), TalkEvent.Spoken)
+        val (_, a) = run(TalkEvent.Start("Hi", true), TalkEvent.Spoken, TalkEvent.Heard("Goodbye, ShieldLark"), TalkEvent.Spoken)
         assertEquals(listOf(TalkAction.Say("Goodbye."), TalkAction.End), a.takeLast(2))
         assertEquals(null, run(TalkEvent.Start("Hi", true), TalkEvent.Stop, TalkEvent.Answered("late")).second.last())
     }
@@ -67,10 +67,10 @@ class ConversationTest {
     }
 
     @Test fun otherPeoplesWordsStayOnTheScreen() {
-        listOf("Event log · 1/1", "Attack stories", "Vigil local checks", "Vault", "Subscriptions", "Message, links and payment", "Something new")
+        listOf("Event log · 1/1", "Attack stories", "ShieldLark local checks", "Vault", "Subscriptions", "Message, links and payment", "Something new")
             .forEach { assertEquals(it, Voicing.SCREEN, voicing(it, quoted = false, smallTalk = false)) }
         assertEquals(Voicing.SCREEN, voicing("On-device AI", quoted = true, smallTalk = false))
-        assertEquals(Voicing.ANSWER, voicing("Vigil knowledge", quoted = false, smallTalk = false))
+        assertEquals(Voicing.ANSWER, voicing("ShieldLark knowledge", quoted = false, smallTalk = false))
         assertEquals(Voicing.STATUS, voicing("24-hour briefing", quoted = false, smallTalk = false))
     }
 

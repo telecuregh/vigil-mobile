@@ -57,7 +57,7 @@ internal object LifeVault {
         },
         switches = listOf(
             FeatureSwitch("reminders", "Document reminders", listOf("expiry reminders", "passport reminders", "document expiry reminders", "reminders for my documents"), { Prefs.expiryReminders },
-                { ctx -> if (!Licensing.has(Feature.VAULT)) Life.noPlan(Feature.VAULT) else { app.vigil.security.vault.docs.ExpiryReminders.switch(ctx, true); Outcome.Done("Document reminders are on. Vigil tells you before an ID, insurance or card in your vault expires.") } }),
+                { ctx -> if (!Licensing.has(Feature.VAULT)) Life.noPlan(Feature.VAULT) else { app.vigil.security.vault.docs.ExpiryReminders.switch(ctx, true); Outcome.Done("Document reminders are on. ShieldLark tells you before an ID, insurance or card in your vault expires.") } }),
             Life.yours("biometric", "Biometric unlock", listOf("fingerprint unlock for the vault", "vault fingerprint", "face unlock for the vault", "vault biometrics"), "vault",
                 "Unlock the vault and turn on Biometric unlock in its settings. Android then asks for your fingerprint or face.", Feature.VAULT) { VaultStore.biometricEnrolled() },
             FeatureSwitch("looking", "Someone's looking watch", listOf("someone is looking watch", "shoulder surfing watch", "looking watch", "second face watch", "shoulder surfing guard"),
@@ -85,13 +85,13 @@ internal object LifeVault {
                 say("Saved logins: ${items.count { it.type == ItemType.LOGIN }}")
                 say("Saved passkeys: ${items.count { it.type == ItemType.PASSKEY }}")
             }
-            say(if (autofillService(ctx)) "Vigil is this phone's autofill service." else "Vigil is not this phone's autofill service.")
+            say(if (autofillService(ctx)) "ShieldLark is this phone's autofill service." else "ShieldLark is not this phone's autofill service.")
         },
         switches = listOf(FeatureSwitch("autofill", "Autofill", listOf("password autofill", "login autofill", "filling in passwords", "auto fill"),
             { Prefs.autofillEnabled && autofillService(it) },
             { ctx -> when {
                 !Licensing.has(Feature.AUTOFILL) -> Life.noPlan(Feature.AUTOFILL)
-                !autofillService(ctx) -> Outcome.NeedsYou("Android first needs you to choose Vigil as the autofill service. Tap Autofill Service here.", "settings")
+                !autofillService(ctx) -> Outcome.NeedsYou("Android first needs you to choose ShieldLark as the autofill service. Tap Autofill Service here.", "settings")
                 else -> Life.closed("settings") ?: run { Prefs.autofillEnabled = true; Outcome.Done("Autofill is on. It offers your logins in other apps while the vault is unlocked.") }
             } })),
         actions = listOf(FeatureAction("health", "Check my passwords", listOf("password health", "password check", "check password health", "check my saved passwords", "password health check", "find weak passwords")) {
@@ -101,7 +101,7 @@ internal object LifeVault {
     private val applock = FeatureLink("applock", listOf("locked apps", "app locks"),
         facts = Life.facts(Feature.APP_LOCK) { ctx ->
             say(if (Prefs.lockedApps.isEmpty()) "No app is locked yet." else "Apps that ask for your fingerprint, face or screen lock: ${Prefs.lockedApps.size}")
-            if (Prefs.lockedApps.isNotEmpty() && !OverlayGuard.isAccessibilityEnabled(ctx)) say("App lock is not working now: Vigil is off in Android's Accessibility settings.")
+            if (Prefs.lockedApps.isNotEmpty() && !OverlayGuard.isAccessibilityEnabled(ctx)) say("App lock is not working now: ShieldLark is off in Android's Accessibility settings.")
             say(if (Prefs.appLockTimeoutSec == 0) "A locked app asks every time." else "A locked app asks again after this many seconds: ${Prefs.appLockTimeoutSec}")
         },
         switches = listOf(Life.yours("lock", "App lock", listOf("app locking", "locking my apps", "lock for my apps"), "applock", "Choose here which apps to lock.", Feature.APP_LOCK) {
@@ -111,7 +111,7 @@ internal object LifeVault {
 
     private fun response(key: String, label: String, names: List<String>, camera: Boolean, on: () -> Boolean, set: () -> Unit) = FeatureSwitch(key, label, names, { on() && (!camera || Life.granted(it, Manifest.permission.CAMERA)) }, { ctx -> when {
         !Licensing.has(Feature.BEHAVIORAL) -> Life.noPlan(Feature.BEHAVIORAL)
-        camera && !Life.granted(ctx, Manifest.permission.CAMERA) -> Outcome.NeedsYou("Vigil does not have the camera permission, so it cannot take that photo. Allow the camera for Vigil in Android's settings, then turn this on here.", "behavioral")
+        camera && !Life.granted(ctx, Manifest.permission.CAMERA) -> Outcome.NeedsYou("ShieldLark does not have the camera permission, so it cannot take that photo. Allow the camera for ShieldLark in Android's settings, then turn this on here.", "behavioral")
         else -> { set(); TrustManager.saveSettings(); Outcome.Done("It is on now.") }
     } })
 
@@ -120,14 +120,14 @@ internal object LifeVault {
             val owner = ProfileStore.ownerProfile()
             say(when {
                 owner == null -> "You have no behavior profile yet."
-                !owner.isReliable -> "Vigil is still learning how you use the phone. Samples so far: ${owner.sampleCount}"
+                !owner.isReliable -> "ShieldLark is still learning how you use the phone. Samples so far: ${owner.sampleCount}"
                 else -> "Your behavior profile is ready. Samples: ${owner.sampleCount}"
             })
             if (BehavioralEngine.running.value) say(when (BehavioralEngine.bestMatch.value.state) {
                 BehavioralEngine.MatchState.OWNER -> "The phone is being used the way you use it."
                 BehavioralEngine.MatchState.TRUSTED -> "A trusted person was recognized."
-                BehavioralEngine.MatchState.UNKNOWN -> "The phone is being used in a way Vigil does not know."
-                else -> "Vigil has not seen enough use to compare yet."
+                BehavioralEngine.MatchState.UNKNOWN -> "The phone is being used in a way ShieldLark does not know."
+                else -> "ShieldLark has not seen enough use to compare yet."
             })
             if (BehavioralEngine.lastEvalMs.value > 0) say("Last compared: ${PersonalAi.time(BehavioralEngine.lastEvalMs.value)}")
             say("Photos taken of unfamiliar use: ${TrustManager.listCaptures().size}")

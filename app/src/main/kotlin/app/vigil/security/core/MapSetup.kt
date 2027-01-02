@@ -14,7 +14,7 @@ import java.io.File
 object MapSetup {
     fun apply(ctx: Context) {
         Configuration.getInstance().apply {
-            userAgentValue = "Vigil/${BuildConfig.VERSION_NAME} (app.vigil.security; +https://vigil.holysteps.org)"
+            userAgentValue = "ShieldLark/${BuildConfig.VERSION_NAME} (app.vigil.security; +https://shieldlark.holysteps.org)"
             osmdroidBasePath = File(ctx.filesDir, "osmdroid")
             osmdroidTileCache = File(ctx.filesDir, "osmdroid/tiles")
             tileFileSystemCacheMaxBytes = 600L * 1024 * 1024

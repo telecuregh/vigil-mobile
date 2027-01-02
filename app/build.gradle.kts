@@ -116,8 +116,8 @@ android {
         minSdk = 29
         testInstrumentationRunner = "app.vigil.security.DeviceChecks"
         targetSdk = 36   // Google Play has required Android 16 (API 36) for new apps and updates since Aug 31, 2026
-        versionCode = 182
-        versionName = "2.46.2"
+        versionCode = 218
+        versionName = "2.46.38"
         // Update channel: host your own update.json (see docs/UPDATES.md). Leave empty to disable network entirely.
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"https://vigil.getonthejob.com/api/phone-updates/manifest\"")
         // Ed25519 public key (hex) used to verify update manifests. Generate with tools/gen_update_keys.py
@@ -128,8 +128,8 @@ android {
         // this constant means every license the server issues silently fails to verify in the app.
         buildConfigField("String", "LICENSE_PUBKEY_HEX", "\"50eb988677ef83815ed52772476662c3e134c69000eddac30b2a61d8fda1da81\"")
         // Where "Buy" buttons send people — the real Amdan checkout page for this deployment.
-        buildConfigField("String", "WEBSITE_URL", "\"https://vigil.holysteps.org\"")
-        buildConfigField("String", "PURCHASE_URL", "\"https://vigil.holysteps.org/pricing\"")
+        buildConfigField("String", "WEBSITE_URL", "\"https://shieldlark.holysteps.org\"")
+        buildConfigField("String", "PURCHASE_URL", "\"https://shieldlark.holysteps.org/pricing\"")
         // SHA-256 of the release signing certificate — IntegrityGuard checks this at runtime
         // to detect repackaging. Get it with: keytool -printcert -jarfile app-release.apk | grep SHA-256
         // then lowercase and remove colons. Set to "" to skip the check during development.
@@ -213,7 +213,7 @@ android {
             buildConfigField("boolean", "AI_LAB", aiLab.toString())
         }
     }
-    androidResources { noCompress += "task" }
+    androidResources { noCompress += listOf("task", "vhs") }
     listOf("release", "debug").forEach { sourceSets.getByName(it).assets.srcDir("src/privateAi/assets") }
     // The natural voice: every build except Google Play, which gets the empty stand-in.
     listOf("release", "debug", "galaxy").forEach {
@@ -263,6 +263,7 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 dependencies {
     add("playImplementation", "com.android.billingclient:billing:8.1.0")
     implementation("org.jsoup:jsoup:1.24.1")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")

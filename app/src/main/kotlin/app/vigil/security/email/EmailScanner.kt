@@ -5,6 +5,7 @@ import app.vigil.security.proof.Proofs
 import app.vigil.security.core.AlertDedup
 import app.vigil.security.core.ScreenDedup
 import android.content.Context
+import app.vigil.security.core.WarningBasis
 import android.util.Base64
 import app.vigil.security.core.EventKind
 import app.vigil.security.core.EventLog
@@ -51,6 +52,18 @@ data class EmailReport(
     val signature: String = "",
     val qr: String = "",
     val followUp: String = "",
+    val basis: WarningBasis? = null,
+    val intent: app.vigil.security.ml.IntentCue = app.vigil.security.ml.IntentCue.UNCLEAR,
+    val government: app.vigil.security.ml.GovernmentDomain? = null,
+    val domainLookups: Map<String, Int?> = emptyMap(),
+    val domainReports: List<String> = emptyList(),
+    val community: Map<String, Int> = emptyMap(),
+    val publicContext: List<app.vigil.security.proof.Row> = emptyList(),
+    val comparison: String = "",
+    /** Genre information only. Never used to suppress risks or confirm a subscription. */
+    val mailFormat: String = "",
+    /** Local file coverage on imported messages. Blank for filename-only provider results. */
+    val fileInspection: String = "",
 ) {
     // Keep the destination only. Paths, tokens and fragments stay out of incident keys.
     val eventTags: List<String> get() = findings +
@@ -87,31 +100,33 @@ enum class SenderCheck { VERIFIED, FORGED, UNCHECKED }
  *  Stage 5: Verdict fusion with confidence scoring
  */
 object EmailScanner {
+    internal val deliveries = MailDeliveries()
+    internal const val GENERAL_REVIEW = "Review the sender and links."
     // The address with or without quotes around it: mail apps open both.
     private val TAG = Regex("<[^>]+>")
     private val ADDR = Regex("<([^>]+)>")
-    private val DANGEROUS = listOf(".exe", ".scr", ".bat", ".cmd", ".js", ".vbs", ".jar", ".apk", ".msi", ".hta", ".iso", ".img", ".lnk", ".docm", ".xlsm", ".pptm", ".html", ".htm", ".shtml", ".xhtml", ".svg", ".ps1", ".wsf", ".vhd", ".vhdx", ".one", ".zip", ".rar", ".7z")
+
 
     /** [account]: the mailbox, when the mail app names it in its notification. */
-    fun scanNotification(ctx: Context, app: String, title: String, text: String, account: String = "") {
+    fun scanNotification(ctx: Context, app: String, title: String, text: String, account: String = "", noticeId: String = "", arrived: Long = 0) {
         // A sender the person marked "not a scam" (the notification title is the sender's name) is left alone.
         // Display names are not authenticated identities; do not bypass scanning.
         // For notifications we have no sender domain; use content-only analysis
-        val first = scanRaw(ctx, title, "", text).let { r -> if (account.isBlank()) r else r.copy(source = r.source?.copy(mailbox = account)) }
-        if ((first.severity >= Severity.MEDIUM || first.verdictStage == TONE) && first.evidence.isNotEmpty() && !EmailAlertPolicy.hardProof(first.verdictStage, first.senderCheck, first.findings) && MailOriginal.possible(ctx)) {
+        val first = scanRaw(ctx, title, "", text, lookupSites = true).let { r -> if (account.isBlank()) r else r.copy(source = r.source?.copy(mailbox = account)) }
+        if ((first.severity >= Severity.MEDIUM || first.verdictStage == TONE || first.verdictStage == REFERENCE) && first.evidence.isNotEmpty() && !EmailAlertPolicy.hardProof(first.verdictStage, first.senderCheck, first.findings) && MailOriginal.possible(ctx)) {
             // Wording alone, and the original can be read: check who really sent it before saying anything.
-            PaymentGuard.screen(ctx, "Email", title, text, senderIsSavedContact = false)
-            AiScamCheck.later { noticed(ctx, app, title, text, MailOriginal.find(ctx, "$title\n$text", text) ?: first) }
+            PaymentGuard.screen(ctx, "Email", title, text, senderIsSavedContact = false, scope = AlertDedup.mailbox(account, noticeId))
+            AiScamCheck.later(urgent = first.severity >= Severity.MEDIUM) { noticed(ctx, app, title, text, MailOriginal.find(ctx, "$title\n$text", text, account) ?: first, noticeId, arrived) }
             return
         }
         val r = first
         // Trusted payees: an email preview that says "our bank details changed" gets a call-back check too. It runs first,
         // so when both checks would notify about the same email the one notification is the one with the call button.
-        PaymentGuard.screen(ctx, "Email", title, text, senderIsSavedContact = false)
-        noticed(ctx, app, title, text, r)
+        PaymentGuard.screen(ctx, "Email", title, text, senderIsSavedContact = false, scope = AlertDedup.mailbox(account, noticeId))
+        noticed(ctx, app, title, text, r, noticeId, arrived)
     }
 
-    private fun noticed(ctx: Context, app: String, title: String, text: String, found: EmailReport) {
+    private fun noticed(ctx: Context, app: String, title: String, text: String, found: EmailReport, noticeId: String, arrived: Long) {
         // Only the tone, no address to check, no mailbox to look the original up in and no AI to ask: then it is at least listed.
         val r = if (found.verdictStage == TONE && found.from.isBlank() && found.source?.proofs.orEmpty().count { it.id.startsWith("sign-") } >= 2 && !MailOriginal.possible(ctx) && !AiScamCheck.available(ctx))
             found.copy(severity = maxOf(found.severity, Severity.MEDIUM), score = maxOf(found.score, 0.55f)) else found
@@ -119,17 +134,13 @@ object EmailScanner {
         // LOW confidence results are logged silently for review, never pushed as alerts.
         val flagged = r.evidence.isNotEmpty() && r.severity >= Severity.HIGH && r.confidence >= 0.6f
         if (flagged) {
-            // Mail apps re-post the same notification as they update it: one entry per email.
-            val key = "email-alert\u0000$text"
-            val seen = ScreenDedup.seenRecently(key, 30 * 60_000L)
-            ScreenDedup.mark(key)
-            if (seen) return
-            // Another check may already have notified about this text. Then this one stays quiet, but the email is still
-            // recorded for what the rules found it to be.
-            val notify = AlertDedup.first(text)
             confirm(ctx, r, app, text) {
-                val e = EventLog.add(EventKind.EMAIL, r.severity, "$app: ${r.summary}", r.findings.joinToString("\n"), title, r.score, r.eventTags)
-                if (notify) Notifier.alert(ctx, WARNING, notice(r, app, title), r.severity, route = ProofStore.route(e))
+                val update = deliveries.record(r, "$app: " + r.summary, title, text, noticeId = noticeId, arrived = arrived)
+                    ?: return@confirm null
+                val e = update.event
+                if (update.fresh && AlertDedup.firstMessage("Email", title, text, AlertDedup.mailbox(r.source?.mailbox.orEmpty(), noticeId)))
+                    Notifier.alert(ctx, warning(r), notice(r, app, title), r.severity, route = ProofStore.route(e))
+                e
             }
         } else {
             quietly(ctx, r, app, text, title)
@@ -158,7 +169,7 @@ object EmailScanner {
         if (r.vouched) add("The mail server confirmed this email really came from the well-known sender it names.")
         else if (r.senderCheck == SenderCheck.VERIFIED.name) add("The mail server confirmed the domain in the sender's address.")
         r.domainDays?.let { d -> if (d >= ESTABLISHED_DAYS) add("That domain was registered ${d / 365} years ago.") else if (d < NEW_DOMAIN_DAYS) add("That domain was registered only ${days(d)} ago.") }
-        if (r.senderCheck == SenderCheck.FORGED.name) add("The mail server says the sender's address is forged.")
+        if (r.senderCheck == SenderCheck.FORGED.name) add("The sender failed authentication. Verify through a known contact before replying or using links.")
         if (found("SPF", "DKIM", "DMARC")) add("It failed the sender checks (SPF, DKIM or DMARC).")
         if (found("Display name says")) add("The sender's name is a company's, but the address is not that company's.")
         if (found("Display name contains")) add("The sender's name shows a different email address than the real one.")
@@ -166,7 +177,7 @@ object EmailScanner {
         if (found("Link text shows")) add("A link shows one site but opens another.")
         val risky = r.links.count { it.severity >= Severity.MEDIUM }
         if (risky > 0) add("$risky of its ${r.links.size} links look risky.")
-        if (r.attachments.any { a -> DANGEROUS.any { a.lowercase().endsWith(it) } }) add("It has an attachment of a kind that can carry malware.")
+        if (r.attachments.any { MailAttachments.riskyName(it) }) add("It has an attachment of a kind that can carry malware.")
     }
 
     /**
@@ -187,16 +198,17 @@ object EmailScanner {
      * only the AI on this phone may read it, also when the backup on the server is on.
      */
     @Suppress("UNUSED_PARAMETER")   // [where] is part of every caller's call; the caller's own alert names the mailbox
-    fun confirm(ctx: Context, r: EmailReport, where: String, body: String? = null, fromScreen: Boolean = false, alert: () -> Unit) {
+    fun confirm(ctx: Context, r: EmailReport, where: String, body: String? = null, fromScreen: Boolean = false, alert: () -> app.vigil.security.core.SecurityEvent?) {
         if (r.severity < Severity.HIGH || r.evidence.isEmpty()) return
         val text = aiText(r, body)
         val hits = aimedAtAi(r, text)
-        val logged = logAlert(r, alert)
-        EventLog.events.value.filter { it.id in logged }.forEach { e -> ProofStore.keep(ctx, e) { Proofs.mail(ctx, r) } }
+        val event = alert() ?: return
+        val logged = setOf(event.id)
+        ProofStore.keep(ctx, event) { Proofs.mail(ctx, r) }
         if (hits.isNotEmpty()) annotate(logged, VerdictGuard.injectionNote(hits), listOf("ai-injection"), first = true)
         val hard = EmailAlertPolicy.hardProof(r.verdictStage, r.senderCheck, r.findings)
-        if (logged.isEmpty() || !EmailAlertPolicy.worthASecondRead(r.severity >= Severity.CRITICAL, hard, hits.isNotEmpty()) || !AiScamCheck.available(ctx)) return
-        AiScamCheck.later {
+        if (!EmailAlertPolicy.worthASecondRead(r.severity >= Severity.CRITICAL, hard, hits.isNotEmpty()) || !AiScamCheck.available(ctx)) return
+        AiScamCheck.later(urgent = true) {
             val answer = AiScamCheck.ask(ctx, text, "email", false, ruleVerdict = "scam", phoneOnly = fromScreen, facts = headerFacts(r))?.takeIf { it.answered }?.verdict
             EmailAlertPolicy.dissent(answer?.label)?.let { annotate(logged, it.note, it.tags) }
         }
@@ -205,14 +217,14 @@ object EmailScanner {
     /** An email that is no alarm: listed to check when something concrete was found, without a sound, and then read by Vigil's AI. */
     fun quietly(ctx: Context, r: EmailReport, app: String, body: String?, title: String = r.from) {
         if (r.severity >= Severity.MEDIUM && r.evidence.isNotEmpty() && r.severity < Severity.HIGH) {
-            val key = "email-check\u0000" + r.source?.mailbox.orEmpty() + "\u0000" + (body ?: r.bodyPreview)
+            val key = ScamJudge.key(body ?: r.bodyPreview, "email-check", false, listOf(r.source?.mailbox.orEmpty(), title, r.from, r.subject))
             if (!ScreenDedup.seenRecently(key)) {
                 ScreenDedup.mark(key)
-                ProofStore.keep(ctx, EventLog.add(EventKind.EMAIL, Severity.MEDIUM, "Check this email in $app: ${r.evidence.first()}", r.findings.joinToString("\n"), title, r.score, r.eventTags)) { Proofs.mail(ctx, r) }
+                ProofStore.keep(ctx, EventLog.add(EventKind.EMAIL, Severity.MEDIUM, "Check this email in $app: ${r.evidence.first()}", r.findings.joinToString("\n"), title, r.score, r.eventTags, r.basis)) { Proofs.mail(ctx, r) }
             }
         }
         if (r.lookTwice) {
-            val key = "email-twice\u0000" + (body ?: r.bodyPreview)
+            val key = ScamJudge.key(body ?: r.bodyPreview, "email-twice", false, listOf(r.source?.mailbox.orEmpty(), title, r.from, r.subject))
             if (!ScreenDedup.seenRecently(key)) {
                 ScreenDedup.mark(key)
                 EventLog.add(EventKind.EMAIL, Severity.INFO, "Look twice at this email in $app", r.summary, title, r.score, r.eventTags + ScamAnalyzer.TAG_TWICE)
@@ -223,7 +235,8 @@ object EmailScanner {
 
     /** Nothing but the tone speaks against it. When the sender's address was not known, the original is looked up. */
     internal const val TONE = "tone-only"
-    const val WARNING = "This email looks like a scam"
+    private const val REFERENCE = "reference-only"
+    fun warning(report: EmailReport) = (report.basis ?: WarningBasis.MAIL).label
 
     /**
      * What a warning says: who sent it, in which mailbox it is, and each separate reason. [who]: the sender's name as the mail app
@@ -240,31 +253,21 @@ object EmailScanner {
             if (from.isNotBlank()) add(t("From:") + " " + from + if (address.contains('@')) "" else " (" + t("the address is not shown in the notification") + ")")
             add(t("Received in:") + " " + if (box.isBlank()) where else if (where == "Mail" || where.isBlank()) box else "$box ($where)")
             if (r.subject.isNotBlank() && r.subject != who) add(t("Subject:") + " " + r.subject.take(90))
+            SenderVerification.flaggedLinks(r).firstOrNull()?.let { add(t(it.label) + " · " + it.value) }
             val intent = MailIntent.explain(r)
             add(intent.action)
-            if (intent.reason.isNotEmpty()) add(intent.reason)
-            if (intent.method.isNotEmpty()) add(intent.method)
             if (intent.pressure.isNotEmpty()) add(intent.pressure)
             if (r.request.isNotBlank()) add(SenderVerification.next(r))
             else if (intent.verify.isNotBlank()) add(intent.verify)
-            if (r.severity >= Severity.HIGH) app.vigil.security.incident.NextRisk.path(r.eventTags)?.let { add(t(it.watch)) }
             if (r.followUp.isNotBlank()) add(r.followUp)
             if (why.isNotEmpty()) add(t("Why:"))
-            why.take(4).forEachIndexed { i, w -> add("${i + 1}. " + t(w)) }
+            why.take(2).forEachIndexed { i, w -> add("${i + 1}. " + t(w)) }
             add(t("Tap to see the whole email with the words marked. Don't click links or call numbers in it."))
         }.joinToString("\n")
     }
 
     /** What to say in one line, for a notification. */
     internal fun reason(r: EmailReport) = Proofs.short(r.source?.text ?: r.bodyPreview, r.evidence, r.links)
-
-    /** Runs the caller's alert and returns the ids of the events it logged about this email. */
-    private fun logAlert(r: EmailReport, alert: () -> Unit): Set<Long> {
-        val newestBefore = EventLog.events.value.firstOrNull()?.id
-        alert()
-        return EventLog.events.value.takeWhile { it.id != newestBefore }
-            .filter { it.kind == EventKind.EMAIL && it.tags == r.eventTags && it.score == r.score }.map { it.id }.toSet()
-    }
 
     /** Adds [note] and [tags] to events already in the history. Their severity and title are never touched here. */
     private fun annotate(ids: Set<Long>, note: String, tags: List<String>, first: Boolean = false) {
@@ -283,37 +286,42 @@ object EmailScanner {
     fun aiLook(ctx: Context, r: EmailReport, where: String, body: String? = null, phoneOnly: Boolean = false, resolved: Boolean = false, then: (ScamJudge.Decision) -> Unit = {}) {
         if (!AiScamCheck.available(ctx)) return
         val text = aiText(r, body)
-        if (!AiScamCheck.worth(ctx, text, fromContact = r.senderTier == "TRUSTED" || r.senderTier == "KNOWN")) return
+        val extraReview = app.vigil.security.ai.VigilAutoReview.signals(text).isNotEmpty()
+        if (!AiScamCheck.worth(ctx, text, fromContact = r.senderTier == "TRUSTED" || r.senderTier == "KNOWN") &&
+            !(extraReview && app.vigil.security.ai.LocalLlm.canJudge(ctx))) return
         // Mail apps re-post the same notification as they update it: read each email once.
-        if (ScreenDedup.seenRecently(text)) return
-        ScreenDedup.mark(text)
+        val reviewKey = ScamJudge.key(text, "mail-review", phoneOnly,
+            listOf(r.source?.mailbox.orEmpty(), r.from, r.senderCheck) + headerFacts(r))
+        if (ScreenDedup.seenRecently(reviewKey)) return
+        ScreenDedup.mark(reviewKey)
+        val urgent = extraReview || r.severity >= Severity.MEDIUM
         // Before the AI may say anything about an email whose sender was never confirmed, its original is looked up.
         if (r.senderCheck == SenderCheck.UNCHECKED.name && !resolved && MailOriginal.possible(ctx)) {
-            AiScamCheck.later {
-                val o = MailOriginal.find(ctx, r.from + "\n" + r.subject + "\n" + (body ?: r.bodyPreview), body ?: r.bodyPreview)
-                if (o == null) judge(ctx, r, where, body, text, phoneOnly, then) else judge(ctx, o, where, body, text, phoneOnly, then)
+            AiScamCheck.later(urgent) {
+                val o = MailOriginal.find(ctx, r.from + "\n" + r.subject + "\n" + (body ?: r.bodyPreview), body ?: r.bodyPreview, r.source?.mailbox.orEmpty())
+                judge(ctx, o ?: r, where, body, text, phoneOnly, extraReview, then)
             }
             return
         }
-        AiScamCheck.later { judge(ctx, r, where, body, text, phoneOnly, then) }
+        AiScamCheck.later(urgent) { judge(ctx, r, where, body, text, phoneOnly, extraReview, then) }
     }
 
     /** The AI's read of one email, weighed with what is proven about its sender. Runs on the AI's own thread. */
-    private fun judge(ctx: Context, r: EmailReport, where: String, body: String?, text: String, phoneOnly: Boolean, then: (ScamJudge.Decision) -> Unit) {
+    private fun judge(ctx: Context, r: EmailReport, where: String, body: String?, text: String, fromScreen: Boolean, extraReview: Boolean, then: (ScamJudge.Decision) -> Unit) {
         val trusted = r.vouched
         val hits = aimedAtAi(r, text)
         // What the rules already made of it, for the server backup: listed to check, or nothing.
         val ruleVerdict = if (r.severity >= Severity.MEDIUM && r.evidence.isNotEmpty()) "suspicious" else "safe"
-        val ai = AiScamCheck.ask(ctx, text, "email", trusted, ruleVerdict, phoneOnly, headerFacts(r))
+        val ai = AiScamCheck.ask(ctx, text, "email", trusted, ruleVerdict, fromScreen || extraReview, headerFacts(r))
         val d = SenderProof.weigh(r, ai?.verdict, if (ai != null) ScamJudge.decide(ai.verdict, text, trusted, hits = hits) else ScamJudge.withoutAi(text, hits = hits))
-        val tags = r.eventTags + (if (ai?.answered == true) listOf("ai") else emptyList()) + d.tags + (if (phoneOnly) listOf(EventLog.TAG_READ_ON_SCREEN) else emptyList())
+        val tags = r.eventTags + (if (ai?.answered == true) listOf("ai") else emptyList()) + d.tags + (if (fromScreen) listOf(EventLog.TAG_READ_ON_SCREEN) else emptyList())
         when (d.outcome) {
             ScamJudge.Outcome.ALERT -> {
                 // The AI could quote the scam in the email. From a sender Vigil knows it is only listed to check.
                 val level = if (trusted) Severity.MEDIUM else Severity.HIGH
-                val e = EventLog.add(EventKind.EMAIL, level, if (trusted) "$where: AI suggests email review" else "$where: possible scam detected by Vigil's AI", d.evidence, r.from, r.score, tags)
+                val e = EventLog.add(EventKind.EMAIL, level, "$where: AI suggests email review", d.evidence, r.from, r.score, tags)
                 ProofStore.keep(ctx, e) { Proofs.mail(ctx, r, d.evidence) }
-                if (!trusted && app.vigil.security.core.AlertDedup.first(text)) app.vigil.security.core.Notifier.alert(ctx, WARNING,
+                if (!trusted && AlertDedup.firstMessage("Email", r.from.ifBlank { r.subject }, text, AlertDedup.mailbox(r.source?.mailbox.orEmpty(), r.source?.sent.toString()))) app.vigil.security.core.Notifier.alert(ctx, WarningBasis.AI.label,
                     notice(r, where, more = listOf(d.evidence)), level, route = ProofStore.route(e))
             }
             // Already listed by the rules: once is enough.
@@ -339,24 +347,27 @@ object EmailScanner {
     private const val MAX_LINKS = 150
 
     /** Full RFC-822 message (.eml). Never throws: odd/binary/truncated input degrades to a plain-text scan. */
-    fun scanEml(ctx: Context, rawIn: String): EmailReport =
-        try { scanEmlInner(ctx, rawIn.take(MAX_RAW)) }
+    fun scanEml(ctx: Context?, rawIn: String): EmailReport =
+        try { scanEmlInner(ctx, rawIn.take(MAX_RAW), rawIn.length > MAX_RAW) }
         catch (e: Throwable) {
             if (e is OutOfMemoryError) throw e
             runCatching { app.vigil.security.core.CrashReporter.recordCaught("EmailScanner.scanEml", e) }
             scanRaw(ctx, rawIn.lineSequence().firstOrNull { it.startsWith("Subject:", true) }?.substringAfter(':')?.trim() ?: "", "", rawIn.take(200_000))
+                .copy(fileInspection = "Message format unreadable. Attachments and QR images could not be checked.")
         }
 
-    private fun scanEmlInner(ctx: Context, raw: String): EmailReport {
+    private fun scanEmlInner(ctx: Context?, raw: String, truncated: Boolean): EmailReport {
         val (headers, bodyRaw) = splitHeaders(raw)
         val subject = decodeHeader(headers["subject"] ?: "")
-        val from = decodeHeader(headers["from"] ?: "")
+        // Duplicate fields stay separated by a newline after unfolding.
+        val author = headers["from"].orEmpty()
+        val from = if ('\n' in author) "" else ProviderSender.forScreening(listOf(decodeHeader(author)))
         val replyTo = decodeHeader(headers["reply-to"] ?: "")
         val returnPath = headers["return-path"] ?: ""
         val auth = (headers["authentication-results"] ?: "") + " " + (headers["received-spf"] ?: "")
         val ctype = headers["content-type"] ?: "text/plain"
-        val images = MailFileChecks.Images()
-        val (text, html, attachments) = extractParts(ctype, headers["content-transfer-encoding"] ?: "", bodyRaw, images)
+        val files = MailAttachments(truncated)
+        val (text, html, attachments) = extractParts(ctype, headers["content-transfer-encoding"] ?: "", bodyRaw, files, headers["content-disposition"].orEmpty())
         val signature = MailFileChecks.signature(ctype,param(ctype,"boundary"),raw)
 
         // The sender is checked first, from the headers, before any of the content is read.
@@ -365,16 +376,8 @@ object EmailScanner {
         val report = scanRaw(ctx, subject, from, MailBody.seen(text ?: "", html ?: ""), replyTo, attachments, sc.second, html, sc.first,
             trail = MailTrail.read(more, headers["authentication-results"].orEmpty().substringBefore('\n'), headers["received-spf"].orEmpty()))
             .withHeaders(headers["authentication-results"].orEmpty(), headers["received-spf"].orEmpty(), returnPath)
-        val destinations = images.links.distinct().map { UrlAnalyzer.analyze(null,it) }
-        val threats = destinations.filter { it.severity >= Severity.MEDIUM }
-        val severity = maxOf(report.severity, threats.maxOfOrNull { it.severity } ?: Severity.INFO)
-        val warnings = threats.map { "Risky link in QR code (${it.displayHost})" }
-        return report.copy(signature = signature,qr = images.summary(),links = report.links + destinations,
-            findings = report.findings + warnings,evidence = report.evidence + warnings,
-            riskySites = report.riskySites + threats.map { it.host }, severity = severity,
-            score = maxOf(report.score, threats.maxOfOrNull { it.score } ?: 0f),
-            summary = if (threats.isEmpty()) report.summary else "Risky QR destination. Do not scan.",
-            vouched = report.vouched && threats.isEmpty())
+        files.inlineHtml(html)
+        return files.finish(report).copy(signature = signature)
     }
 
     /** Only the top result is kept: lower ones can be planted by the sender. */
@@ -389,7 +392,8 @@ object EmailScanner {
      * lower ones can be planted by the sender.
      */
     fun checkSender(from: String, auth: String, receivedSpf: String = "", returnPath: String = ""): Pair<SenderCheck, List<String>> {
-        val fromDom = addrOf(from).substringAfter('@', "").lowercase(Locale.ROOT)
+        val author = ProviderSender.single(from)
+        val fromDom = author?.let { addrOf(it).substringAfter('@', "").lowercase(Locale.ROOT) }.orEmpty()
         val fromSite = if (fromDom.isNotEmpty()) UrlFeaturizer.siteOf(fromDom) else ""
         val clauses = AuthResults.clauses(auth)
         fun dom(c: String, key: String) = Regex("(?:^|\\s)" + Regex.escape(key) +
@@ -404,14 +408,16 @@ object EmailScanner {
                 else -> false
             }
         }
-        if (passed) return SenderCheck.VERIFIED to emptyList()
-        val flags = ArrayList<String>()
         val results = clauses.map(::result)
+        // A receiver can require exact alignment. Our site comparison cannot override
+        // its explicit DMARC failure, even if a related domain passed SPF or DKIM.
+        if (passed && "dmarc=fail" !in results) return SenderCheck.VERIFIED to emptyList()
+        val flags = ArrayList<String>()
         val spf = result(receivedSpf.trim().lowercase(Locale.ROOT))
         if ("spf=fail" in results || "spf=softfail" in results || spf in setOf("fail", "softfail", "spf=fail", "spf=softfail"))
             flags += "SPF check failed on the sending server"
         if ("dkim=fail" in results) flags += "DKIM signature failed -- message may have been altered or forged"
-        if ("dmarc=fail" in results) flags += "DMARC failed -- sender domain policy says this should be rejected"
+        if ("dmarc=fail" in results) flags += "DMARC failed. The displayed sender domain could not be verified. Forwarding or mail setup can also cause this."
         val forged = flags.isNotEmpty()
         val rpDom = ADDR.find(returnPath)?.groupValues?.get(1)?.substringAfter('@')?.lowercase(Locale.ROOT) ?: ""
         if (rpDom.isNotEmpty() && fromDom.isNotEmpty() && rpDom != fromDom && !rpDom.endsWith(".$fromDom")) {
@@ -439,19 +445,24 @@ object EmailScanner {
         sent: Long = 0,
         more: MailHeaders = MailHeaders(),
     ): EmailReport {
+        val parsedAuthor = ProviderSender.single(from)
+        @Suppress("NAME_SHADOWING") val from = parsedAuthor ?: ProviderSender.forScreening(listOf(from))
         val sc = checkSender(from, auth, receivedSpf, returnPath)
         val originalHtml = html ?: body.takeIf(MailBody::looksHtml)
         @Suppress("NAME_SHADOWING") val body = if (html == null && originalHtml != null) MailBody.text(body) else body
         // A short link is judged by the address behind it. The age of the sites is asked further down.
         if (ctx != null) app.vigil.security.screening.LinkFollowUp.look(ctx, body.take(60_000), ages = false)
         // Connected mailboxes are read on a background thread, so the registration date of an unfamiliar domain can be looked up.
-        return scanRaw(ctx, subject, from, body, replyTo, attachments, sc.second, originalHtml, sc.first, if (ctx == null) lookup else { d -> DomainAge.days(ctx, d) }, mailbox, MailTrail.read(more, auth.substringBefore('\n'), receivedSpf)).withHeaders(auth, receivedSpf, returnPath, provider = true).let {
-            val context = if (ctx == null || sc.first == SenderCheck.FORGED) "" else runCatching {
-                app.vigil.security.email.memory.MailFollowUp.forAlert(ctx, mailbox, addrOf(from), sent, subject, body)
+        return scanRaw(ctx, subject, from, body, replyTo, attachments, sc.second, originalHtml, sc.first, if (ctx == null) lookup else { d -> DomainAge.days(ctx, d) }, mailbox, MailTrail.read(more, auth.substringBefore('\n'), receivedSpf), arrived = sent).withHeaders(auth, receivedSpf, returnPath, provider = parsedAuthor != null).let {
+            val known = if (ctx == null || parsedAuthor == null) "" else runCatching { SenderContext.directory(ctx,addrOf(from)) }.getOrDefault("")
+            val history = if (ctx == null || parsedAuthor == null) "" else runCatching {
+                app.vigil.security.email.memory.MailFollowUp.forAlert(ctx, mailbox, addrOf(from), sent, subject, body,sc.first == SenderCheck.FORGED)
             }.getOrDefault("")
-            it.copy(source = it.source?.copy(sent = sent), followUp = context)
+            val context = listOf(known,history).filter { text -> text.isNotBlank() }.joinToString(" ")
+            val caution = if (sc.first == SenderCheck.FORGED) "Sender verification failed. Verify separately." else "Address matches do not prove identity."
+            it.copy(source = it.source?.copy(sent = sent), followUp = if (context.isBlank()) "" else "$context $caution")
         }.also { report ->
-            if (ctx != null && sc.first != SenderCheck.FORGED && report.severity < Severity.HIGH)
+            if (ctx != null && parsedAuthor != null && attachments.isEmpty() && sc.first != SenderCheck.FORGED && report.severity < Severity.HIGH)
                 app.vigil.security.ai.Subscriptions.observe(ctx, "$subject ${body.take(20000)}", "Connected email",
                     sender = from, mailbox = mailbox, risky = report.severity >= Severity.MEDIUM && report.evidence.isNotEmpty())
         }
@@ -466,6 +477,8 @@ object EmailScanner {
         domainAge: ((String) -> Int?)? = null,
         mailbox: String = "",
         trail: MailTrail = MailTrail(),
+        lookupSites: Boolean = false,
+        arrived: Long = 0,
     ): EmailReport {
         val body = bodyIn.take(MAX_RAW)
         val html = htmlIn?.take(MAX_RAW) ?: body.takeIf(MailBody::looksHtml)
@@ -482,7 +495,23 @@ object EmailScanner {
         // =====================================================================
         val fromReg = if (fromDom.isNotEmpty()) UrlFeaturizer.registeredDomain(fromDom) else ""
         // A free mailbox (gmail.com, outlook.com...) or a bulk-mail service anyone can sign up for never vouches for a sender.
-        val openSender = fromReg in FREEMAIL || fromReg in SHARED_SENDERS
+        val openSender = fromReg in FREEMAIL || fromReg in SHARED_SENDERS || UrlFeaturizer.sharedHost(fromDom)
+        val mailBrand = BrandMail.find(from, fromAddr)
+        val publicContext = PublicSenderContext.rows(from)
+        val senderReports = SenderContext.reports(fromAddr, addrOf(replyTo))
+        val government = app.vigil.security.ml.GovernmentDirectory.sender(ctx, from, fromAddr)
+        // One optional, time-bounded request before judging the sender, content or links.
+        // Never send drafts, message text, inbox addresses, URL paths or parameters.
+        val results = if (ctx != null && (domainAge != null || lookupSites)) {
+            val senders = listOfNotNull(fromAddr.takeUnless { openSender || government != null }, addrOf(replyTo))
+            DomainAge.before(ctx, DomainAge.hosts(body, senders, written))
+        } else emptyMap()
+        val community = results.filterValues { it.community > 0 }.mapValues { it.value.community }
+        val reports = results.filterValues { it.reported == true }.keys
+        val visibleBody = if (MailBody.looksHtml(body)) MailBody.text(body) else body
+        val comparison = ReportComparison.mail(publicContext, "$subject\n$visibleBody".trim(), written,
+            reports + community.keys + senderReports.map { it.second.value })
+        fun registration(domain: String) = if (ctx == null) domainAge?.invoke(domain) else results[domain]?.days
         // Email identity only. Never extend this recognition to links or other subdomains.
         val metaMail = senderCheck == SenderCheck.VERIFIED && fromDom == "global.metamail.com"
         val claimedTier = when {
@@ -514,7 +543,11 @@ object EmailScanner {
             val tokens = nameLow.split(Regex("[^a-z0-9]+")).filter { it.isNotBlank() }
             val brand = UrlFeaturizer.BRANDS.firstOrNull { b -> b.length >= 3 && (b in tokens || tokens.joinToString("") == b) }
             val brandLike = brand != null && tokens.all { t -> t == brand || t in BRAND_NAME_WORDS || brand.startsWith(t) || t.length <= 2 }
-            if (brandLike && !(metaMail && brand in setOf("facebook", "instagram", "whatsapp")) && brand!! !in fromDom.replace("-", "")) {
+            val publishedName = mailBrand?.let { match ->
+                val said = BrandMail.named(fromName)
+                said != null && BrandMail.represents(said, match.domain)
+            } == true
+            if (brandLike && !publishedName && brand!! !in fromDom.replace("-", "")) {
                 findings += "Display name says \"$fromName\" but address is @$fromDom" + if (openSender) " (a free email address anyone can open)" else ""
             }
             if ("@" in fromName && fromName.substringAfter('@').lowercase(Locale.ROOT) != fromDom) {
@@ -526,7 +559,7 @@ object EmailScanner {
         if (fromDom.isNotEmpty() && !isTrusted && !isKnown) {
             val reg = UrlFeaturizer.registeredDomain(fromDom)
             val label = reg.substringBefore('.')
-            if (reg !in UrlFeaturizer.KNOWN_GOOD) {
+            if (reg !in UrlFeaturizer.KNOWN_GOOD && government == null && mailBrand == null) {
                 // One rule for links and senders: "paypa1" and "arnazon", and not every word two letters away ("canada", "well").
                 val near = if (app.vigil.security.ml.BrandNames.misspelled(label)) label else app.vigil.security.ml.BrandNames.misspelledPart(label)
                 if (near != null) UrlFeaturizer.BRANDS.minByOrNull { UrlFeaturizer.lev(near, it) }
@@ -536,8 +569,10 @@ object EmailScanner {
                 findings += "Sender domain uses a high-abuse TLD (.${fromDom.substringAfterLast('.')})"
             }
             // The brand must be a whole word of the address (paypal.secure-login.com), not letters inside another word (plumb-ing).
-            val domWords = fromDom.split('.', '-')
-            if (reg !in UrlFeaturizer.KNOWN_GOOD && UrlFeaturizer.BRANDS.any { it.length >= 3 && it in domWords && it != label }) {
+            // The registry suffix is not a sender-selected brand. Keep every label to its left.
+            // In loc.gov.example.org the "gov" label is still part of the claimed name.
+            val domWords = fromDom.removeSuffix("." + reg.substringAfter('.')).split('.', '-')
+            if (reg !in UrlFeaturizer.KNOWN_GOOD && mailBrand == null && UrlFeaturizer.BRANDS.any { it.length >= 3 && it in domWords && it != label }) {
                 findings += "Brand name used as a subdomain/prefix of an unrelated domain ($reg)"
             }
         }
@@ -550,10 +585,10 @@ object EmailScanner {
 
         // A sender domain registered days ago: real companies write from domains that are years old.
         fun young(reg: String): Int? = if (domainAge == null || reg.isBlank() || reg in UrlFeaturizer.KNOWN_GOOD || reg in FREEMAIL || reg in SHARED_SENDERS ||
-            FamiliarSenders.known(ctx, if (reg == fromReg) fromSite else reg)) null else runCatching { domainAge(reg) }.getOrNull()?.takeIf { it in 0 until NEW_DOMAIN_DAYS }
+            FamiliarSenders.known(ctx, if (reg == fromReg) fromSite else reg)) null else runCatching { registration(reg) }.getOrNull()?.takeIf { it in 0 until NEW_DOMAIN_DAYS }
         // Asked once here; the answer is remembered, so the check below costs nothing more.
-        val age = if (domainAge == null || fromReg.isBlank() || openSender || fromReg in UrlFeaturizer.KNOWN_GOOD) null else runCatching { domainAge(fromReg) }.getOrNull()
-        val established = age != null && age >= ESTABLISHED_DAYS
+        val age = if (domainAge == null || fromReg.isBlank() || openSender || fromReg in UrlFeaturizer.KNOWN_GOOD) null else runCatching { registration(fromReg) }.getOrNull()
+        val established = age != null && age >= ESTABLISHED_DAYS && results[fromReg]?.reported != true && fromReg !in community
         val youngSender = young(fromReg)?.let { "Sender domain $fromReg was registered only ${days(it)} ago" }
         youngSender?.let { findings += it }
 
@@ -563,6 +598,10 @@ object EmailScanner {
             linkDomains = ((html?.let { written.take(MAX_LINKS).map { it.first } }.orEmpty()) + ScamAnalyzer.extractUrls(TAG.replace(body.take(60_000), " ")).take(MAX_LINKS))
                 .map { UrlFeaturizer.registeredDomain(UrlFeaturizer.parse(it).host) }.filter { it.isNotBlank() }.toSet(),
             raw = body)
+        // A generic department name is weak evidence. It does not make a
+        // low-risk link to the authenticated sender's own site external.
+        val alignedDestination = senderCheck == SenderCheck.VERIFIED && !openSender &&
+            findings.isEmpty() && identity.none { it.strong }
         identity.forEach { findings += it.text }
 
         // The sender verdict, settled before any content is read. "Clean" = the mail server confirmed the From domain and
@@ -576,21 +615,25 @@ object EmailScanner {
             senderCheck == SenderCheck.FORGED -> "failed. The mail server could not confirm this email came from ${fromDom.ifBlank { "the sender it names" }}"
             senderCheck == SenderCheck.VERIFIED && findings.isNotEmpty() -> "a check passed for $fromDom, but other details need review"
             senderCheck == SenderCheck.VERIFIED && openSender -> "a check passed for $fromDom, a mailbox service anyone can use"
-            vouched -> "an aligned check passed for $fromDom, a sender Vigil knows"
+            vouched -> "an aligned check passed for $fromDom, a sender ShieldLark knows"
             senderClean -> "an aligned check passed for $fromDom"
             unproven -> "could not confirm. Nothing here shows that this email really came from $fromDom"
             else -> ""
         }
 
         // Attachments
-        attachments.filter { a -> DANGEROUS.any { a.lowercase(Locale.ROOT).endsWith(it) } }
-            .forEach { findings += "Risky attachment type: $it" }
+        // An archive extension alone tells us nothing about its contents.
+        val archives = attachments.filter { a -> ARCHIVES.any { MailAttachments.clean(a).endsWith(it, true) } }
+        val archivePassword = archives.isNotEmpty() && ARCHIVE_PASSWORD.containsMatchIn(plainOf(body))
+        attachments.filter { MailAttachments.riskyName(it) || (archivePassword && it in archives) }
+            .forEach { findings += "Risky attachment type: ${MailAttachments.clean(it).takeLast(256)}" }
 
         // =====================================================================
         // STAGE 4: LINK ANALYSIS
         // =====================================================================
         val links = LinkedHashMap<String, UrlVerdict>()
         val detours = ArrayList<String>()
+        val senderSite = UrlFeaturizer.linkSite(fromDom)
         for ((href, textIn) in written) {
             if (!href.startsWith("http", true)) continue
             if (links.size >= MAX_LINKS) break
@@ -598,7 +641,7 @@ object EmailScanner {
             links[href] = v
             val shown = ScamAnalyzer.extractUrls(textIn).firstOrNull()?.let { UrlFeaturizer.parse(UrlRedirects.canonical(it)).host } ?: continue
             val opens = UrlRedirects.expand(href).addresses.first().host.orEmpty()
-            when (LinkText.judge(shown, opens, href, v.safe, senderClean, vouched, fromReg)) {
+            when (LinkText.judge(shown, opens, href, v.safe, senderClean, vouched, senderSite)) {
                 LinkText.Verdict.SAME -> Unit
                 LinkText.Verdict.DETOUR -> detours += "A link shows $shown but opens $opens first"
                 LinkText.Verdict.MISMATCH -> findings += "Link text shows $shown but actually goes to ${v.host.takeIf { it != shown } ?: opens}"
@@ -632,8 +675,8 @@ object EmailScanner {
         if (fromReg in FREEMAIL && nameWords.any { it in ROLE_WORDS } && findings.none { it.startsWith("Display name says") }) {
             weak += "The name says \"$fromName\" but it was sent from a free mailbox (@$fromDom), not a company address"
         }
-        if (attachments.any { a -> ARCHIVES.any { a.lowercase(Locale.ROOT).endsWith(it) } } && ARCHIVE_PASSWORD.containsMatchIn(plainOf(body))) {
-            weak += "Locked archive with its password in the email: that keeps virus scanners from looking inside"
+        if (archivePassword) {
+            weak += "Archive attached and a password mentioned. Encrypted contents may be unreadable."
         }
         // An empty email from a random free mailbox with an "order" in a picture or a PDF: the phone number to call is in the picture,
         // where a text check does not see it.
@@ -642,7 +685,7 @@ object EmailScanner {
             weak += "An order or invoice from a free mailbox whose address does not fit the sender's name"
             weak += "The email is empty and everything is in the attachment"
         }
-        if (attachments.any { it.lowercase(Locale.ROOT).endsWith(".ics") } && !vouched) weak += "Calendar invitation from a sender Vigil does not know"
+        if (attachments.any { it.lowercase(Locale.ROOT).endsWith(".ics") } && !vouched) weak += "Calendar invitation from a sender ShieldLark does not know"
         plainOf("$subject. $body").let { t ->
             GENERIC_GREETING.find(t.take(400))?.let { weak += "Generic greeting (\"${it.value.trim()}\") instead of your name" }
             CHANNEL_SHIFT.find(t)?.let { weak += "Asks you to move the conversation to ${it.groupValues[1].replaceFirstChar { c -> c.uppercase() }}, away from email" }
@@ -664,14 +707,14 @@ object EmailScanner {
         // A raw number instead of a name, or a name made to look like another one, is no slip among many good links.
         fun trick(v: UrlVerdict) = v.severity >= Severity.MEDIUM && v.reasons.any { r -> TRICK.containsMatchIn(r) }
         val few = links.size >= 6 && doubted.size * 3 < links.size
-        val own = { v: UrlVerdict -> v.hosts.all { UrlFeaturizer.registeredDomain(it) == fromReg } }
+        val own = { v: UrlVerdict -> senderSite.isNotEmpty() && v.hosts.all { UrlFeaturizer.linkSite(it) == senderSite } }
         val badLinks = when {
             youngSender != null || senderCheck != SenderCheck.VERIFIED || identity.isNotEmpty() -> doubted
             senderClean -> doubted.filter { v -> listed(v) || !own(v) && (trick(v) || !few || v.severity >= Severity.HIGH && EmailIdentity.lure(subject, plainText)) }
             // An unusual ending (.work, .shop) is no crime for a site that writes about nothing alarming.
             else -> doubted.filter { v -> listed(v) || !own(v) || EmailIdentity.lure(subject, plainText) }
         }
-        (doubted - badLinks.toSet()).forEach { findings += "Has a link Vigil does not know (${it.displayHost})" }
+        (doubted - badLinks.toSet()).forEach { findings += "Has a link ShieldLark does not know (${it.displayHost})" }
         badLinks.forEach { findings += "Risky link ${it.displayHost}: ${it.reasons.first()}" }
 
         // =====================================================================
@@ -701,9 +744,12 @@ object EmailScanner {
             structuralFlags = structuralFindings,
             tierFloor = if (familiar) UrlFeaturizer.ReputationTier.KNOWN else null,
             senderName = fromName,
+            currentMessage = "$subject\n$visibleBody".trim(),
+            confirmedPlainMail = senderClean && html == null && attachments.isEmpty() &&
+                links.isEmpty() && identity.isEmpty() && youngSender == null && bodyIn.length == body.length,
         )
         // What it asks to be sent, held against everything known about the sender. Not for a sender that is proven and known.
-        val gaps = if (vouched || senderClean && established || isTrusted && senderCheck != SenderCheck.FORGED) Mismatch.Found(emptyList(), emptyList()) else Mismatch.look(subject, if (MailBody.looksHtml(body)) MailBody.text(body) else body, links.filter { it.key !in mentioned }.values.toList(), fromName, fromDom, fromReg,
+        val gaps = if (vouched || senderClean && established || isTrusted && senderCheck != SenderCheck.FORGED) Mismatch.Found(emptyList(), emptyList()) else Mismatch.look(subject, visibleBody, links.filter { it.key !in mentioned }.values.toList(), fromName, fromDom, fromReg,
             { it in FREEMAIL }, rtAddr, senderCheck, age, trail, mailbox)
         val read = app.vigil.security.ml.MessageModel.score(ctx, "Subject: $subject\n$plain")
         // Asking for something is not a sign by itself. When the mail server confirmed the sender, everything about it fits and it does
@@ -711,10 +757,25 @@ object EmailScanner {
         val quiet = senderCheck == SenderCheck.VERIFIED && gaps.gaps.isEmpty() && structuralFindings.isEmpty() && read != null && read < 0.5f && words.urls.none { it.severity >= Severity.MEDIUM }
         val calm = if (!quiet || words.proofs.none { it.id in Mismatch.REQUESTS }) words else words.proofs.filter { it.id !in Mismatch.REQUESTS && !it.id.startsWith("sign-") }.let { left ->
             if (left.any { it.strong }) words else words.copy(proofs = left, evidence = left.map { it.text }, proofIds = left.map { it.id }, overridesSender = false, score = minOf(words.score, if (left.isEmpty()) 0.3f else 0.55f), severity = minOf(words.severity, if (left.isEmpty()) Severity.LOW else Severity.MEDIUM)) }
-        val tv = Mismatch.proof(gaps, read)?.let { p ->
+        val assessed = Mismatch.proof(gaps, read)?.let { p ->
             calm.copy(proofs = calm.proofs + p, evidence = calm.evidence + p.text, proofIds = calm.proofIds + p.id,
                 score = if (p.strong) maxOf(calm.score, 0.85f) else maxOf(calm.score, 0.5f), severity = if (p.strong) maxOf(calm.severity, Severity.HIGH) else maxOf(calm.severity, Severity.MEDIUM), confidence = if (p.strong) maxOf(calm.confidence, 0.85f) else calm.confidence)
         } ?: calm
+        val business = BusinessMail.proof(subject, visibleBody, fromName,
+            replyChanged = findings.any { it.startsWith("Replies go to") },
+            familiar = vouched || (senderClean && established))
+        val action = MailAction.check(subject, visibleBody, links.filterKeys { it !in mentioned },
+            written, alignedDestination, senderSite)
+        // Use current, explicit requests even when the sending domain is authentic.
+        // Keep unrelated technical evidence. A single request cannot corroborate itself.
+        val demand = business ?: action?.takeIf { it.strong }
+        val tv = if (demand == null) assessed else {
+            val unique = listOf(demand) + assessed.proofs.filterNot { it.id == demand.id }
+            assessed.copy(proofs = unique, evidence = unique.map { it.text }.distinct(),
+                proofIds = (assessed.proofIds + demand.id).distinct(), overridesSender = true,
+                score = maxOf(assessed.score, 0.80f), severity = maxOf(assessed.severity, Severity.HIGH),
+                confidence = maxOf(assessed.confidence, 0.85f))
+        }
         tv.patterns.forEach { findings += it.label }
 
         var score = tv.score
@@ -797,12 +858,18 @@ object EmailScanner {
         val markedSafe = structuralFindings.isEmpty() && Feedback.override(from, "$subject. $plain") == 0
         // Trusted payees: a full email (connected mailbox, opened email, pasted email) with a known "From".
         if (ctx != null && from.isNotBlank())
-            PaymentGuard.screen(ctx, "Email", from, "$subject\n$plain", senderIsSavedContact = false, userSaid = Feedback.override(from, "$subject. $plain"))
+            PaymentGuard.screen(ctx, "Email", from, "$subject\n$plain", senderIsSavedContact = false, userSaid = Feedback.override(from, "$subject. $plain"), scope = AlertDedup.mailbox(mailbox, arrived.toString()))
         if (markedSafe && tv.proofIds.isEmpty() && badLinks.none { it.severity >= Severity.HIGH }) { score = minOf(score, 0.2f); verdictStage = "marked-safe" }
 
         val technical = identity.any { it.strong } || structuralFindings.any { it.startsWith("Link text shows") || (it.startsWith("Sender domain") && "misspelling" in it) } ||
             badLinks.any { it.severity >= Severity.HIGH }
-        val directRequest = tv.severity >= Severity.HIGH && tv.proofIds.any { it in EmailAlertPolicy.directProofs }
+        // A file-sharing service can host both legitimate sign-ins and scams.
+        // The reader's tone score and the fact it saw a shared link describe
+        // the same request. A technical finding or a specific demand still counts.
+        val sharedOnly = links.isNotEmpty() && links.values.all {
+            it.safe && it.hosts.isNotEmpty() && it.hosts.all(UrlFeaturizer::sharedHost)
+        } && tv.proofs.all { it.id == ScamAnalyzer.WORDING || it.id.startsWith("sign-") }
+        val directRequest = !sharedOnly && tv.severity >= Severity.HIGH && tv.proofIds.any { it in EmailAlertPolicy.directProofs }
         val corroborated = tv.proofIds.any { it in EmailAlertPolicy.directProofs } &&
             structuralFindings.any { it.startsWith("DMARC") || it.startsWith("Display name says") || it.startsWith("Replies go to") }
         if (combinedRisk) score = maxOf(score, 0.75f)
@@ -844,9 +911,27 @@ object EmailScanner {
             score = 0.55f
             verdictStage = "email-review-only"
         }
-        val visibleBody = if (MailBody.looksHtml(body)) MailBody.text(body) else body
         val extended = LongMail.request(visibleBody)
-        val request = SenderVerification.sensitive(subject, visibleBody).ifEmpty { extended?.reason.orEmpty() }
+        val request = SenderVerification.sensitive(subject, visibleBody).ifEmpty {
+            business?.text ?: extended?.reason ?: action?.takeIf { it.strong || !markedSafe }?.text.orEmpty()
+        }
+        // A missing sender in a preview cannot establish that its ordinary external
+        // reference is a mismatch. Still consult the original mail when available.
+        if (verdictStage == TONE && score < 0.7f && request.isEmpty() && fromAddr.isBlank() &&
+            senderCheck == SenderCheck.UNCHECKED && gaps.gaps.size == 1 && gaps.asks.isEmpty() &&
+            structuralFindings.isEmpty() && identity.isEmpty() && weak.isEmpty() && !combinedRisk &&
+            attachments.isEmpty() && !tv.unread && tv.proofs.all { it.id == ScamAnalyzer.WORDING || it.id.startsWith("sign-") } &&
+            MailIntent.referenceOnly("$subject\n$visibleBody", links.values) && !InjectionScreen.hit("$subject\n$body")) {
+            score = minOf(score, 0.45f)
+            verdictStage = REFERENCE
+        }
+        // A supplied destination tied to a sensitive action warrants a quiet review
+        // even when the sender's address was not included in a preview.
+        if (app.vigil.security.ml.DirectedRequest.ACCESS in tv.proofIds && score < 0.5f &&
+            !markedSafe && !vouched && !settled && !senderClean) {
+            score = 0.55f
+            verdictStage = "email-review-only"
+        }
         if (request.isNotEmpty()) {
             findings += request
             if (score < 0.5f) {
@@ -873,6 +958,23 @@ object EmailScanner {
             verdictStage = app.vigil.security.ml.PromotionContext.STAGE
             score = minOf(score, 0.24f)
         } else if (verdictStage == app.vigil.security.ml.PromotionContext.STAGE) verdictStage = "email-review"
+        // Paired pressure signals warrant local review even with optional AI turned off.
+        // They cannot make a phishing alert or override a routine message or user feedback.
+        val pressure = if (!markedSafe && !promotion && !registration && !vouched && !settled)
+            app.vigil.security.ai.VigilAutoReview.mailReview(visibleBody) else emptyList()
+        if (pressure.isNotEmpty() && score < 0.5f) {
+            score = 0.5f
+            verdictStage = "email-review-only"
+        }
+        if (score >= 0.7f && !senderClean && senderCheck != SenderCheck.FORGED &&
+            identity.isEmpty() && attachments.isEmpty() && extraFindings.isEmpty() && youngSender == null &&
+            structuralFindings.all { it.startsWith("Risky link") } && weak.isEmpty() && !tv.unread &&
+            !combinedRisk && !weakProof && !corroborated && request.isEmpty() && pressure.isEmpty() &&
+            !InjectionScreen.hit("$subject\n$body") &&
+            EmailAlertPolicy.routineReference("$subject\n$visibleBody", links.values, tv.proofs)) {
+            score = 0.65f
+            verdictStage = "email-review-only"
+        }
         val sev = when {
             score >= 0.9f -> Severity.CRITICAL
             score >= 0.7f -> Severity.HIGH
@@ -882,15 +984,44 @@ object EmailScanner {
         }
 
         val look = !registration && words.lookTwice && !vouched && !settled
-        val summary = if (registration) RegistrationAdvice.ACTION else if (promotion) app.vigil.security.ml.PromotionContext.SUMMARY else when (sev) {
-            Severity.CRITICAL -> "Phishing -- do not click or reply"
-            Severity.HIGH -> "Likely phishing"
-            Severity.MEDIUM -> if (confidence < 0.5f) "Suspicious (low confidence) -- verify out-of-band" else "Suspicious -- verify out-of-band"
+        // Style never feeds scoring, sender reputation or the decision to warn.
+        val discussion = sev == Severity.INFO && !look && !words.unread && !unproven && !markedSafe &&
+            !registration && !promotion && senderCheck != SenderCheck.FORGED && request.isEmpty() &&
+            !directRequest && !combinedRisk && pressure.isEmpty() && evidence.isEmpty() && findings.isEmpty() &&
+            identity.isEmpty() && gaps.gaps.isEmpty() && links.isEmpty() && attachments.isEmpty() &&
+            extraFindings.isEmpty() && html == null && bodyIn.length == body.length &&
+            app.vigil.security.ml.MailContextModel.discussionStyle(ctx, "$subject\n$visibleBody") &&
+            !InjectionScreen.hit("$from\n$subject\n$body")
+        if (discussion) verdictStage = "routine-discussion"
+        // Report the failed check precisely. Preserve every risk score and independent danger signal.
+        val authenticationOnly = senderCheck == SenderCheck.FORGED && !technical && !directRequest &&
+            !combinedRisk && !corroborated && request.isEmpty() && badLinks.isEmpty() &&
+            tv.proofs.none { it.strong } && structuralFindings.all { f ->
+                f.startsWith("Sender check failed") || f.startsWith("SPF") || f.startsWith("DKIM") || f.startsWith("DMARC")
+            }
+        // Select the most actionable observation. Never infer a confirmed scam from a risk score.
+        val basis = when {
+            authenticationOnly -> WarningBasis.AUTH
+            badLinks.isNotEmpty() -> app.vigil.security.proof.Proofs.linkBasis(badLinks)
+            findings.any { it.startsWith("Risky attachment type:") || it.startsWith("Locked archive with") } -> WarningBasis.FILE
+            request.isNotBlank() || directRequest -> WarningBasis.REQUEST
+            senderCheck == SenderCheck.FORGED -> WarningBasis.AUTH
+            else -> WarningBasis.MAIL
+        }
+        val summary = if (authenticationOnly) "Sender verification failed. Do not click or reply until you verify independently."
+            else if (registration) RegistrationAdvice.ACTION else if (promotion) app.vigil.security.ml.PromotionContext.SUMMARY else when (sev) {
+            Severity.CRITICAL, Severity.HIGH -> basis.label
+            Severity.MEDIUM -> when {
+                senderCheck == SenderCheck.FORGED -> "Sender verification failed. Verify separately."
+                request.isNotEmpty() -> "Verify this request independently."
+                else -> GENERAL_REVIEW
+            }
             Severity.LOW, Severity.INFO -> when {
                 // How it reads is no proof. It is no reason to call the email fine either.
                 look -> LOOK_TWICE
                 words.unread -> UNREAD
                 unproven -> UNPROVEN
+                discussion -> "Reads like a routine discussion."
                 sev == Severity.LOW -> "Minor red flags"
                 else -> "No phishing indicators"
             }
@@ -898,25 +1029,34 @@ object EmailScanner {
 
         val previous = if (ctx != null && !openSender && fromSite.isNotBlank()) FamiliarSenders.known(ctx,fromSite) else null
         // A confirmed sender whose email raised nothing becomes familiar over time (see FamiliarSenders).
-        if (senderClean && sev < Severity.MEDIUM) FamiliarSenders.note(ctx, fromSite)
+        if (senderClean && attachments.isEmpty() && sev < Severity.MEDIUM) FamiliarSenders.note(ctx, fromSite)
 
         // Text aimed at an AI checker, looked for in everything the sender wrote (name, subject, body). It does not change
         // the rating: it decides whether an AI opinion about this email is worth anything (see confirm and aiLook).
         val aiTargeting = InjectionScreen.scan("$from\n$subject\n$body")
 
+        // No optional model or network is needed. Keep these explanations out of the risk score.
+        val tactics = if (sev >= Severity.MEDIUM && request.isNotEmpty())
+            (app.vigil.security.ai.VigilAutoReview.paymentSigns(visibleBody) + pressure).distinct() else pressure
         return EmailReport(
             subject, from, replyTo, sev, score,
             findings.distinct(), links.values.toList(), attachments,
             plain.take(400), summary,
-            confidence, senderTier.name, verdictStage, evidence + listOf(request).filter(String::isNotEmpty), senderCheck.name,
+            confidence, senderTier.name, verdictStage, (evidence + listOf(request).filter(String::isNotEmpty) + tactics).distinct(), senderCheck.name,
             if (senderClean && !vouched && established) "$senderNote, a domain registered ${age!! / 365} years ago" else senderNote,
-            aiTargeting, vouched && structuralFindings.isEmpty() && request.isEmpty(), age,
-            MailSource("$subject.\n$plain".take(20_000), tv.proofs, structuralFindings.toSet() + badLinks.filter { it.severity >= Severity.HIGH }.map { "Link goes to a dangerous site (${it.displayHost})" },
+            aiTargeting, vouched && structuralFindings.isEmpty() && request.isEmpty() && sev < Severity.MEDIUM, age,
+            MailSource("$subject.\n$plain".take(20_000),
+                if (action != null && !action.strong && action.text == request) tv.proofs + action else tv.proofs,
+                structuralFindings.toSet() + badLinks.filter { it.severity >= Severity.HIGH }.map { "Link goes to a dangerous site (${it.displayHost})" },
                 identity.any { it.strong }, fromReg.takeIf { it.isNotBlank() && !openSender }, senderTier != UrlFeaturizer.ReputationTier.UNKNOWN || familiar, mailbox,
                 written = visibleBody.trim().take(40_000), requestPassage = extended?.passage.orEmpty(), trail = trail, gaps = gaps.gaps, familiar = previous, buttons = written.take(MAX_LINKS)),
-            request = request,
+            request = request, basis = basis, intent = tv.intent,
+            government = government, domainLookups = results.mapValues { it.value.days },
+            domainReports = reports.toList(), community = community, publicContext = publicContext, comparison = comparison,
             riskySites = badLinks.map { it.host }, lookTwice = look && !promotion && sev < Severity.MEDIUM,
-        )
+            mailFormat = app.vigil.security.email.memory.EverydayMail.format(subject, visibleBody,
+                app.vigil.security.ml.CampaignFormat.describe(ctx, subject, visibleBody)),
+        ).let { SenderContext.applyReports(it, senderReports) }
     }
 
     /** True when [url] sits inside quotation marks in [text]: the email is repeating someone else's words. */
@@ -931,9 +1071,9 @@ object EmailScanner {
         return false
     }
 
-    private const val LOOK_TWICE = "Look twice: it reads very much like known scams, but Vigil could not prove it. Check with the sender another way"
-    private const val UNREAD = "This email is too long for Vigil to read all of it. No warning signs in the parts it read"
-    private const val UNPROVEN = "No warning signs, but Vigil could not confirm who sent it"
+    private const val LOOK_TWICE = "Look twice: it reads very much like known scams, but ShieldLark could not prove it. Check with the sender another way"
+    private const val UNREAD = "This email is too long for ShieldLark to read all of it. No warning signs in the parts it read"
+    private const val UNPROVEN = "No warning signs, but ShieldLark could not confirm who sent it"
 
     /** The words around [url]: its own line, up to the ends of the sentences before and after. */
     private fun around(text: String, url: String): String {
@@ -963,6 +1103,11 @@ object EmailScanner {
         if (replyReg in FREEMAIL) return fromReg !in FREEMAIL
         if (UrlFeaturizer.reputationTier(replyReg) != UrlFeaturizer.ReputationTier.UNKNOWN || replyDom in TRUSTED_EMAIL_DOMAINS) return false
         return replyDom.substringAfterLast('.') in UrlFeaturizer.BAD_TLDS
+    }
+
+    internal fun publicMailbox(domain: String): Boolean {
+        val reg = UrlFeaturizer.registeredDomain(domain)
+        return reg in FREEMAIL || reg in SHARED_SENDERS || UrlFeaturizer.sharedHost(domain)
     }
 
     private val FREEMAIL = setOf("gmail.com", "googlemail.com", "yahoo.com", "ymail.com", "rocketmail.com", "outlook.com", "hotmail.com",
@@ -1082,28 +1227,64 @@ object EmailScanner {
 
     private data class Parts(val text: String?, val html: String?, val attachments: List<String>)
 
-    private fun extractParts(ctype: String, cte: String, body: String, images: MailFileChecks.Images, depth: Int = 0): Parts {
-        if (depth > 12) return Parts(null,null,emptyList())
-        val lower = ctype.lowercase(Locale.ROOT)
+    private fun extractParts(ctype: String, cte: String, body: String, files: MailAttachments,
+                             disposition: String, depth: Int = 0): Parts {
+        if (depth > 12) {
+            files.partial = true
+            return Parts(null, null, emptyList())
+        }
+        val lower = ctype.substringBefore(';').trim().lowercase(Locale.ROOT)
+        val name = MailAttachments.filename(disposition, ctype)
+        val attached = disposition.startsWith("attachment", true) || name != null
+        if (!lower.startsWith("multipart/") && !lower.endsWith("pkcs7-signature") && lower != "application/pgp-signature") {
+            val image = lower.startsWith("image/")
+            val document = attached || !image && !lower.startsWith("text/")
+            if (image || document) {
+                val label = name ?: files.nextName(lower)
+                files.read(lower, cte, body, label)
+                // A named inline HTML/text part may also contain the visible message.
+                if (image || !lower.startsWith("text/") || disposition.startsWith("attachment", true))
+                    return Parts(null, null, listOf(label))
+            }
+        }
         if (lower.startsWith("multipart/")) {
-            val boundary = param(ctype, "boundary") ?: return Parts(body, null, emptyList())
-            var text: String? = null; var html: String? = null; val atts = ArrayList<String>()
-            for (part in body.split("--$boundary").drop(1)) {
-                if (part.trim().startsWith("--")) break
-                val (h, b) = splitHeaders(part.trimStart('\r','\n'))
-                val pct = h["content-type"] ?: "text/plain"
-                images.read(pct,h["content-transfer-encoding"].orEmpty(),b)
-                val disp = h["content-disposition"] ?: ""
-                val fname = param(disp, "filename") ?: param(pct, "name")
-                if (disp.startsWith("attachment", true) || (fname != null && !pct.startsWith("text/", true))) { fname?.let { atts += decodeHeader(it) }; continue }
-                if (pct.startsWith("image/",true)) continue
-                val sub = extractParts(pct, h["content-transfer-encoding"] ?: "", b, images, depth + 1)
-                text = text ?: sub.text; html = html ?: sub.html; atts += sub.attachments
+            val boundary = param(ctype, "boundary")?.takeIf { it.length in 1..70 }
+            if (boundary == null) {
+                files.partial = true
+                return Parts(body, null, emptyList())
+            }
+            var text: String? = null
+            var html: String? = null
+            val atts = ArrayList<String>()
+            // Iterate MIME delimiter lines. A boundary prefix in ordinary body
+            // text is not a part. Stop before allocating an unbounded list.
+            val delimiter = Regex("(?m)^--${Regex.escape(boundary)}(--)?[\\t ]*(?:\\n|$)")
+            var start = -1
+            var closed = false
+            fun readPart(end: Int): Boolean {
+                if (!files.permitPart()) return false
+                val (h, b) = splitHeaders(body.substring(start, end).removeSuffix("\n"))
+                val part = extractParts(h["content-type"] ?: "text/plain", h["content-transfer-encoding"].orEmpty(),
+                    b, files, h["content-disposition"].orEmpty(), depth + 1)
+                text = text ?: part.text
+                html = html ?: part.html
+                atts += part.attachments
+                return true
+            }
+            for (match in delimiter.findAll(body)) {
+                if (start >= 0 && !readPart(match.range.first)) return Parts(text, html, atts)
+                if (match.groups[1] != null) { closed = true; break }
+                start = match.range.last + 1
+            }
+            if (!closed || start < 0) {
+                files.partial = true
+                if (!closed && start >= 0) readPart(body.length)
             }
             return Parts(text, html, atts)
         }
+        if (!lower.startsWith("text/")) return Parts(null, null, emptyList())
         val decoded = decodeBody(cte, body, param(ctype, "charset") ?: "utf-8")
-        return if (lower.startsWith("text/html")) Parts(null, decoded, emptyList()) else Parts(decoded, null, emptyList())
+        return if (lower == "text/html") Parts(null, decoded, listOfNotNull(name)) else Parts(decoded, null, listOfNotNull(name))
     }
 
     fun addrOf(h: String): String = ADDR.find(h)?.groupValues?.get(1)?.trim() ?: h.trim().takeIf { "@" in it } ?: ""

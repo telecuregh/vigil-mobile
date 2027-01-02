@@ -49,9 +49,9 @@ internal object SafeFiles {
 
     /** A private copy to work on. The errors never carry the address of the file, which can hold its name. */
     fun take(ctx: Context, uri: Uri, into: File, n: Int, stopped: () -> Boolean): File {
-        if (!SafeSource.allowed(uri.scheme, uri.authority, ctx.packageName)) throw CannotUse("Vigil can't open a file from there. Save it to your phone first, then choose it again.")
+        if (!SafeSource.allowed(uri.scheme, uri.authority, ctx.packageName)) throw CannotUse("ShieldLark can't open a file from there. Save it to your phone first, then choose it again.")
         val file = File(into, "in$n")
-        val s = runCatching { ctx.contentResolver.openInputStream(uri) }.getOrNull() ?: throw CannotUse("Vigil could not open this file. Save it to your phone first, then choose it again.")
+        val s = runCatching { ctx.contentResolver.openInputStream(uri) }.getOrNull() ?: throw CannotUse("ShieldLark could not open this file. Save it to your phone first, then choose it again.")
         try {
             s.use { input -> file.outputStream().use { out ->
                 val buf = ByteArray(64 * 1024); var total = 0L; var max = MAX_PDF
@@ -65,8 +65,8 @@ internal object SafeFiles {
                 }
                 if (total == 0L) throw CannotUse("This file is empty.")
             } }
-        } catch (e: java.io.IOException) { throw CannotUse("Vigil could not copy this file. Your phone may be out of space, or the file may still be online only.") }
-        catch (e: SecurityException) { throw CannotUse("The app you shared from did not let Vigil open this file.") }
+        } catch (e: java.io.IOException) { throw CannotUse("ShieldLark could not copy this file. Your phone may be out of space, or the file may still be online only.") }
+        catch (e: SecurityException) { throw CannotUse("The app you shared from did not let ShieldLark open this file.") }
         return file
     }
 

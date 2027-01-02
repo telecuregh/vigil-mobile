@@ -13,7 +13,12 @@ internal object PublicationMail {
     // change, including query, destination path and nested destinations.
     internal fun direct(link: UrlVerdict): Boolean {
         if (!link.safe || link.host in UrlFeaturizer.SHORTENERS || UrlAnalyzer.isPrivateHost(link.host)) return false
-        return link.finalUrl == link.url || ("://" !in link.url && link.finalUrl == "http://${link.url}")
+        if (link.finalUrl == link.url) return true
+        if ("://" in link.url) return false
+        // Hostnames are case-insensitive. Keep path and query comparisons exact.
+        val name = link.url.substringBefore('/').substringBefore('?').substringBefore('#')
+        if (name.isEmpty() || !name.equals(link.host, ignoreCase = true)) return false
+        return link.finalUrl == "http://${link.host}${link.url.drop(name.length)}"
     }
 
     fun matches(text: String, urls: List<UrlVerdict>, proofs: List<Proof>): Boolean {

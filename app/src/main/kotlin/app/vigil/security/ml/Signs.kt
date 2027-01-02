@@ -16,7 +16,7 @@ internal object Signs {
         PUSH("sign-push", "Rushes you, or threatens that you will lose something"),
         WHO("sign-who", "Greets you without knowing your name"),
         ROLE("sign-who", "Signs as a department, not as a person or a company you can check"),
-        LINK("sign-link", "Its link goes to a site Vigil cannot connect with the sender"),
+        LINK("sign-link", "Its link goes to a site ShieldLark cannot connect with the sender"),
         NAME("sign-name", "Speaks for a company or an agency, and does not send you to its real site or number"),
         CLOAK("sign-cloak", "Hides characters inside its words, so that filters cannot read them"),
     }

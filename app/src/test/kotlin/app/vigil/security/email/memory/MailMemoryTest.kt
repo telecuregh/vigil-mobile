@@ -54,7 +54,7 @@ class MailMemoryTest {
 
     @Test fun whatIsAskedOfMail() {
         val K = MailQuestion.Kind.entries.associateBy { it.name }
-        assertEquals(K["SUMMARY"], q("Vigil, summarize my email today")?.kind)
+        assertEquals(K["SUMMARY"], q("ShieldLark, summarize my email today")?.kind)
         assertEquals(LocalDate.of(2026, 12, 24).atStartOfDay(zone).toInstant().toEpochMilli(), q("summarize my email today")!!.since)
         assertEquals(K["REPLIES"], q("which emails need a reply")?.kind ?: q("which of my emails need a reply")?.kind)
         assertEquals(K["COUNT"], q("how many unread emails do I have")?.kind)
@@ -123,7 +123,7 @@ class MailMemoryTest {
     }
 
     @Test fun ownPrompt() {
-        assertEquals(OwnPrompt.Command.Set("You are a pirate"), OwnPrompt.command("Vigil, set your prompt to: You are a pirate"))
+        assertEquals(OwnPrompt.Command.Set("You are a pirate"), OwnPrompt.command("ShieldLark, set your prompt to: You are a pirate"))
         assertEquals(OwnPrompt.Command.Add("Always answer in short sentences"), OwnPrompt.command("From now on, always answer in short sentences"))
         assertEquals(OwnPrompt.Command.Add("be funny"), OwnPrompt.command("add to your prompt: be funny"))
         assertEquals(OwnPrompt.Command.Show, OwnPrompt.command("show me your prompt")); assertEquals(OwnPrompt.Command.Clear, OwnPrompt.command("clear your prompt"))

@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal object Life {
     fun granted(ctx: Context, vararg permissions: String) = permissions.all { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }
 
-    fun planLine(f: Licensing.Feature) = "This is part of the Vigil ${f.plan.label} plan. This phone's plan does not include it."
+    fun planLine(f: Licensing.Feature) = "This is part of the ShieldLark ${f.plan.label} plan. This phone's plan does not include it."
     fun noPlan(f: Licensing.Feature) = Outcome.Cannot(planLine(f), "license")
 
     /** Facts behind a plan: without it, only that is said. */
@@ -36,7 +36,7 @@ internal object Life {
         if (off) { ctx -> closed(route) ?: run { set(ctx, false); Outcome.Done("It is off now.") } } else null)
 
     fun closed(route: String): Outcome? = if (TrustManager.restrictions.value?.canAccessSettings == false)
-        Outcome.NeedsYou("Vigil's settings are closed while someone other than the owner uses the phone. The owner can open them here.", route) else null
+        Outcome.NeedsYou("ShieldLark's settings are closed while someone other than the owner uses the phone. The owner can open them here.", route) else null
 
     /** Services, sensors and radios start on the main thread, as they do from their screens. */
     fun <T> onMain(block: () -> T): T = if (Looper.myLooper() == Looper.getMainLooper()) block() else runBlocking(Dispatchers.Main) { block() }
@@ -61,7 +61,7 @@ internal object Life {
     fun crashes(report: String): Crashes {
         val n = IntArray(3); var part = -1; var latest = ""
         report.lineSequence().forEach { line ->
-            when (line) { "== Crashes ==" -> part = 0; "== Why Android says Vigil stopped ==" -> part = 1; "== Errors Vigil recovered from ==" -> part = 2 }
+            when (line) { "== Crashes ==" -> part = 0; "== Why Android says ShieldLark stopped ==" -> part = 1; "== Errors ShieldLark recovered from ==" -> part = 2 }
             STAMP.find(line)?.let { if (part >= 0) { n[part]++; if (it.groupValues[1] > latest) latest = it.groupValues[1] } }
         }
         return Crashes(n[0], n[1], n[2], latest)

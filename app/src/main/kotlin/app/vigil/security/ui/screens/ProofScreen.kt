@@ -32,7 +32,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.vigil.security.core.EventKind
 import app.vigil.security.core.EventLog
-import app.vigil.security.core.Feedback
 import app.vigil.security.core.SecurityEvent
 import app.vigil.security.core.Severity
 import app.vigil.security.i18n.Icon
@@ -83,7 +82,7 @@ fun ProofScreen(onBack: () -> Unit) {
         val c = e?.let { ProofStore.read(ctx, it.id) ?: fromEvent(it) }
         withContext(Dispatchers.Main) { event = e; proof = c; ready = true }
     } }
-    Scaffold(topBar = { TopAppBar(title = { Text("Why Vigil warned you", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold) },
+    Scaffold(topBar = { TopAppBar(colors = app.vigil.security.ui.securityBarColors(), title = { Text("Why ShieldLark warned you", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") } }) }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val e = event; val c = proof
@@ -92,6 +91,7 @@ fun ProofScreen(onBack: () -> Unit) {
             else {
                 val review by app.vigil.security.core.UpdateReview.report.collectAsState()
                 review?.prior(e)?.let { row ->
+                    row.research?.let { DomainReviewNote(it) }
                     Text("Latest review · ${row.label}. Original warning below.",fontWeight=FontWeight.Bold)
                 }
                 Text(e.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -99,14 +99,14 @@ fun ProofScreen(onBack: () -> Unit) {
                 if (e.kind in MESSAGES && (app.vigil.security.screening.NoticePreview.placeholder(c.text) &&
                         (c.text.isNotBlank() || app.vigil.security.screening.NoticePreview.placeholder(e.detail)))) {
                     SectionCard("Message unavailable") {
-                        Text("Vigil saved a notification label, but no readable message. That label alone cannot establish a scam. Open the original conversation and ask Vigil to check the screen.")
+                        Text("ShieldLark saved a notification label, but no readable message. That label alone cannot establish a scam. Open the original conversation and ask ShieldLark to check the screen.")
                         c.clues.filterNot { app.vigil.security.screening.NoticePreview.placeholder(it.what) }.take(3).forEach { clue ->
                             Text(raw(clue.what))
                         }
                     }
                     Around(e)
                 } else {
-                    ProofView(c)
+                    ProofView(if (c.basis == null) c.copy(basis = e.basis) else c)
                     if (c.sure != Sure.NONE) QuickActions(e, c)
                     Around(e)
                     Answer(e, c, onBack)
@@ -132,19 +132,15 @@ private fun fromEvent(e: SecurityEvent): CaseFile {
 @Composable
 private fun Answer(e: SecurityEvent, c: CaseFile, done: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var said by remember(e.id) { mutableStateOf<Int?>(null) }
-    SectionCard("Was Vigil right?") {
+    SectionCard("Was ShieldLark right?") {
         if (e.kind in MESSAGES) {
-            if (said == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                fun say(v: Int) { said = v; scope.launch(Dispatchers.IO) { runCatching { Feedback.report(v, e.kind.name, e.source, c.text.ifBlank { e.detail }, e.score) } } }
-                Button({ say(1) }) { Text("Yes, a scam") }
-                OutlinedButton({ say(0) }) { Text("No, it is real") }
-            } else Text(if (said == 1) "Thank you. Vigil will catch messages like this one from now on." else "Thank you. Vigil will leave messages like this one alone, unless something can be proven against them.", modifier = Modifier.announced())
-            said?.let { app.vigil.security.ui.HelpVigilLearn(it, e.kind.name, c.text.ifBlank { e.detail }) }
+            app.vigil.security.ui.FeedbackActions(e, c.text.ifBlank { e.detail }, proof = true)
+        } else if ((e.kind == EventKind.LINK || e.kind == EventKind.CALL) && e.severity >= Severity.MEDIUM && app.vigil.security.core.EventLog.TAG_READ_ON_SCREEN !in e.tags) {
+            app.vigil.security.ui.CommunityReportButton(e.kind, e.source)
         }
         OutlinedButton({
             if (Licensing.has(Licensing.Feature.AI_ASSISTANT)) { SensorExcerpt.select(Proofs.told(c)); EventNav.request.value = "assistant" } else EventNav.request.value = "license"
-        }) { Text("Ask Vigil about this") }
+        }) { Text("Ask ShieldLark about this") }
         if (app.vigil.security.ui.looksLikePhone(e.source)) {
             var blocked by remember(e.id) { mutableStateOf(app.vigil.security.screening.NumberIntel.normalize(e.source) in app.vigil.security.screening.NumberIntel.blocklist()) }
             OutlinedButton({ if (blocked) app.vigil.security.screening.NumberIntel.unblock(e.source) else app.vigil.security.screening.NumberIntel.block(e.source); blocked = !blocked }) { Text(if (blocked) "Unblock this number" else "Block this number") }
@@ -165,7 +161,7 @@ private fun Around(e: SecurityEvent) {
     val others = remember(ids) { EventLog.events.value.filter { it.id in ids }.sortedBy { it.ts } }
     if (others.isEmpty()) return
     SectionCard("What else belongs to it") {
-        Text("Vigil connected these. Together they look like one attack.", style = MaterialTheme.typography.bodySmall)
+        Text("ShieldLark connected these. Together they look like one attack.", style = MaterialTheme.typography.bodySmall)
         others.takeLast(6).forEach { o -> Column(Modifier.padding(vertical = 4.dp)) {
             Text(o.title, fontWeight = FontWeight.SemiBold)
             Text(raw(listOf(o.source, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(o.ts))).filter { it.isNotBlank() }.joinToString(" · ")), style = MaterialTheme.typography.bodySmall) } }
@@ -176,22 +172,27 @@ private fun Around(e: SecurityEvent) {
 /** Everything in a proof file. Also used under a check the person asked for. */
 @Composable
 fun ProofView(c: CaseFile, showActionScore: Boolean = true) {
+    RiskCardView(c, showActionScore)
     if (c.verification.isNotEmpty()) SenderCenter(c.verification)
+    var expandedEvidence by remember(c) { mutableStateOf(false) }
+    TextButton({ expandedEvidence = !expandedEvidence }) {
+        Text(if (expandedEvidence) "Hide evidence" else "View message and evidence")
+    }
+    if (!expandedEvidence) return
     if (c.smsContext.isNotEmpty()) SectionCard("What this text asks") {
         c.smsContext.forEach { DetailRow(it, false) }
     }
-    RiskCardView(c, showActionScore)
     val tone = when (c.sure) { Sure.PROVEN -> Severity.CRITICAL.color(); Sure.STRONG -> Severity.HIGH.color(); Sure.POSSIBLE -> Severity.MEDIUM.color(); Sure.NONE -> Severity.INFO.color() }
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.width(6.dp).height(44.dp).background(tone, RoundedCornerShape(3.dp)))
             Column {
-                Text(when (c.sure) { Sure.PROVEN -> "Vigil can prove it"; Sure.STRONG -> "Strong signs of a scam"; Sure.POSSIBLE -> "Worth checking, not proven"; Sure.NONE -> "Nothing found against it" },
+                Text(when (c.sure) { Sure.PROVEN -> "High-risk evidence"; Sure.STRONG -> "Strong warning signs"; Sure.POSSIBLE -> "Needs verification"; Sure.NONE -> "No warning signs found" },
                     modifier = Modifier.asHeading().announced(c.sure >= Sure.STRONG), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(when (c.sure) {
-                    Sure.PROVEN -> "At least one sign can be checked and is not something honest senders do."
-                    Sure.STRONG -> "It asks for or says what scams do. Vigil can still be wrong, so look at the marked words."
-                    Sure.POSSIBLE -> "There is a reason to look twice. Real messages can look like this too."
+                    Sure.PROVEN -> "Review the evidence before you act. Confirm the request separately."
+                    Sure.STRONG -> "Review the specific warning signs before acting."
+                    Sure.POSSIBLE -> "This finding has more than one possible explanation."
                     Sure.NONE -> "That is not proof that it is safe."
                 }, style = MaterialTheme.typography.bodySmall)
             }
@@ -217,12 +218,12 @@ fun ProofView(c: CaseFile, showActionScore: Boolean = true) {
             }
         } }
         if (!short && !rest && c.text.length > FIRST) TextButton({ rest = true }) { Text("Show the rest of the message") }
-        if (marks.isNotEmpty()) Text("Colored words are what Vigil found. Tap them to see why. The numbers match the list below. Underlined words show how it works on you.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (marks.isNotEmpty()) Text("Colored words are what ShieldLark found. Tap them to see why. The numbers match the list below. Underlined words show how it works on you.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Only the words are shown. Links here do not open, and pictures are left out.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (Excerpt.cut(c.text, marks)) TextButton({ short = !short }) { Text(if (short) "Show the whole message" else "Show only the marked parts") }
     }
     if (c.steps.isNotEmpty()) Compared(c)
-    if (c.clues.isNotEmpty()) SectionCard("What Vigil found, and why it matters") {
+    if (c.clues.isNotEmpty()) SectionCard("What ShieldLark found, and why it matters") {
         c.numbered.forEachIndexed { i, k -> ClueRow("${i + 1}", k, c.text) }
     }
     if (c.tactics.isNotEmpty()) SectionCard("How it works on you") { c.tactics.forEach { ClueRow("", it, c.text) } }
@@ -234,7 +235,7 @@ fun ProofView(c: CaseFile, showActionScore: Boolean = true) {
     if (c.headers.isNotEmpty()) SectionCard("Sender and headers") { c.headers.forEach { DetailRow(it, false) } }
     if (c.good.isNotEmpty()) SectionCard("What speaks for it") { c.good.forEach { Bullet(it) } }
     if (c.note.isNotBlank()) Text(c.note, style = MaterialTheme.typography.bodySmall)
-    if ((c.check.isNotBlank() || c.way.isNotBlank()) && c.sure != Sure.NONE) SectionCard("How to be certain") {
+    if ((c.check.isNotBlank() || c.way.isNotBlank()) && c.sure != Sure.NONE) SectionCard("How to verify") {
         if (c.check.isNotBlank()) Text(c.check, style = MaterialTheme.typography.bodyMedium)
         if (c.way.isNotBlank()) Text(c.way, style = MaterialTheme.typography.bodyMedium)
     }
@@ -246,7 +247,7 @@ private fun Compared(c: CaseFile) = SectionCard("Compared with a genuine one") {
     val (off, fits, open) = remember(c) { Investigation.count(c) }
     Text(raw(tr("Does not fit") + ": $off · " + tr("Fits") + ": $fits · " + tr("Could not be checked") + ": $open"), fontWeight = FontWeight.SemiBold)
     if (c.about.isNotBlank()) {
-        Pair2(if (c.sure >= Sure.STRONG) "It poses as" else "What it is", tr(c.about))
+        Pair2("What it appears to be", tr(c.about))
         Investigation.real(c.about)?.let { k ->
             Text(k.real, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall); Text(k.never, style = MaterialTheme.typography.bodySmall) }
     }
@@ -345,17 +346,18 @@ fun MarkedPicture(b: Bitmap, boxes: List<app.vigil.security.lookat.LookLine>) {
 }
 
 @Composable
-internal fun SenderCenter(rows: List<Row>) = SectionCard("Sender Verification Center") {
+internal fun SenderCenter(rows: List<Row>) = SectionCard("Sender checks") {
     var expanded by remember(rows) { mutableStateOf(false) }
     rows.forEachIndexed { index, row ->
-        if (index < 4 || row.bad || expanded || row.label in setOf("Displayed name", "From address", "Received in",
-                "How they ask", "Stated reason", "Timing and pressure", "Requested link", "Domain authentication") || row.label.startsWith("Brand comparison")) {
-            if (index > 0) HorizontalDivider(Modifier.padding(vertical = 7.dp))
+        if (expanded || row.label in setOf("From address","How it fits your history","Known brand domain","Published sender domain","Threat reports","How this message compares","ShieldLark website reports","Public phishing report","U.S. government domain","Listed government contact","Published contact","Company domain","Customer reviews") ||
+            (row.bad && app.vigil.security.core.WarningBasis.entries.any { it.label == row.label }) ||
+            (row.bad && row.label in setOf("Domain authentication","Replies go to","Link destinations","Attachments","QR images","AI manipulation"))) {
+            if (expanded && index > 0) HorizontalDivider(Modifier.padding(vertical = 7.dp))
             val color = if (row.bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-            Text(raw(row.label), style = MaterialTheme.typography.labelMedium, color = color)
-            Text(raw((if (row.bad) "Review · " else "") + row.value), fontWeight = FontWeight.SemiBold,
+            Text(tr(row.label), style = MaterialTheme.typography.labelMedium, color = color)
+            Text(raw((if (row.bad) tr("Review") + " · " else "") + if (row.label in setOf("How this message compares","Published contact","Company domain","Customer reviews")) tr(row.value) else row.value), fontWeight = FontWeight.SemiBold,
                 color = if (row.bad) color else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
-            if (row.note.isNotBlank()) Text(raw(row.note), style = MaterialTheme.typography.bodySmall)
+            if (row.note.isNotBlank()) Text(raw(if (row.label in setOf("Threat reports","Published sender domain","Known brand domain","ShieldLark website reports","Domain registration","Public phishing report","Customer reviews","U.S. government domain","Listed government contact") || app.vigil.security.core.WarningBasis.entries.any { it.label == row.label }) tr(row.note) else row.note), style = MaterialTheme.typography.bodySmall)
         }
     }
     TextButton({ expanded = !expanded }) { Text(if (expanded) "Show fewer checks" else "View all sender checks") }

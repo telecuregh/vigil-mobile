@@ -44,7 +44,7 @@ class AdHostsTest {
     private fun decide(p: Boolean = false, a: Boolean = false, b: Boolean = false, t: Boolean = false, f: Boolean = false, ad: Boolean = false, mal: Boolean = true, ads: Boolean = true) =
         DnsRules.decide({ p }, { a }, { b }, { t }, { f }, { ad }, mal, ads)
 
-    @Test fun `the person's rules come before Vigil's and parental before all`() {
+    @Test fun `the person's rules come before ShieldLark's and parental before all`() {
         assertEquals(BlockReason.PARENTAL, decide(p = true, a = true))
         assertNull(decide(a = true, b = true, t = true, f = true, ad = true))
         assertEquals(BlockReason.PERSON, decide(b = true, mal = false, ads = false))

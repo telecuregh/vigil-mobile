@@ -105,9 +105,9 @@ fun CellGuardScreen() {
                 Switch(checked = on, onCheckedChange = null)
             }
             msg?.let { Text(it, modifier = Modifier.announced(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            if (on && !app.vigil.security.edition.Edition.FULL) Text("After the phone restarts, open Vigil once to start watching again.", style = MaterialTheme.typography.bodySmall)
+            if (on && !app.vigil.security.edition.Edition.FULL) Text("After the phone restarts, open ShieldLark once to start watching again.", style = MaterialTheme.typography.bodySmall)
             if (app.vigil.security.edition.Edition.FULL && on && !bgLocation) {
-                Text("To keep watching with the screen off and after a restart, set Vigil's location permission to \"Allow all the time\". Android treats tower IDs as location.",
+                Text("To keep watching with the screen off and after a restart, set ShieldLark's location permission to \"Allow all the time\". Android treats tower IDs as location.",
                     style = MaterialTheme.typography.bodySmall)
                 OutlinedButton({
                     runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -118,7 +118,7 @@ fun CellGuardScreen() {
         live?.let { l ->
             SectionCard("Right now") {
                 Text(listOfNotNull(l.gen, l.operator, l.plmn?.let { "($it)" }).joinToString(" "), fontWeight = FontWeight.SemiBold)
-                Text(listOfNotNull(l.cid?.let { "Tower $it" }, l.area?.let { "area $it" }, l.dbm?.let { "$it dBm" }, if (l.known) "seen before" else "new to Vigil").joinToString(" · "),
+                Text(listOfNotNull(l.cid?.let { "Tower $it" }, l.area?.let { "area $it" }, l.dbm?.let { "$it dBm" }, if (l.known) "seen before" else "new to ShieldLark").joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -140,7 +140,7 @@ fun CellGuardScreen() {
         SectionCard("What Cell Guard checks") {
             Bullet("A test network code (001 or 999) that no real carrier uses, but fake base stations built from lab kits do.")
             Bullet("A lasting drop to 2G outside a call while a usable 4G or 5G signal is there.")
-            Bullet("The same tower ID showing up far from where Vigil first saw it (towers don't move; a cloned one does).")
+            Bullet("The same tower ID showing up far from where ShieldLark first saw it (towers don't move; a cloned one does).")
             Bullet("A never-seen tower area while you stand still, or an unfamiliar tower far stronger than normal ones.")
             Text("Android doesn't let apps see whether a connection is encrypted or when the network asks for your phone's identity, so Cell Guard never claims to. Tower history stays on this phone, with locations rounded to about 1 km.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

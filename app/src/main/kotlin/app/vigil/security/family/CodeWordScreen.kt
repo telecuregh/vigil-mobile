@@ -51,7 +51,7 @@ fun CodeWordScreen(onBack: () -> Unit) {
         while (c is ContextWrapper && c !is FragmentActivity) c = c.baseContext
         (c as? FragmentActivity)?.let { ParentalRecovery.confirmScreenLock(it, "Change the family code word", onOk = { refused = ""; editing = true }, onFail = { why -> refused = why }) }
     }
-    Scaffold(topBar = { TopAppBar(title = { Text("Family code word", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold) },
+    Scaffold(topBar = { TopAppBar(colors = app.vigil.security.ui.securityBarColors(), title = { Text("Family code word", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") } }) }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("A voice can be copied. A word only your family knows cannot. When a call sounds like someone you love and asks for money or a code, ask for the word.")
@@ -64,7 +64,7 @@ fun CodeWordScreen(onBack: () -> Unit) {
                     save = { word, hint -> val ok = withContext(Dispatchers.Default) { CodeWord.set(ctx, word, hint) }; load(); if (ok) editing = false; ok },
                     remove = { scope.launch { withContext(Dispatchers.IO) { CodeWord.remove(ctx) }; load(); editing = false } }) }
             }
-            Text("Vigil keeps a scrambled form of the word, sealed on this phone. It cannot show you the word again, and it never gives it to the assistant or anyone else. Tell your family the word in person.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("ShieldLark keeps a scrambled form of the word, sealed on this phone. It cannot show you the word again, and it never gives it to the assistant or anyone else. Tell your family the word in person.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

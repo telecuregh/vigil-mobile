@@ -21,8 +21,12 @@ class SpanishScamTest {
             fun m(name: String) = LinearModel.fromBytes(File("src/main/assets/models/$name").readBytes())
             Models.loadForTest(m("scam_text.vgm"), m("url_phish.vgm"), m("scam_text_es.vgm"))
         }
-        private val ROWS = File("../ml/data/spanish_messages.tsv").readLines().filter { it.isNotBlank() }
-            .map { l -> l.split('\t', limit = 4).let { Row(it[0], it[1] == "scam", it[2], it[3]) } }
+        private val ROWS: List<Row> by lazy {
+            val corpus = File("../ml/data/spanish_messages.tsv")
+            org.junit.Assume.assumeTrue("Spanish evaluation corpus is outside the mobile checkout", corpus.exists())
+            corpus.readLines().filter { it.isNotBlank() }
+                .map { l -> l.split('\t', limit = 4).let { Row(it[0], it[1] == "scam", it[2], it[3]) } }
+        }
     }
 
     private fun alerted(v: TextVerdict) = v.severity >= Severity.HIGH && v.confidence >= 0.7f && v.evidence.isNotEmpty()
@@ -47,6 +51,37 @@ class SpanishScamTest {
             val plain = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
             for (x in listOf(t, plain, plain.uppercase())) assertTrue(x, alerted(ScamAnalyzer.analyze(null, x)))
         }
+    }
+
+    @Test fun spanishRequestsCarryTheirOwnEvidence() {
+        val direct = listOf(
+            "Es urgente, por favor mándame 450 pesos por Zelle hoy mismo, no le digas a nadie." to "es-transfer",
+            "Para completar el trámite, envíame una foto de ambos lados de su tarjeta." to "es-disclosure"
+        )
+        for ((text, id) in direct) {
+            val verdict = ScamAnalyzer.analyze(null, text)
+            assertTrue(id in verdict.proofIds)
+            assertTrue(alerted(verdict))
+        }
+        val conditional = ScamAnalyzer.analyze(null,
+            "Hay una compra pendiente. Si usted no hizo el pago, envíeme los datos de su tarjeta.")
+        assertTrue("bankinfo" in conditional.proofIds)
+        assertTrue(alerted(conditional))
+        val review = ScamAnalyzer.analyze(null, "Para recibir los documentos mándame 800 pesos por transferencia a mi cuenta hoy.")
+        assertTrue("es-request" in review.proofIds)
+        assertEquals(Severity.MEDIUM, review.severity)
+    }
+
+    @Test fun spanishWarningsAndCompletedPaymentsStayQuiet() {
+        for (text in listOf(
+            "No me mandes el código. Entra solamente por tu aplicación.",
+            "El banco no pide códigos por mensaje. No envíe los datos de su tarjeta.",
+            "Nunca debes enviar los datos de tu tarjeta para cancelar un cargo.",
+            "No pague 300 pesos por transferencia hoy, su saldo está al corriente.",
+            "Su transferencia de 500 pesos se realizó hoy. Guarde este comprobante.",
+            "El costo de la compra de hoy fue de 400 pesos y ya quedó aplicado.",
+            "Necesito que me mandes la clave del wifi por favor."
+        )) assertTrue(ScamAnalyzer.analyze(null, text).severity < Severity.MEDIUM)
     }
 
     @Test fun askingForTheWifiPasswordIsNotCodeTheft() {

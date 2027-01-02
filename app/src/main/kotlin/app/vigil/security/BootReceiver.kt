@@ -14,7 +14,7 @@ class BootReceiver : BroadcastReceiver() {
                 app.vigil.security.core.UpdateReview.schedule(context.applicationContext)
             // Vigil was just updated: the downloaded file isn't needed any more.
             runCatching { app.vigil.security.update.UpdateManager.clearPending(context) }
-            runCatching { app.vigil.security.core.Notifier.alert(context, "Vigil is up to date", "Vigil updated to version ${BuildConfig.VERSION_NAME}. Tap to open it.", app.vigil.security.core.Severity.LOW) }
+            runCatching { app.vigil.security.core.Notifier.alert(context, "ShieldLark is up to date", "ShieldLark updated to version ${BuildConfig.VERSION_NAME}. Tap to open it.", app.vigil.security.core.Severity.LOW) }
         }
         UpdateScheduler.ensureScheduled(context)
         app.vigil.security.enterprise.EnterpriseClient.scheduleLicenseValidation(context)

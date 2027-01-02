@@ -1,5 +1,6 @@
 package app.vigil.security.voice
 
+import app.vigil.security.identity.PrivacyActivity
 import android.Manifest
 import android.app.ActivityManager
 import android.app.KeyguardManager
@@ -59,12 +60,9 @@ import java.util.Date
 
 object BackgroundPrefs {
     private fun p(ctx: Context) = ctx.getSharedPreferences("vigil_voice", Context.MODE_PRIVATE)
-    /**
-     * Off until the person turns it on, also on a phone that was never asked by an older version. Only the owner's own build starts with
-     * it on. What was chosen, on or off, is never cleared; Stop in the notification counts as choosing off.
-     */
-    fun on(ctx: Context) = p(ctx).getBoolean("background", Creator.ownerBuild())
-    fun setOn(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("background", on).apply()
+    // Background recording requires a fresh opt-in after the change to single-turn voice.
+    fun on(ctx: Context) = p(ctx).getBoolean("wake_listening_opt_in", false)
+    fun setOn(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("wake_listening_opt_in", on).apply()
     /**
      * Vigil's own ear. The switch that went back to the phone's dictation is gone: that beeps every time it starts, has gaps, and was
      * offered as the cure for not being heard. A setting left from it is ignored.
@@ -79,11 +77,11 @@ object BackgroundPrefs {
     }
     fun forgetTaught(ctx: Context) = p(ctx).edit().remove("wake_taught").apply()
     /** "Hey Vigil" before every request, with no follow-ups. */
-    fun everyTime(ctx: Context) = p(ctx).getBoolean("wake_every_time", false)
+    fun everyTime(ctx: Context) = p(ctx).getBoolean("wake_each_request", true)
     /** A buzz when "Hey Vigil" was heard. Off: on a table it is a noise, and Vigil answers anyway. */
     fun buzz(ctx: Context) = p(ctx).getBoolean("wake_buzz", false)
     fun setBuzz(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("wake_buzz", on).apply()
-    fun setEveryTime(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("wake_every_time", on).apply()
+    fun setEveryTime(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("wake_each_request", on).apply()
 }
 
 /** What was asked aloud and needs the screen. Held in memory only, so no other app can put words here. */
@@ -114,16 +112,17 @@ object BackgroundListening {
     internal const val ONGOING = app.vigil.security.core.NoticeIds.LISTENING
     internal const val NEEDS_SCREEN = app.vigil.security.core.NoticeIds.NEEDS_SCREEN
     private const val RESUME = app.vigil.security.core.NoticeIds.LISTEN_RESUME
-    const val EARS_FAILED = "Vigil's hearing stopped twice on this phone, so it is off. Tap Try again in Settings, Background listening."
+    const val EARS_FAILED = "ShieldLark's hearing stopped twice on this phone, so it is off. Tap Try again in Settings, Background listening."
 
     /** Why this phone or this moment does not allow it, or null. */
     fun blocked(ctx: Context): String? = when {
-        !Licensing.has(Licensing.Feature.AI_ASSISTANT) -> "Talking with Vigil needs a plan that includes Ask Vigil."
+        PrivacyActivity.paused.value -> "Optional checks are paused in ShieldLark privacy activity."
+        !Licensing.has(Licensing.Feature.AI_ASSISTANT) -> "Talking with ShieldLark needs a plan that includes Ask ShieldLark."
         app.vigil.security.voice.neural.Ears.supported(ctx) -> micOrNotice(ctx)
         // Never the phone's recognizer in their place: it beeps.
         app.vigil.security.voice.neural.Ears.fits() -> EARS_FAILED
         Build.VERSION.SDK_INT < 31 || !runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx) }.getOrDefault(false) ->
-            "This phone has no on-device speech recognition, so Vigil cannot listen in the background."
+            "This phone has no on-device speech recognition, so ShieldLark cannot listen in the background."
         else -> micOrNotice(ctx)
     }
 
@@ -136,7 +135,7 @@ object BackgroundListening {
 
     /** Android lets a microphone service start only while Vigil is on screen, so call this from a screen. */
     fun start(ctx: Context) {
-        if (!Edition.FULL) return
+        if (!Edition.FULL || (!BackgroundPrefs.on(ctx) && !VoicePrefs.keepTalking(ctx))) return
         if (running.value) {
             // There, but it had given up: without this a tap on "Tap to start" did nothing.
             if (problem.value.isNotEmpty() && blocked(ctx) == null) runCatching { ctx.startService(Intent(ctx, VigilListenService::class.java).setAction(VigilListenService.RESUME_LISTENING)) }
@@ -146,7 +145,7 @@ object BackgroundListening {
         if (why != null) { problem.value = why; return }
         problem.value = ""
         runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, VigilListenService::class.java).setAction(VigilListenService.START)) }
-            .onFailure { CrashReporter.recordCaught("BackgroundListening.start", it); problem.value = "Android did not allow listening to start. Open Vigil and try again." }
+            .onFailure { CrashReporter.recordCaught("BackgroundListening.start", it); problem.value = "Android did not allow listening to start. Open ShieldLark and try again." }
         NotificationManagerCompat.from(ctx).cancel(RESUME)
     }
 
@@ -154,7 +153,7 @@ object BackgroundListening {
         if (!BackgroundPrefs.on(ctx)) return
         if (!running.value) { start(ctx); return }
         runCatching { ctx.startService(Intent(ctx, VigilListenService::class.java).setAction(VigilListenService.RESTART_WAKE)) }
-            .onFailure { problem.value = "Could not restart listening. Reopen Vigil." }
+            .onFailure { problem.value = "Could not restart listening. Reopen ShieldLark." }
     }
 
     /** Lets go of the microphone for a moment, for training. */
@@ -173,7 +172,7 @@ object BackgroundListening {
     /** After a restart or update Android does not allow a microphone service to start, so this asks for one tap. */
     fun offerResume(ctx: Context) {
         if (!Edition.FULL || !BackgroundPrefs.on(ctx)) return
-        post(ctx, RESUME, tr("Background listening is off"), tr("Android stops it when the phone restarts or Vigil updates. Tap to resume."), null)
+        post(ctx, RESUME, tr("Background listening is off"), tr("Android stops it when the phone restarts or ShieldLark updates. Tap to resume."), null)
     }
 
     /** A silent notice that opens Vigil. It never carries the person's words. */
@@ -246,7 +245,7 @@ class VigilListenService : Service(), HandsFree {
 
     private fun retryAfterError() {
         val wait = restart.error()
-        if (wait == null) giveUp("Speech recognition keeps failing, so Vigil stopped listening. Tap Resume to try again.") else schedule(wait)
+        if (wait == null) giveUp("Speech recognition keeps failing, so ShieldLark stopped listening. Tap Resume to try again.") else schedule(wait)
     }
 
     private val recordings = object : AudioManager.AudioRecordingCallback() {
@@ -277,7 +276,7 @@ class VigilListenService : Service(), HandsFree {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            START -> begin()
+            START -> if (BackgroundPrefs.on(this) || VoicePrefs.keepTalking(this)) begin() else stopSelf()
             RESTART_WAKE -> if (!started) stopSelf() else if (VoiceRecovery.restartable(BackgroundPrefs.on(this),manualPause,conversing || VoiceTalk.screenBusy,
                 BackgroundListening.blocked(this)!=null)) {
                 paused=false
@@ -308,7 +307,7 @@ class VigilListenService : Service(), HandsFree {
         }.onFailure { CrashReporter.recordCaught("VigilListenService.begin", it) }.isSuccess
         if (!ok) {
             ForegroundStart.satisfy(this, BackgroundListening.ONGOING, ::notification)
-            BackgroundListening.problem.value = "Android did not allow listening to start. Open Vigil and try again."
+            BackgroundListening.problem.value = "Android did not allow listening to start. Open ShieldLark and try again."
             stopSelf()
             return
         }
@@ -418,17 +417,18 @@ class VigilListenService : Service(), HandsFree {
         waits = 0
         if (Build.VERSION.SDK_INT < 31) return
         runCatching { wake?.acquire(60_000L) }
+        PrivacyActivity.note(PrivacyActivity.Use.WAKE)
         if (BackgroundPrefs.ownEar(this)) {
             lateinit var own: app.vigil.security.voice.neural.WakeEar
             own = app.vigil.security.voice.neural.WakeEar(this,
-                onCalled = { handed -> main.post { if (ear === own) { ear = null; main.removeCallbacks(awake); WakeLog.note(if (handed?.sure == false) "Heard something like Hey Vigil" else "Heard Hey Vigil"); if (handed?.sure != false) cue(); restart.heard(); converse("", 0, handed) } else handed?.drop() } },
+                onCalled = { handed -> main.post { if (ear === own) { ear = null; main.removeCallbacks(awake); WakeLog.note(if (handed?.sure == false) "Heard something like Hey ShieldLark" else "Heard Hey ShieldLark"); if (handed?.sure != false) cue(); restart.heard(); converse("", 0, handed) } else handed?.drop() } },
                 onLost = { main.post { if (ear === own) { WakeLog.note("Listening ended by itself"); closeMic(); retryAfterError() } } },
                 onMuted = { muted -> main.post { if (ear === own) { WakeLog.note(if (muted) "The microphone gives only silence" else "Sound is back"); BackgroundListening.ear.value = if (muted) EarState.MUTED else EarState.HEARS } } })
             ear = own
             if (own.start()) {
                 openedAt=SystemClock.elapsedRealtime()
                 main.postDelayed(checkFrames,4_000)
-                WakeLog.note("Listening for Hey Vigil"); BackgroundListening.ear.value = EarState.HEARS; show(LISTENING); awake.run() }
+                WakeLog.note("Listening for Hey ShieldLark"); BackgroundListening.ear.value = EarState.HEARS; show(LISTENING); awake.run() }
             else { WakeLog.note("The microphone could not be opened"); closeMic(); retryAfterError() }
             return
         }
@@ -465,7 +465,7 @@ class VigilListenService : Service(), HandsFree {
                             if (Build.VERSION.SDK_INT >= 33 && !askedForSpeech) {
                                 askedForSpeech = true
                                 runCatching { ear.triggerModelDownload(ask()) }
-                                BackgroundListening.problem.value = "Your phone needs its offline speech pack. Android was asked to download it; Vigil tries again in a minute."
+                                BackgroundListening.problem.value = "Your phone needs its offline speech pack. Android was asked to download it; ShieldLark tries again in a minute."
                                 mic = null
                                 main.postDelayed({ runCatching { ear.destroy() } }, 20_000)
                                 schedule(60_000)
@@ -506,7 +506,7 @@ class VigilListenService : Service(), HandsFree {
         .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
         .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         // Names the recognizer would not guess by itself.
-        .apply { if (Build.VERSION.SDK_INT >= 33) putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, arrayListOf("Hey Vigil", "Vigil", "Okay Vigil")) }
+        .apply { if (Build.VERSION.SDK_INT >= 33) putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, arrayListOf("Hey ShieldLark", "ShieldLark", "Okay ShieldLark")) }
 
     /** "I heard you": a short buzz, for those who want it. Vigil answers aloud when nothing follows. */
     private fun cue() {
@@ -564,11 +564,11 @@ class VigilListenService : Service(), HandsFree {
             LockedGate.Reply.DATE -> DateFormat.getDateInstance(DateFormat.FULL, I18n.locale()).format(Date())
             LockedGate.Reply.HELLO -> tr("Hi, what can I do for you?")
             LockedGate.Reply.THANKS -> tr("You're welcome.")
-            LockedGate.Reply.WHO_MADE -> tr("I am Vigil. Samuel Amoah Danquah created me.")
+            LockedGate.Reply.WHO_MADE -> tr("I am ShieldLark. Samuel Amoah Danquah created me.")
             LockedGate.Reply.ABILITIES -> tr("While your phone is locked I can tell you the time and date and answer general questions. Unlock it for the rest.")
             LockedGate.Reply.REFUSE -> tr("Could you unlock your phone so I can help with that?")
             LockedGate.Reply.ASK -> withContext(Dispatchers.IO) {
-                val system = "You are Vigil, a voice assistant created by ${Creator.NAME}. Answer the general question in one to three short spoken sentences, in the language it was asked in. " +
+                val system = "You are ShieldLark, a voice assistant created by ${Creator.NAME}. Answer the general question in one to three short spoken sentences, in the language it was asked in. " +
                     "The phone is locked: you cannot do anything on it and you know nothing about its owner. If you do not know, say so."   // not the owner's own prompt: whoever asks here may be a stranger
                 LocalLlm.aside(this@VigilListenService, system, question)?.let { speakable(Creator.correct(it), limit = 400) }
                     ?: tr("I cannot answer that while your phone is locked.")
@@ -578,7 +578,7 @@ class VigilListenService : Service(), HandsFree {
 
     override fun needsScreen(question: String) {
         PendingAsk.put(question)
-        BackgroundListening.post(this, BackgroundListening.NEEDS_SCREEN, tr("Vigil needs your screen"), tr("Tap to open Vigil and finish what you asked."), "assistant")
+        BackgroundListening.post(this, BackgroundListening.NEEDS_SCREEN, tr("ShieldLark needs your screen"), tr("Tap to open ShieldLark and finish what you asked."), "assistant")
     }
 
     override fun ended() {
@@ -607,7 +607,7 @@ class VigilListenService : Service(), HandsFree {
 
     private fun notification(): Notification = NotificationCompat.Builder(this, VigilApp.CH_LISTEN)
         .setSmallIcon(R.drawable.ic_notif)
-        .setContentTitle(tr(if (paused) "Vigil is not listening" else "Vigil is listening"))
+        .setContentTitle(tr(if (paused) "ShieldLark is not listening" else "ShieldLark is listening"))
         .setContentText(tr(status))
         .setStyle(NotificationCompat.BigTextStyle().bigText(tr(status)))
         .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setLocalOnly(true).setShowWhen(false).setPriority(NotificationCompat.PRIORITY_LOW)
@@ -627,7 +627,7 @@ class VigilListenService : Service(), HandsFree {
         private const val MAX_WAITS = 20
         const val FOLLOW_UP_MS = 15_000L
         private const val EXPIRE_MS = 30 * 60_000L
-        private const val LISTENING = "Say \"Hey Vigil\" to talk."
+        private const val LISTENING = "Say \"Hey ShieldLark\" to talk."
         private const val TALKING = "In a conversation with you."
         private val PLAIN by lazy { setOf(LISTENING, TALKING, WAIT_CALL, WAIT_MIC) }
         private const val PAUSED = "Paused. The microphone is off."

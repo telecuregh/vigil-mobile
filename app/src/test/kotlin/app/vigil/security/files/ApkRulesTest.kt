@@ -29,7 +29,7 @@ class ApkRulesTest {
     }
 
     @Test fun `an update from the same maker is not questioned but a listed one still is`() {
-        assertTrue(ApkRules.notes(facts(setOf(sms, overlay), a11y = true, installed = "Vigil", maker = SameMaker.YES)).isEmpty())
+        assertTrue(ApkRules.notes(facts(setOf(sms, overlay), a11y = true, installed = "ShieldLark", maker = SameMaker.YES)).isEmpty())
         val spy = SpyList.Match("mSpy", false, SpyList.How.BOTH)
         assertTrue(ApkRules.notes(facts(spy = spy, installed = "System", maker = SameMaker.YES)).single().proof)
         assertTrue("a visible family app is not a finding", ApkRules.notes(facts(spy = spy.copy(visible = true))).isEmpty())

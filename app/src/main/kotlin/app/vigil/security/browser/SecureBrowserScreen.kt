@@ -124,7 +124,7 @@ fun SecureBrowserScreen() {
         if (currentUrl == null && pendingWarning == null) {
             Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.primary)
-                Text("Every page is checked by Vigil's local link analyzer before and during browsing. Cookies are cleared when you leave this screen.", style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text("Every page is checked by ShieldLark's local link analyzer before and during browsing. Cookies are cleared when you leave this screen.", style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         } else if (currentUrl != null && pageGone != null) {
             Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
@@ -183,7 +183,7 @@ fun SecureBrowserScreen() {
                                 if (webViewRef !== view) return true   // already replaced or being taken down
                                 webViewRef = null
                                 loading = false; canGoBack = false; pageTitle = ""; pageEverGone = true
-                                pageGone = if (detail.didCrash()) "This page crashed. Vigil is still running and still protecting you. If it happens again, leave this page alone."
+                                pageGone = if (detail.didCrash()) "This page crashed. ShieldLark is still running and still protecting you. If it happens again, leave this page alone."
                                     else "Android closed this page to free memory. You can load it again."
                                 return true
                             }

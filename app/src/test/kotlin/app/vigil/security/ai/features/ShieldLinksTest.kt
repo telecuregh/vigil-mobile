@@ -12,7 +12,7 @@ import java.util.Locale
 
 class ShieldLinksTest {
     private val routes = ("protect proof scan sensor_vision cases log screening callerid links email payment receipt scam_intel deepfake deepfake_shield ai_gateway " +
-        "privacy ransomware honeypot breach hacked_sites identity look safe_share motion app_check filescan vpn browser threat_intel baseline guardian").split(' ')
+        "privacy ransomware honeypot breach hacked_sites identity look safe_share motion app_check filescan live_traffic vpn browser threat_intel baseline guardian").split(' ')
 
     @Test fun everyShieldFeatureHasOneLink() = assertEquals(routes.sorted(), ShieldLinks.all.map { it.route }.sorted())
 
@@ -25,6 +25,7 @@ class ShieldLinksTest {
 
     @Test fun ordersReachTheRightPlace() {
         fun p(s: String) = FeatureBrain.ask(s)?.let { "${it.verb} ${it.route}:${it.key}" }
+        assertEquals("RUN live_traffic:rates", p("check my network traffic"))
         assertEquals("ON motion:snatch", p("Turn on snatch lock"))
         assertEquals("OFF vpn:ads", p("turn the ad blocker off"))
         assertEquals("RUN app_check:all", p("scan all my apps") ?: p("scan all apps"))
@@ -70,7 +71,7 @@ class ShieldLinksTest {
         assertEquals("Detenido: Filtrado de llamadas y Network Guard", t.tr("Stopped: Call screening and Network Guard"))
         assertEquals("Network Guard: Desactivado", t.tr("Network Guard: Off"))
         assertEquals("Pausa bancaria: desactivada", t.tr("Bank pause: Switched off"))
-        assertEquals("La IA de Vigil lee mensajes en este teléfono.", t.tr("Vigil's AI reads messages on this phone."))
+        assertEquals("La IA de ShieldLark lee mensajes en este teléfono.", t.tr("ShieldLark's AI reads messages on this phone."))
     }
 
     @Test fun recoveryInSpanish() {

@@ -159,6 +159,22 @@ internal object ScamSpanish {
     private val SENDER_PAYS = Regex("""\b(?:lo|la|los|las) hago\b|\b(?:les|te|le) pago\b|\blo pago yo\b|\b(?:te|le|les|usted|ya|ya te|ya le|ud) (?:mand|envi|deposit|transfer|transfi|gir)(?:e|o|i|imos|amos|aron|aste)\b|\brecibiste\b|\brecibio\b|\bquedo aplicad\w\b""")
     /** Talk about scams in general. Only the wording check stops here, so a scammer who adds "tenga cuidado" gains nothing. */
     private val TALK = Regex("""\b(?:llaman?|llamaron|escriben|escribieron|hablaron) (?:diciendo|de) que\b|\ba (?:mi|un|una) (?:vecin|suegr|cunad|ti|amig|senor|companer)\w*\b|\bpiden (?:un|pagar|dinero|depositos)\b|\btengan? (?:mucho )?cuidado\b|\bdenuncie\b|\bcirculan?\b|\bestafador\w*\b|\bfalsos?\b|\bconsejos?\b""")
+    // A similarity score alone is never a request. Require a directed action as
+    // well as the existing amount or credential match, with local negation.
+    private val PAY_ACTION = Regex("""\b(?:mand[ae]|envi[ae]|deposit[ae]|transfier[ae]|consign[ae]|gir[ae]|pag(?:a|ue)|abon[ae]|compr[ae]|retir[ae]|sa(?:ca|que)|llev[ae]|prest[ae]|aport[ae]|recarg[au]e?|devuelv[ae]|regres[ae]|junt[ae]|don[ae])(?:me|nos|le|lo|la|s|n|melo|selo)?\b""")
+    private val DISCLOSE_ACTION = Regex("""\b(?:pas[ae]|dict[ae]|diga|di|mand[ae]|envi[ae]|confirm[ae]|respond[ae]|de|da|lea|escrib[ae])(?:me|nos|le|melo|selo)\b|\b(?:envia|envie|manda|mande|responde|responda|dicte|confirma|confirme)\b""")
+    // Bind a negative to the requested verb, allowing intervening pronouns
+    // and modals. A conditional about an earlier transaction can be followed
+    // by an affirmative demand for card details.
+    private val NEGATED_ACTION = Regex("""\b(?:no|nunca|ni|jamas)(?:\s+(?:se|me|le|les|nos|lo|la|los|las|debes?|deberias?|deben|debera[s]?|vayas?|tienes?|hay|que|a)){0,4}\s*$""")
+    private fun affirmative(text: String, start: Int): Boolean =
+        !NEGATED_ACTION.containsMatchIn(text.substring(maxOf(0, start - 48), start))
+
+    private fun requested(text: String, pattern: Regex, action: Regex): Boolean =
+        pattern.findAll(text).any { match ->
+            action.findAll(match.value).any { affirmative(text, match.range.first + it.range.first) }
+        }
+
     private const val T_WORDING = "Reads like known scam scripts in Spanish and asks you for money in a way you can't take back. Stop and check with the real person or company on a number you already have."
     private const val T_WORDING_CODE = "Reads like known scam scripts in Spanish and asks for a code, password or card numbers. Don't share them; contact the real company on a number you already have."
     private const val T_WORDING_CHECK = "Parts of this read like known scam scripts in Spanish. Check who is really writing before you pay, tap or answer."
@@ -386,6 +402,9 @@ internal object ScamSpanish {
         return out.values.filter { !ctx.forDocument || it.id in IN_DOCUMENTS }
     }
 
+    private val remittance = Regex("""\b(?:envio de dinero|remesas?|transferencia de dinero)\b""")
+    private val sendNow = Regex("""\b(?:envia|envie|manda|mande|transfiere|transfiera) (?:ya|ahora|de inmediato)\b""")
+
     private fun read(m: Msg): List<Proof> {
         val out = ArrayList<Proof>()
         fun add(id: String, text: String, strong: Boolean = true) { out += Proof(id, text, strong) }
@@ -396,11 +415,18 @@ internal object ScamSpanish {
         val relay = m.has(RELAY)
         val secret = m.has(SECRET)
 
+        // A prompt to send money now, a bank destination and an unrecognized
+        // link together merit review. A transfer notification alone does not.
+        if (!policy && !never && !m.has(TALK) && m.f.length <= 480 &&
+            m.off.any { it.reputationTier == "UNKNOWN" } && m.has(remittance) &&
+            "cuenta bancaria" in m.f && m.has(sendNow) && "no envi" !in m.f && "no transf" !in m.f && "no mand" !in m.f)
+            add("remittance", "The message urges a bank transfer now and includes an unfamiliar link. Check in your transfer app first.", false)
+
         // ---- codes and details
         if (!policy && !householdCode(m.f) && m.has(CODE_WHY) &&
             CODE_ASK.findAll(m.f).any { !CODE_NO.containsMatchIn(m.f.substring(maxOf(0, it.range.first - 24), it.range.first)) && !Regex("""\bno (?:lo|la|se)? ?(?:comparta|compartas|des|reenvi)""").containsMatchIn(it.value) })
             add("code", T_CODE)
-        if (!policy && m.has(DETAILS) && m.has(DETAILS_WHO)) add("bankinfo", T_DETAILS)
+        if (!policy && m.has(DETAILS_WHO) && DETAILS.findAll(m.f).any { affirmative(m.f, it.range.first) }) add("bankinfo", T_DETAILS)
         if (!policy && m.has(SSN) && !relay) add("ssn", "Asks for your Social Security number by message. Real companies and agencies don't ask for it this way.")
 
         // ---- how the money leaves
@@ -484,11 +510,20 @@ internal object ScamSpanish {
 
         // ---- the wording as a whole, only together with what the message asks for
         val realLink = m.urls.isNotEmpty() && m.off.isEmpty()
-        if (!relay && !policy && !realLink && !m.has(SENDER_PAYS) && !m.has(TALK) && out.none { it.strong }) {
-            val wantsMoney = m.has(REQUEST); val wantsSecret = m.has(WANTS_SECRET) && !householdCode(m.f)
-            if (wantsMoney && m.has(NO_RETURN) && m.wording >= VERY_ALIKE && (m.has(HURRY) || secret)) add("wording", T_WORDING)
-            else if (wantsSecret && m.wording >= VERY_ALIKE) add("wording", T_WORDING_CODE)
-            else if (out.isEmpty() && m.urls.isEmpty() && (m.wording >= WORTH_A_LOOK && (wantsMoney || wantsSecret) || m.wording >= ALIKE && wantsMoney && m.has(NO_RETURN))) add("wording", T_WORDING_CHECK, false)
+        if (!relay && !policy && !never && !realLink && !m.has(SENDER_PAYS) && !m.has(TALK) && out.none { it.strong }) {
+            // Keep action-backed evidence distinct from generic wording. Otherwise
+            // the English tone filter can discard the request as model score alone.
+            val wantsMoney = requested(m.f, REQUEST, PAY_ACTION)
+            val wantsSecret = !householdCode(m.f) && requested(m.f, WANTS_SECRET, DISCLOSE_ACTION)
+            val riskyRoute = wantsMoney && m.has(NO_RETURN)
+            val pressure = wantsMoney && (m.has(HURRY) || secret)
+            if (riskyRoute && pressure && m.wording >= VERY_ALIKE)
+                add("es-transfer", T_WORDING)
+            else if (wantsSecret && m.wording >= VERY_ALIKE)
+                add("es-disclosure", T_WORDING_CODE)
+            else if (out.isEmpty() && m.urls.isEmpty() && (m.wording >= WORTH_A_LOOK && (pressure || wantsSecret) ||
+                    m.wording >= ALIKE && riskyRoute))
+                add("es-request", T_WORDING_CHECK, false)
         }
         return out
     }

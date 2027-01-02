@@ -1,5 +1,7 @@
 package app.vigil.security.screening
 
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import app.vigil.security.core.CrashReporter
 import app.vigil.security.core.Prefs
@@ -56,7 +58,7 @@ internal object LinkFollowUp {
 
     /** Asks the short-link service for the address and nothing else: no page is loaded and no cookie is kept. */
     private fun location(url: String): String? = runCatching {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+        val c = (URL(url).openObservedConnection("Link check") as HttpURLConnection).apply {
             requestMethod = "HEAD"; instanceFollowRedirects = false; connectTimeout = 4_000; readTimeout = 4_000; useCaches = false
             setRequestProperty("User-Agent", "Mozilla/5.0 (link check)")
         }

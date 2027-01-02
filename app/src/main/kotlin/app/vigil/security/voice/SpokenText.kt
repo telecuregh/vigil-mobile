@@ -84,9 +84,9 @@ enum class Voicing {
  */
 fun voicing(source: String, quoted: Boolean, smallTalk: Boolean): Voicing = when {
     quoted -> Voicing.SCREEN
-    source in setOf("Vigil", "Memory", "On-device AI", "Vigil knowledge", "Vigil guide", "Protection status", "Access", "Offline AI") -> Voicing.ANSWER
+    source in setOf("ShieldLark", "Memory", "On-device AI", "ShieldLark knowledge", "ShieldLark guide", "Protection status", "Access", "Offline AI") -> Voicing.ANSWER
     source == "24-hour briefing" -> Voicing.STATUS
-    source == "Vigil local checks" && smallTalk -> Voicing.ANSWER
+    source == "ShieldLark local checks" && smallTalk -> Voicing.ANSWER
     else -> Voicing.SCREEN
 }
 

@@ -6,6 +6,13 @@ import org.junit.Test
 class CalledTest {
     private fun rest(s: String, taught: Set<String> = emptySet()) = WakePhrase.called(s, taught)?.rest
 
+    @Test fun shieldLarkNeedsAnExplicitCall() {
+        assertEquals("check this", rest("Hey ShieldLark, check this"))
+        assertEquals("check this", rest("Hey Shield Lark, check this"))
+        assertNull(rest("ShieldLark is open"))
+        assertNull(rest("a shield lark"))
+    }
+
     @Test fun peopleWithOtherAccentsAreHeard() {
         // As the speech model wrote real clips of "Hey Vigil" in many voices.
         for (s in listOf("hey, vigil", "hey virgil", "hey vico", "hey, vadjo", "heavy joe", "heavy jail", "every jill", "vijo", "he visual", "a vigil", "hey vegum", "hi piccho", "hey the joe", "hey, vido")) assertEquals(s, "", rest(s))

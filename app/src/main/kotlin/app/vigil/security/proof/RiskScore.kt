@@ -84,10 +84,12 @@ internal object RiskScore {
             request != null -> context.filter { it.label == MailIntent.ACTION || it.label == MailIntent.METHOD }
                 .joinToString(" ") { it.value.trimEnd('.') + "." }
             c.sure == Sure.NONE -> ""
-            else -> WANTS.firstOrNull { (ids, _) -> ids.any { it in kinds } }?.second ?: "Vigil cannot tell for certain. Look at what it asks you to do."
+            c.basis != null && c.basis !in setOf(app.vigil.security.core.WarningBasis.MESSAGE, app.vigil.security.core.WarningBasis.MAIL, app.vigil.security.core.WarningBasis.REQUEST) && kinds.isEmpty() -> ""
+            else -> WANTS.firstOrNull { (ids, _) -> ids.any { it in kinds } }?.second ?: "ShieldLark cannot tell for certain. Look at what it asks you to do."
         }
         val next = when {
             decision == Decision.ALLOW -> "Nothing to do. If it asks for money or a code later, check again."
+            c.basis != null && c.basis !in setOf(app.vigil.security.core.WarningBasis.REQUEST, app.vigil.security.core.WarningBasis.MESSAGE, app.vigil.security.core.WarningBasis.MAIL, app.vigil.security.core.WarningBasis.AI) && c.verification.isEmpty() -> c.basis.guidance
             decision == Decision.VERIFY && c.verification.firstOrNull()?.bad == true -> c.verification.first().note
             c.check.isNotBlank() && decision != Decision.BLOCK -> c.check
             decision == Decision.BLOCK -> "Do not tap, reply, pay or share a code." + (if (c.check.isNotBlank()) " " + c.check else " Reach the person or company on a number you already had.")
@@ -104,5 +106,5 @@ internal object RiskScore {
             Decision.VERIFY -> "Pause and check this first. Risk ${k.score} of 100."
             Decision.WARN -> "Check one thing. Risk ${k.score} of 100."
             Decision.ALLOW -> "I found nothing against it. That is not proof that it is safe."
-        }, if (k.decision == Decision.ALLOW) "" else k.saw.trimEnd('.') + ".", if (k.decision == Decision.ALLOW) "" else k.wants.trimEnd('.') + ".", if (k.decision == Decision.ALLOW) "" else k.next).filter { it.isNotBlank() }.joinToString(" ")
+        }, if (k.decision == Decision.ALLOW) "" else k.saw.trimEnd('.') + ".", if (k.decision == Decision.ALLOW || k.wants.isBlank()) "" else k.wants.trimEnd('.') + ".", if (k.decision == Decision.ALLOW) "" else k.next).filter { it.isNotBlank() }.joinToString(" ")
 }

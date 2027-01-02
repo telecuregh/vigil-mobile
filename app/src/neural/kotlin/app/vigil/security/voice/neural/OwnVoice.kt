@@ -226,7 +226,7 @@ internal object OwnVoice {
     /** One stretch of the download. True when it should go on later. */
     fun fetch(ctx: Context, keepGoing: () -> Boolean): Boolean {
         for (f in FILES) {
-            when (val r = ModelDownload(dir(ctx), redirects = 5).run(f, f.source, mapOf("User-Agent" to "Vigil/${BuildConfig.VERSION_NAME}"), keepGoing) { done, _ -> state.value = State.Getting(pct(ctx, done), false) }) {
+            when (val r = ModelDownload(dir(ctx), redirects = 5).run(f, f.source, mapOf("User-Agent" to "ShieldLark/${BuildConfig.VERSION_NAME}"), keepGoing) { done, _ -> state.value = State.Getting(pct(ctx, done), false) }) {
                 ModelDownload.Result.Done -> Unit
                 is ModelDownload.Result.Paused -> { state.value = State.Getting(pct(ctx, 0), true); return true }
                 is ModelDownload.Result.Refused -> { state.value = State.Failed(if (r.why == ModelDownload.Why.NO_SPACE) "Not enough free storage. This needs about 250 MB free." else "The download did not work. Try again later."); return false }

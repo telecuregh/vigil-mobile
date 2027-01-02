@@ -1,5 +1,7 @@
 package app.vigil.security.knowledge
 
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -85,7 +87,7 @@ internal object KnowledgeSync {
             PackSync.run(store, KnowledgeStore.verifier, HttpTransport(app), maxBytes)
         } catch (t: Throwable) {
             CrashReporter.recordCaught("KnowledgeSync.check", t)
-            SyncResult(SyncOutcome.SERVER_ERROR, "The check could not be completed. Vigil will try again later.", store.active().version)
+            SyncResult(SyncOutcome.SERVER_ERROR, "The check could not be completed. ShieldLark will try again later.", store.active().version)
         }
         val now = System.currentTimeMillis()
         prefs(app).edit().apply {
@@ -114,11 +116,11 @@ internal object KnowledgeSync {
 
     /** A request to Vigil's server with this phone's license. Also used for files to learn from. */
     internal fun open(app: Context, path: String): HttpURLConnection =
-        (URL(EnterpriseClient.baseUrl() + path).openConnection() as HttpURLConnection).apply {
+        (URL(EnterpriseClient.baseUrl() + path).openObservedConnection("Knowledge update") as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 45_000
             instanceFollowRedirects = false
-            setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}")
             setRequestProperty("Accept", "application/json")
             EnterpriseClient.authHeaders(app).forEach { (k, v) -> setRequestProperty(k, v) }
         }

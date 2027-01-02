@@ -50,7 +50,7 @@ internal fun LiveConversation(session: AssistantSession, close: () -> Unit) {
         if (it) begin() else note = "Microphone access is off. You can still type."
     }
     val phase = when (talk.phase) {
-        Phase.IDLE -> "Talk to Vigil"
+        Phase.IDLE -> "Talk to ShieldLark"
         Phase.LISTENING -> "Listening"
         Phase.THINKING -> "Thinking"
         Phase.SPEAKING -> "Speaking"
@@ -87,16 +87,18 @@ internal fun LiveConversation(session: AssistantSession, close: () -> Unit) {
                     Text(raw(talk.heard))
                 }
                 if (talk.said.isNotBlank() || talk.written.isNotBlank()) {
-                    Text("Vigil", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("ShieldLark", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Text(raw(talk.written.ifBlank { talk.said }))
                 }
                 if (!active) {
-                    Text("Speak normally. I’ll answer out loud and listen for your next question. Say “stop” to finish.")
+                    Text(if (app.vigil.security.voice.VoicePrefs.continuous(ctx))
+                        "ShieldLark listens again after each answer. Tap End talk to stop."
+                    else "Tap Start listening for each question. ShieldLark stops listening after your turn.")
                     Text("Try “Check my phone and tell me what to fix first.”", style = MaterialTheme.typography.bodyMedium)
                     Text("Voice turns appear in this chat. Your unsent draft stays separate. Leaving this screen ends the talk.", style = MaterialTheme.typography.bodySmall)
                     if (OwnVoice.fits(ctx)) {
                         if (OwnVoice.active(ctx)) Text("Listen only to me is on.")
-                        else TextButton({ end(); EventNav.request.value = "train" }) { Text("Teach Vigil my voice") }
+                        else TextButton({ end(); EventNav.request.value = "train" }) { Text("Teach ShieldLark my voice") }
                     }
                 }
                 if (talk.pending != null) TextButton({ end() }) { Text("Review request in chat") }

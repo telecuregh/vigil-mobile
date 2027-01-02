@@ -26,11 +26,11 @@ internal fun OwnPromptCard() {
     fun save(t: String) { scope.launch {
         val ok = withContext(Dispatchers.IO) { OwnPrompt.save(ctx, t) }
         if (ok) { saved = t.trim(); text = t.trim() }
-        note = if (!ok) "I could not save that." else if (t.isBlank()) "Your prompt is cleared." else "Saved. Vigil follows it from the next question."
+        note = if (!ok) "I could not save that." else if (t.isBlank()) "Your prompt is cleared." else "Saved. ShieldLark follows it from the next question."
     } }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Your prompt for Vigil", fontWeight = FontWeight.SemiBold)
-        Text("Write who Vigil should be and how it should answer. It follows this in every conversation and when it answers from your email. It stays on this phone.", style = MaterialTheme.typography.bodySmall)
+        Text("Your prompt for ShieldLark", fontWeight = FontWeight.SemiBold)
+        Text("Write who ShieldLark should be and how it should answer. It follows this in every conversation and when it answers from your email. It stays on this phone.", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(text, { text = it.take(OwnPrompt.MAX); note = "" }, Modifier.fillMaxWidth(), minLines = 4, maxLines = 10, label = { Text("Your prompt") },
             placeholder = { Text("Call me Sam. Be direct and detailed. I am a penetration tester, so use technical terms.") }, enabled = saved != null)
         androidx.compose.material3.Text("${text.length} / ${OwnPrompt.MAX}", style = MaterialTheme.typography.labelSmall)

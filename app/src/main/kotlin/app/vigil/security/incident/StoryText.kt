@@ -238,19 +238,19 @@ object StoryText {
         UNKNOWN_USER -> StoryAction("Change your screen lock if someone else may know it.", "behavioral")
         BREACH_HIT -> StoryAction("Change the breached password, and anywhere else you used it.", "breach")
         AI_INJECTION, PACK_PATTERN, OTHER_ALERT -> null
-        REMOTE_COMMAND -> StoryAction("If nobody you trust sent this command, change the password for your Vigil console.")
+        REMOTE_COMMAND -> StoryAction("If nobody you trust sent this command, change the password for your ShieldLark console.")
     }
 
     /** What Vigil is waiting to see, for a story that has started a chain but not finished it. */
     fun watchingFor(patternId: String?): String? = when (StoryPatterns.byId(patternId)) {
-        StoryPatterns.REMOTE_ACCESS -> "Vigil is watching for a change to your phone in the next 30 minutes."
-        StoryPatterns.PHISHING -> "Vigil is watching for what the link leads to: a new app, or a request for a code or money."
-        StoryPatterns.IMPERSONATION -> "Vigil is watching for a request to pay a new number or account."
-        StoryPatterns.VOICE_CLONE -> "Vigil is watching for a message or payment request that goes with the call."
-        StoryPatterns.STALKERWARE_SETUP -> "Vigil is watching for a hidden app gaining special access."
-        StoryPatterns.INTERCEPTION -> "Vigil is watching for scam texts or a network setting change while this lasts."
-        StoryPatterns.ACCOUNT_TAKEOVER -> "Vigil is watching for messages that name the breached company."
-        StoryPatterns.RANSOMWARE -> "Vigil is watching for a risky app that could be behind this."
+        StoryPatterns.REMOTE_ACCESS -> "ShieldLark is watching for a change to your phone in the next 30 minutes."
+        StoryPatterns.PHISHING -> "ShieldLark is watching for what the link leads to: a new app, or a request for a code or money."
+        StoryPatterns.IMPERSONATION -> "ShieldLark is watching for a request to pay a new number or account."
+        StoryPatterns.VOICE_CLONE -> "ShieldLark is watching for a message or payment request that goes with the call."
+        StoryPatterns.STALKERWARE_SETUP -> "ShieldLark is watching for a hidden app gaining special access."
+        StoryPatterns.INTERCEPTION -> "ShieldLark is watching for scam texts or a network setting change while this lasts."
+        StoryPatterns.ACCOUNT_TAKEOVER -> "ShieldLark is watching for messages that name the breached company."
+        StoryPatterns.RANSOMWARE -> "ShieldLark is watching for a risky app that could be behind this."
         else -> null
     }
 }

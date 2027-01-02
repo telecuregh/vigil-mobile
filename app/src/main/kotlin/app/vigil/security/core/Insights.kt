@@ -97,7 +97,7 @@ object Insights {
             val before = comm.count { it.ts < b.ts && b.ts - it.ts <= 14 * DAY }
             if (after.size >= 3 && after.size >= 2 * before + 1) {
                 out += Insight("after-breach", Severity.HIGH, "Scam attempts rose after your details were found in a breach",
-                    "In the two weeks before the breach alert Vigil caught $before; in the two weeks after it caught ${after.size}. Leaked addresses and numbers are sold in lists, and this is what being on one looks like.",
+                    "In the two weeks before the breach alert ShieldLark caught $before; in the two weeks after it caught ${after.size}. Leaked addresses and numbers are sold in lists, and this is what being on one looks like.",
                     "Change the password for the breached account and anywhere else you used it, turn on two-step sign-in, and expect messages that mention that company by name.",
                     based(listOf(b) + after), listOf(b.id) + after.map { it.id })
             }
@@ -108,7 +108,7 @@ object Insights {
             val near = month.filter { it.kind != EventKind.DEEPFAKE && kotlin.math.abs(it.ts - v.ts) <= 2 * DAY }
             if (near.isNotEmpty()) {
                 out += Insight("voice", Severity.CRITICAL, "A possible cloned voice and a scam message arrived together",
-                    "Within two days of a call that sounded computer-made, Vigil also caught ${based(near)}. Scammers pair a familiar-sounding voice with a message asking for money.",
+                    "Within two days of a call that sounded computer-made, ShieldLark also caught ${based(near)}. Scammers pair a familiar-sounding voice with a message asking for money.",
                     "Agree a family code word that only you and your relatives know. If a relative calls in trouble, hang up and call them back on the number you already have.",
                     based(listOf(v) + near), listOf(v.id) + near.map { it.id })
             }

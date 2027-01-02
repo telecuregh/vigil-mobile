@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Google Play text in Spanish. Same meaning as values/strings.xml beside it. Not yet checked by a native speaker. -->
 <resources>
-    <string name="accessibility_description">Vigil lee el texto y los enlaces de su pantalla y qué app está abierta. Lo usa para advertirle sobre mensajes de estafa, correos y enlaces peligrosos, bloquear ventanas falsas dibujadas sobre apps de bancos, hacer una pausa antes de que se abra una app de banco durante una llamada de un número que usted no conoce, y mantener los bloqueos de apps y los límites parentales que usted configure. Lo que hay en su pantalla se revisa en este teléfono y no se envía a nadie.</string>
+    <string name="accessibility_description">ShieldLark lee el texto y los enlaces de su pantalla y qué app está abierta. Lo usa para advertirle sobre mensajes de estafa, correos y enlaces peligrosos, bloquear ventanas falsas dibujadas sobre apps de bancos, hacer una pausa antes de que se abra una app de banco durante una llamada de un número que usted no conoce, y mantener los bloqueos de apps y los límites parentales que usted configure. Lo que hay en su pantalla se revisa en este teléfono y no se envía a nadie.</string>
 </resources>

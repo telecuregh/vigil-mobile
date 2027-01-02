@@ -70,7 +70,7 @@ fun DroneWatchScreen() {
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(4.dp))
-            Text("Drones must broadcast an ID, their position and their pilot's position while they fly. Vigil reads that broadcast.",
+            Text("Drones must broadcast an ID, their position and their pilot's position while they fly. ShieldLark reads that broadcast.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             error?.let { Spacer(Modifier.height(6.dp)); Text(it, modifier = Modifier.announced(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             Spacer(Modifier.height(10.dp))
@@ -93,9 +93,9 @@ fun DroneWatchScreen() {
             Bullet("A drone flown with its Remote ID switched off or removed. That is itself illegal for most drones, and worth reporting.")
             Bullet("Very small drones under the registration weight, which do not have to broadcast.")
             Bullet("Drones beyond radio range, usually a few hundred meters for a phone.")
-            Bullet("Vigil only listens. It cannot stop, land or take over a drone.")
+            Bullet("ShieldLark only listens. It cannot stop, land or take over a drone.")
         }
-        Text("Vigil alerts you only when one drone stays within ${DroneRules.NEAR_M.toInt()} m of you for ${DroneRules.HOVER_MINUTES} minutes, or comes back on " +
+        Text("ShieldLark alerts you only when one drone stays within ${DroneRules.NEAR_M.toInt()} m of you for ${DroneRules.HOVER_MINUTES} minutes, or comes back on " +
             "${DroneRules.REPEAT_DAYS} different days. A drone passing by is normal.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

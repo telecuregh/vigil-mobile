@@ -35,23 +35,25 @@ class CallWordsService : Service() {
     private var ears: app.vigil.security.voice.neural.Ears? = null
     private var on = false
     private var until = 0L
-    private var empty = 0
+    private lateinit var coverage: SpeechCoverage
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (on) return START_NOT_STICKY
         try {
-            val n = Notifier.serviceNotification(this, "Vigil is listening for scam talk", "This call only. The words stay on this phone and are not saved.")
+            val n = Notifier.serviceNotification(this, "ShieldLark is listening for scam talk", "This call only. The words stay on this phone and are not saved.")
             if (Build.VERSION.SDK_INT >= 30) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) else startForeground(ID, n)
         } catch (_: Exception) {
-            ForegroundStart.satisfy(this, ID) { Notifier.serviceNotification(this, "Vigil call check", "Android did not allow microphone access.") }
+            ForegroundStart.satisfy(this, ID) { Notifier.serviceNotification(this, "ShieldLark call check", "Android did not allow microphone access.") }
             end("Android did not allow microphone access."); return START_NOT_STICKY
         }
         on = true
         until = SystemClock.elapsedRealtime() + LIMIT
         call = CallWords { ScamAnalyzer.analyze(applicationContext, it) }
         state.value = State(true, "Listening. Keep the call on speaker.")
+        coverage = SpeechCoverage(SystemClock.elapsedRealtime())
+        watchCoverage()
         listen()
         return START_NOT_STICKY
     }
@@ -69,7 +71,7 @@ class CallWordsService : Service() {
             r.setRecognitionListener(object : RecognitionListener {
                 override fun onResults(data: Bundle?) {
                     if (ear !== r) return
-                    data?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { empty = 0; read(it) } ?: run { empty++ }
+                    data?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { read(it) }
                     again(80)
                 }
                 override fun onError(error: Int) {
@@ -78,8 +80,6 @@ class CallWordsService : Service() {
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> end("Microphone permission is required.")
                         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> end(NO_SPEECH)
                         else -> {
-                            // Many phones give other apps silence during a call. Saying "all clear" then would be a lie.
-                            if (++empty >= 8 && call.heard == 0) state.value = State(true, "Vigil hears nothing. This phone may block other apps from hearing calls, so this call is not being checked.")
                             again(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200 else 250)
                         }
                     }
@@ -102,31 +102,54 @@ class CallWordsService : Service() {
     private fun own() {
         if (ears == null) {
             val mine = app.vigil.security.voice.neural.Ears(this, object : app.vigil.security.voice.neural.Hearing {
-                override fun segment(text: String) { empty = 0; read(text) }
+                override fun segment(text: String) { main.post { if (on) read(text) } }
                 override fun lost() { ears = null }
             })
             if (mine.start()) ears = mine
         }
-        // Many phones give other apps silence during a call. Saying "all clear" then would be a lie.
-        if (++empty >= 6 && call.heard == 0) state.value = State(true, "Vigil hears nothing. This phone may block other apps from hearing calls, so this call is not being checked.")
         main.postDelayed({ listen() }, 5_000)
     }
 
     private fun again(ms: Long) { close(); main.postDelayed({ listen() }, ms) }
 
-    private fun read(said: String) = reader.execute {
-        val why = runCatching { call.add(said) }.onFailure { CrashReporter.recordCaught("CallWordsService.read", it) }.getOrNull()
-        main.post {
-            if (!on) return@post
-            if (why == null) { state.value = State(true, "Listening: ${call.heard} words checked, nothing that sounds like a scam so far."); return@post }
-            val line = "$why. Hang up. Then call the company or the person on a number you already have."
-            val e = EventLog.add(EventKind.CALL, Severity.HIGH, "This call sounds like a scam", line, score = 0.9f, tags = listOf("call-words"))
-            app.vigil.security.proof.ProofStore.save(this, e, app.vigil.security.proof.Proofs.plain(app.vigil.security.proof.Place.CALL, listOf(why), app.vigil.security.proof.Sure.STRONG, note = "The words of a call are never kept, so they cannot be shown here."))
-            app.vigil.security.guardian.CallStoryWatch.note(this, app.vigil.security.guardian.Sign.SCAM_TALK)
-            Notifier.alert(this, "This call sounds like a scam", line, Severity.HIGH, route = app.vigil.security.proof.ProofStore.route(e))
-            state.value = State(true, "This call sounds like a scam. $line")
-            call.clear()
-            until = minOf(until, SystemClock.elapsedRealtime() + 5 * 60_000L)
+    private fun display(message: String) {
+        state.value = State(true, coverage.display(message))
+    }
+
+    // Runs independently of recognizer callbacks, including a stalled recognizer.
+    private fun watchCoverage() {
+        if (!on) return
+        val now = SystemClock.elapsedRealtime()
+        if (!onSpeaker(this) || now > until) return end("Call check ended.")
+        if (coverage.status(now) == SpeechCoverage.SILENCE) display(SpeechCoverage.SILENCE)
+        main.postDelayed({ watchCoverage() }, 5_000L)
+    }
+
+    private fun read(said: String) {
+        if (!on || said.isBlank()) return
+        coverage.received(SystemClock.elapsedRealtime())
+        val session = call
+        reader.execute {
+            val before = session.analyses
+            val result = runCatching { session.add(said) }.onFailure { CrashReporter.recordCaught("CallWordsService.read", it) }
+            val why = result.getOrNull()
+            val checked = session.analyses > before
+            if (why != null || result.isFailure) session.clear()
+            main.post {
+                if (!on || session !== call) return@post
+                if (why == null) {
+                    display(coverage.status(SystemClock.elapsedRealtime(), checked, result.isFailure))
+                    return@post
+                }
+                val line = "$why. Hang up. Then call the company or the person on a number you already have."
+                val e = EventLog.add(EventKind.CALL, Severity.HIGH, "This call sounds like a scam", line, score = 0.9f, tags = listOf("call-words"))
+                app.vigil.security.proof.ProofStore.save(this, e, app.vigil.security.proof.Proofs.plain(app.vigil.security.proof.Place.CALL, listOf(why), app.vigil.security.proof.Sure.STRONG, note = "The words of a call are never kept, so they cannot be shown here."))
+                app.vigil.security.guardian.CallStoryWatch.note(this, app.vigil.security.guardian.Sign.SCAM_TALK)
+                Notifier.alert(this, "This call sounds like a scam", line, Severity.HIGH, route = app.vigil.security.proof.ProofStore.route(e))
+                coverage.warning = "This call sounds like a scam. $line"
+                display(coverage.status(SystemClock.elapsedRealtime()))
+                until = minOf(until, SystemClock.elapsedRealtime() + 5 * 60_000L)
+            }
         }
     }
 

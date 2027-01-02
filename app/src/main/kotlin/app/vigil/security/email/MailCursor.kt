@@ -9,7 +9,8 @@ import kotlinx.serialization.json.Json
  * [done]. [fails]: how often an email could not be read. The mark moves only when nothing is left, so an email that arrives during a
  * run, does not fit into it or fails is never passed over. Pure Kotlin.
  */
-@Serializable internal data class MailCursor(val mark: Long = 0L, val done: List<String> = emptyList(), val fails: Map<String, Int> = emptyMap()) {
+@Serializable internal data class MailCursor(val mark: Long = 0L, val done: List<String> = emptyList(), val fails: Map<String, Int> = emptyMap(),
+    val pending: List<String> = emptyList()) {
     fun text(): String = json.encodeToString(this)
 
     companion object {
@@ -25,6 +26,12 @@ import kotlinx.serialization.json.Json
         /** Servers and phones do not have the same time. */
         const val SLACK_MS = 5 * 60_000L
 
+        /** Advance the eligibility window without forgetting which eligible IDs were already checked. */
+        fun resume(text: String?, connectedSince: Long, start: Long): MailCursor {
+            val saved = read(text, connectedSince, start)
+            return saved.copy(mark = maxOf(saved.mark, start - app.vigil.security.core.NewMessages.DAY))
+        }
+
         /** [old]: the time that versions before this one kept. */
         fun read(text: String?, old: Long, start: Long): MailCursor {
             val c = text?.let { runCatching { json.decodeFromString<MailCursor>(it) }.getOrNull() } ?: MailCursor()
@@ -38,30 +45,40 @@ import kotlinx.serialization.json.Json
     class Listing(val ids: List<String>, val complete: Boolean = true, val more: Boolean = false)
     /** GONE: deleted in the meantime. STOP: the mailbox cannot be reached any more, so the rest has to wait. BROKE: the same, but this one email may be the reason. */
     enum class Got { CHECKED, GONE, FAILED, BROKE, STOP }
-    class End(val next: MailCursor, val checked: Int, val waiting: Int, val givenUp: Int, val skippedOlder: Boolean)
+    class End(val next: MailCursor, val checked: Int, val waiting: Int, val givenUp: Int, val skippedOlder: Boolean,
+              val interrupted: Boolean = false, val unavailable: Int = 0)
 
     /** One run. [start]: the time before the server was asked. [listing]: null when it could not be. */
     fun run(start: Long, listing: Listing?, inTime: () -> Boolean, check: (String) -> Got): End {
-        if (listing == null) return End(this, 0, 0, 0, false)
+        if (listing == null) return End(this, 0, pending.size, 0, false, interrupted = true)
         val here = LinkedHashSet(listing.ids); val old = done.toSet()
         val handled = LinkedHashSet<String>(here.filter { it in old })
-        val failed = fails.filterKeys { it in here }.toMutableMap()
-        var checked = 0; var gaveUp = 0; var tried = 0
+        // A missing second page says nothing about IDs on that page.
+        val failed = fails.filterKeys { !listing.complete || it in here }.toMutableMap()
+        var interrupted = !listing.complete
+        var checked = 0; var gaveUp = 0; var tried = 0; var disappeared = 0
         for (id in here) {
             if (id in handled) continue
             if (tried >= CHECK || !inTime()) break
             tried++
             when (check(id)) {
-                Got.STOP -> break
+                Got.STOP -> { interrupted = true; break }
                 Got.CHECKED -> { checked++; handled += id; failed -= id }
-                Got.GONE -> { handled += id; failed -= id }
-                Got.BROKE -> { val n = (failed[id] ?: 0) + 1; if (n >= BROKEN_TRIES) { gaveUp++; handled += id; failed -= id } else failed[id] = n; break }
+                Got.GONE -> { if (id in pending) disappeared++; handled += id; failed -= id }
+                Got.BROKE -> { interrupted = true; val n = (failed[id] ?: 0) + 1; if (n >= BROKEN_TRIES) { gaveUp++; handled += id; failed -= id } else failed[id] = n; break }
                 Got.FAILED -> { val n = (failed[id] ?: 0) + 1; if (n >= TRIES) { gaveUp++; handled += id; failed -= id } else failed[id] = n }
             }
         }
-        val waiting = here.size - handled.size
-        val finished = waiting == 0 && listing.complete
-        val next = MailCursor(if (finished) maxOf(mark, start - SLACK_MS) else mark, handled.toList(), failed)
-        return End(next, checked, waiting, gaveUp, finished && listing.more)
+        val lost = pending.filterNot { it in here }
+        val waiting = here.filterNot { it in handled }.toMutableList()
+        if (!listing.complete) {
+            handled.addAll(done)
+            waiting.addAll(lost)
+        }
+        val finished = waiting.isEmpty() && listing.complete
+        val next = MailCursor(if (finished) maxOf(mark, start - SLACK_MS) else mark,
+            handled.take(LIST * 2), failed, waiting.take(LIST * 2))
+        return End(next, checked, waiting.size, gaveUp, finished && listing.more,
+            interrupted || failed.isNotEmpty(), disappeared + if (listing.complete) lost.size else 0)
     }
 }

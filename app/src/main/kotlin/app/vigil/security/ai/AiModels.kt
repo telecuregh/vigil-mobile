@@ -59,14 +59,14 @@ object AiModels {
         context = 4096, tools = true, gpu = true, drafts = true, workBytes = 1_020_000_000L,
     )
     val FAST = AiModel(
-        id = "qwen3-0.6b", name = "Vigil brain (standard)", file = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", bytes = 343_490_560L,
+        id = "qwen3-0.6b", name = "ShieldLark brain (standard)", file = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", bytes = 343_490_560L,
         sha256 = "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0", license = "Apache 2.0",
         source = "https://huggingface.co/litert-community/Qwen3-0.6B", needsRamMb = 3_400, needsFreeMb = 1_000,
         context = 2048, tools = false, gpu = false, drafts = false, workBytes = 1_000_000L,
     )
     /** The model of version 2.3 and before. Not offered any more; used until the new one is on the phone and works. */
     val OLD = AiModel(
-        id = "qwen2.5-0.5b", name = "Vigil brain (small)", file = "vigil-llm.task", bytes = 546_660_344L,
+        id = "qwen2.5-0.5b", name = "ShieldLark brain (small)", file = "vigil-llm.task", bytes = 546_660_344L,
         sha256 = "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2", license = "Apache 2.0",
         source = "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct", needsRamMb = 3_400, needsFreeMb = 1_600,
         context = 1280, tools = false, gpu = false, drafts = false, workBytes = 0L, legacy = true,

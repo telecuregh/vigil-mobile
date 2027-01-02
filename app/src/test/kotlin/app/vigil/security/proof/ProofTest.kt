@@ -18,6 +18,30 @@ import java.io.File
 
 /** What Vigil shows as proof: the right words, the right owner of a site, and nothing that is not in the message. */
 class ProofTest {
+    @Test fun onlyFreshDistinctSignInRequestsFromOneSourceCount() {
+        CodeFlood.reset()
+        for (noun in listOf("gate", "package pickup", "office alarm", "postal")) {
+            assertFalse(CodeFlood.isCode("Your $noun code is 482913. Do not share it."))
+        }
+        assertTrue(CodeFlood.isCode("Your login code is 482913"))
+        for (pkg in CodeFlood.APPROVERS) {
+            val text = "Approve sign-in request?"
+            assertTrue(CodeFlood.eligible(pkg, text, true, true, false, 0))
+            assertFalse(CodeFlood.eligible(pkg, text, false, true, false, 0))
+            assertFalse(CodeFlood.eligible(pkg, text, true, false, false, 0))
+            assertFalse(CodeFlood.eligible(pkg, text, true, true, true, 0))
+            assertFalse(CodeFlood.eligible(pkg, text, true, true, false, 130_000))
+            assertFalse(CodeFlood.isRequest(pkg, "Sign-in request approved"))
+            assertFalse(CodeFlood.isRequest(pkg, "Authenticator updated"))
+        }
+        repeat(4) { assertFalse(CodeFlood.add(1_000L, 1, it)) }
+        assertFalse(CodeFlood.add(2_000L, 2, 1))
+        assertFalse(CodeFlood.add(3_000L, 1, 1))
+        assertFalse(CodeFlood.add(4_000L, 3, 1))
+        assertTrue(CodeFlood.add(5_000L, 4, 1))
+        CodeFlood.reset()
+    }
+
     companion object {
         @BeforeClass @JvmStatic fun load() {
             fun m(n: String) = LinearModel.fromBytes(File("src/main/assets/models/$n").readBytes())

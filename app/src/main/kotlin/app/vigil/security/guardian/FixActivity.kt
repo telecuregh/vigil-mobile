@@ -119,7 +119,7 @@ class FixActivity : ComponentActivity() {
         if (!ParentalWatch.guardSettings || SettingsGuard.openMsLeft() > 0) { go(); return done() }
         setContent {
             VigilTheme {
-                ParentalPinDialog("open Vigil's Android settings", onOk = { SettingsGuard.allowForAWhile(); go(); done() }, onCancel = { done() },
+                ParentalPinDialog("open ShieldLark's Android settings", onOk = { SettingsGuard.allowForAWhile(); go(); done() }, onCancel = { done() },
                     onForgot = { open(Intent(this, MainActivity::class.java).putExtra("route", "parental").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) })
             }
         }

@@ -12,7 +12,7 @@ import app.vigil.security.core.Severity
  */
 internal object OldEmailAlerts {
     fun aiAlone(e: SecurityEvent): Boolean = e.kind == EventKind.EMAIL && e.severity >= Severity.MEDIUM && "ai" in e.tags && "ai-injection" !in e.tags &&
-        (e.title.endsWith("scam email found by Vigil's AI") || e.title.endsWith("AI suggests email review") || e.title.startsWith("Check this email in") && "Vigil's AI" in e.title)
+        (e.title.endsWith("scam email found by ShieldLark's AI") || e.title.endsWith("AI suggests email review") || e.title.startsWith("Check this email in") && "ShieldLark's AI" in e.title)
 
     fun calmed(e: SecurityEvent) = e.copy(severity = Severity.LOW,
         detail = "Only the AI flagged this, with nothing to prove it, so it is no longer a warning. If you did not expect this email, still check the sender.\n" + e.detail.take(3800))

@@ -26,7 +26,7 @@ object ContentFilter {
         SOCIAL_MEDIA("Social Media", "Facebook, Instagram, TikTok, Snapchat, Reddit and others. Also WhatsApp, Messenger, LinkedIn and dating sites"),
         GAMING("Online Gaming", "Browser games, game downloads, gaming communities"),
         SHOPPING("Shopping", "E-commerce, online marketplaces, auction sites"),
-        MALWARE("Malware & Phishing", "Dangerous and scam sites, judged by Vigil's link checker"),
+        MALWARE("Malware & Phishing", "Dangerous and scam sites, judged by ShieldLark's link checker"),
         STREAMING("Streaming", "Video & music streaming, live streams"),
         PROXY("Proxy & VPN", "Web proxies, VPN services, anonymizers")
     }
@@ -155,7 +155,7 @@ object ContentFilter {
 
     /** Check a domain (not full URL) */
     fun checkDomain(domain: String): String? {
-        if (WebFilterCheck.sawLookup(domain)) return "Vigil's own check"
+        if (WebFilterCheck.sawLookup(domain)) return "ShieldLark's own check"
         return checkUrl("https://$domain/")
     }
 

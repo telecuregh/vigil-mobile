@@ -19,8 +19,10 @@ class InstallResultReceiver : BroadcastReceiver() {
                     val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                     if (confirm != null) {
                         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        context.startActivity(confirm)
-                    }
+                        val pending = UpdateState.Confirm(confirm)
+                        UpdateManager.state.value = pending
+                        UpdateManager.confirmInstall(context, pending)
+                    } else UpdateManager.state.value = UpdateState.Error("Android did not provide an installation prompt. Check again.")
                 }
                 PackageInstaller.STATUS_SUCCESS -> {
                     EventLog.add(EventKind.UPDATE, Severity.INFO, "Update installed", "")

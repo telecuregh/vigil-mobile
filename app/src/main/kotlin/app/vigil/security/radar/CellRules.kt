@@ -138,7 +138,7 @@ object CellRules {
             if (!areaKnown) {
                 val strong = (dbm ?: -999) >= strongFor(sid.rat)
                 add(if (strong || on2g) CgLevel.ALERT else CgLevel.INFO, CgKind.AREA_JUMP, "Tower area changed while you stood still",
-                    "Your phone moved to area ${sid.area}, which Vigil has never seen, without you moving." +
+                    "Your phone moved to area ${sid.area}, which ShieldLark has never seen, without you moving." +
                         (if (strong) " The new tower is unusually strong ($dbm dBm)." else "") + (if (on2g) " It also put you on 2G." else "") +
                         " Fake towers announce a new area to make phones reveal their identity.", sid)
             }
@@ -147,7 +147,7 @@ object CellRules {
         // 5. An unfamiliar tower far stronger than normal ones.
         if (sid != null && st.towers.size >= LEARNED && sid.key !in st.towers && (dbm ?: -999) >= strongFor(sid.rat)) {
             add(if (on2g) CgLevel.ALERT else CgLevel.WARNING, CgKind.STRONG_UNKNOWN, "Unfamiliar tower, unusually close",
-                "Your phone joined a tower Vigil has never seen, with a signal of $dbm dBm, far stronger than normal towers. Portable fake towers look like this; so can a new small cell." +
+                "Your phone joined a tower ShieldLark has never seen, with a signal of $dbm dBm, far stronger than normal towers. Portable fake towers look like this; so can a new small cell." +
                     if (on2g) " It also put you on 2G." else "", sid)
         }
 

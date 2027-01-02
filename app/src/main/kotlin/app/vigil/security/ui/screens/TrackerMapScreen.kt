@@ -168,7 +168,7 @@ fun TrackerMapScreen() {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(sel.label, fontWeight = FontWeight.SemiBold)
                 Text(describe(sel), style = MaterialTheme.typography.bodySmall)
-                sel.d.identity?.let { Text("How Vigil knows: ${it.how}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                sel.d.identity?.let { Text("How ShieldLark knows: ${it.how}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (BluetoothTracker.canTrack(sel.d.type)) Button({ findMac = sel.d.mac }) { Text("Find it / play sound") }
                     OutlinedButton({ selected = null }) { Text("Close") }
@@ -182,7 +182,7 @@ fun TrackerMapScreen() {
             if (items.isEmpty()) item {
                 Text(
                     if (showAll) "Nothing heard yet. Keep this screen open for a few seconds."
-                    else "No trackers around you right now. Tap \"Everything nearby\" to see every Bluetooth device Vigil hears.",
+                    else "No trackers around you right now. Tap \"Everything nearby\" to see every Bluetooth device ShieldLark hears.",
                     Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall
                 )
             }

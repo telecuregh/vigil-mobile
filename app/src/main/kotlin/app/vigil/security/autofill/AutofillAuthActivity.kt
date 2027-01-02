@@ -134,7 +134,7 @@ class AutofillAuthActivity : FragmentActivity() {
     private fun Asking(target: Target) {
         val line = when (target) {
             is Target.Site -> "Website: ${target.host}"
-            is Target.App -> "App: ${AutofillContext.appLabel(this, target.packageName)} (${target.packageName})" + (target.claimedHost?.let { "\nThe app says it is showing $it. Vigil can't confirm that." } ?: "")
+            is Target.App -> "App: ${AutofillContext.appLabel(this, target.packageName)} (${target.packageName})" + (target.claimedHost?.let { "\nThe app says it is showing $it. ShieldLark can't confirm that." } ?: "")
             is Target.Unknown -> ""
         }
         Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -166,7 +166,7 @@ class AutofillAuthActivity : FragmentActivity() {
         else {
             Title("No login saved for $place")
             Asking(target)
-            Text("Sign in as usual. Android will then offer to save the login in Vigil.")
+            Text("Sign in as usual. Android will then offer to save the login in ShieldLark.")
             Button(onClick = { giveBack(response) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("OK") }
         }
     }
@@ -206,12 +206,12 @@ class AutofillAuthActivity : FragmentActivity() {
         val saved = item.fields["url"]?.let(SiteHosts::hostOf)
         when (match.ask) {
             Ask.NOT_ENCRYPTED -> Warning("This page is not encrypted, or the browser did not say that it is. Others on the network could read your password.")
-            Ask.APP_NOT_CONFIRMED -> Warning("Vigil has this app's name on record but never saw the app itself, so it can't tell the real app from a copy. Continue only if you installed it from its official store page. Vigil will then remember it.")
-            Ask.OTHER_SITE_IN_APP -> Warning("The app shows a web page that Vigil can't match to this login" + (if (saved != null) ", which was saved for $saved." else ".") + " Continue only if you expected to sign in here.")
+            Ask.APP_NOT_CONFIRMED -> Warning("ShieldLark has this app's name on record but never saw the app itself, so it can't tell the real app from a copy. Continue only if you installed it from its official store page. ShieldLark will then remember it.")
+            Ask.OTHER_SITE_IN_APP -> Warning("The app shows a web page that ShieldLark can't match to this login" + (if (saved != null) ", which was saved for $saved." else ".") + " Continue only if you expected to sign in here.")
             Ask.NOTHING -> Unit
         }
         Buttons("Fill this login") {
-            if (match.ask == Ask.APP_NOT_CONFIRMED && !AutofillSaver.link(this, item.id, target)) say(VaultStore.lastError ?: "Vigil could not remember this app.")
+            if (match.ask == Ask.APP_NOT_CONFIRMED && !AutofillSaver.link(this, item.id, target)) say(VaultStore.lastError ?: "ShieldLark could not remember this app.")
             giveBack(AutofillHelper.loginDataset(this, screen, item, place))
         }
     }
@@ -220,7 +220,7 @@ class AutofillAuthActivity : FragmentActivity() {
     private fun Save(typed: TypedLogin, target: Target, place: String) {
         val plan = remember { AutofillSaver.plan(this, typed, target) }
         var error by remember { mutableStateOf<String?>(null) }
-        fun done(ok: Boolean, text: String) { if (ok) { say(text); finish() } else error = VaultStore.lastError ?: "Vigil could not save this login." }
+        fun done(ok: Boolean, text: String) { if (ok) { say(text); finish() } else error = VaultStore.lastError ?: "ShieldLark could not save this login." }
         fun item(id: String) = VaultStore.items.value.firstOrNull { it.id == id }
         when (plan) {
             SavePlan.AlreadySaved -> LaunchedEffect(Unit) { say("This login is already in your vault."); finish() }
@@ -228,7 +228,7 @@ class AutofillAuthActivity : FragmentActivity() {
                 Title("Save this login?")
                 Asking(target)
                 Text(if (typed.username.isBlank()) "No user name was found. You can add it in the vault later." else "User name: ${typed.username}")
-                Buttons("Save", no = "Not now") { done(AutofillSaver.saveNew(this, typed, target), "Saved to your Vigil vault.") }
+                Buttons("Save", no = "Not now") { done(AutofillSaver.saveNew(this, typed, target), "Saved to your ShieldLark vault.") }
             }
             is SavePlan.Update -> {
                 Title("Update your password for $place?")
@@ -239,21 +239,21 @@ class AutofillAuthActivity : FragmentActivity() {
             is SavePlan.Link -> {
                 Title("Use a saved login in this app?")
                 Asking(target)
-                Text("You just signed in here with the login saved as \"${item(plan.id)?.title.orEmpty()}\". Vigil can offer it in this app from now on.")
-                Buttons("Yes, use it here", no = "Not now") { done(AutofillSaver.link(this, plan.id, target), "Vigil will offer this login here.") }
+                Text("You just signed in here with the login saved as \"${item(plan.id)?.title.orEmpty()}\". ShieldLark can offer it in this app from now on.")
+                Buttons("Yes, use it here", no = "Not now") { done(AutofillSaver.link(this, plan.id, target), "ShieldLark will offer this login here.") }
             }
             is SavePlan.Choose -> {
                 var picked by remember { mutableStateOf<String?>(null) }
                 Title("Which login is this for $place?")
                 Asking(target)
-                Text("Vigil could not see the user name. Choose the login whose password you just typed.")
+                Text("ShieldLark could not see the user name. Choose the login whose password you just typed.")
                 Column(Modifier.selectableGroup()) {
                     plan.ids.mapNotNull(::item).forEach { i -> Choice(picked == i.id, i.title, i.username()) { picked = i.id } }
                     Choice(picked == "", "A new login", "") { picked = "" }
                 }
                 Buttons(if (picked == "") "Save as new" else "Update password", enabled = picked != null, no = "Not now") {
                     val id = picked
-                    if (id.isNullOrEmpty()) done(AutofillSaver.saveNew(this, typed, target), "Saved to your Vigil vault.")
+                    if (id.isNullOrEmpty()) done(AutofillSaver.saveNew(this, typed, target), "Saved to your ShieldLark vault.")
                     else done(AutofillSaver.updatePassword(this, id, typed, target), "Password updated.")
                 }
             }
@@ -300,12 +300,12 @@ class AutofillAuthActivity : FragmentActivity() {
                 }
             })
             runCatching {
-                prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(tr("Unlock Vigil")).setSubtitle(tr(why)).setNegativeButtonText(tr("Use password")).build(), BiometricPrompt.CryptoObject(cipher))
+                prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(tr("Unlock ShieldLark")).setSubtitle(tr(why)).setNegativeButtonText(tr("Use password")).build(), BiometricPrompt.CryptoObject(cipher))
             }.onFailure { error = "The fingerprint or face prompt could not be shown. Use your master password." }
         }
         LaunchedEffect(Unit) { if (enrolled) withBiometric() }
 
-        Title("Unlock Vigil")
+        Title("Unlock ShieldLark")
         Text(why)
         Asking(target)
         OutlinedTextField(password, { password = it; error = null }, Modifier.fillMaxWidth(), label = { Text("Master password") }, singleLine = true, isError = error != null,

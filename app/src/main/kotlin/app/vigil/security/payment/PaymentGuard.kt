@@ -119,7 +119,7 @@ object PaymentGuard {
                     storeFile = file
                 }.isSuccess
                 if (canSave) logLater("Trusted payees need to be added again",
-                    "Vigil could not open its saved payees on two starts in a row, so it set that file aside and started a new one. " +
+                    "ShieldLark could not open its saved payees on two starts in a row, so it set that file aside and started a new one. " +
                         "Open Trusted payees and add the people you pay again, from numbers you already had.")
                 fresh
             }
@@ -191,7 +191,7 @@ object PaymentGuard {
      * @param userSaid the person's own earlier verdict for this sender or message (1 scam, 0 not a scam), if the caller
      *   already looked it up; a sender or message they marked "not a scam" is never raised
      */
-    fun screen(ctx: Context, channel: String, sender: String, text: String, senderIsSavedContact: Boolean, userSaid: Int? = null) {
+    fun screen(ctx: Context, channel: String, sender: String, text: String, senderIsSavedContact: Boolean, userSaid: Int? = null, scope: String = "") {
         try {
             if (text.isBlank() || !enabledNow || !allowed()) return
             val said = userSaid ?: runCatching { Feedback.override(sender, text) }.getOrNull()
@@ -210,7 +210,7 @@ object PaymentGuard {
                 changed()
             }
             // One notification per case, and never a second one for a text another check already alerted on.
-            if (out.notify && AlertDedup.first(text)) {
+            if (out.notify && AlertDedup.firstMessage(channel, sender, text, scope)) {
                 Notifier.alert(ctx, c.title, c.action, Severity.HIGH, route = "payment")
                 synchronized(lock) { book.markNotified(c.id) }
                 changed()
@@ -230,6 +230,19 @@ object PaymentGuard {
 
     // ---------------------------------------------------------------------------------------------------------- cases
 
+    fun checkAccount(id: String, input: String, channel: String): AccountReview {
+        val result = synchronized(lock) { book.checkAccount(id, input, channel, System.currentTimeMillis()) }
+        changed()
+        return result
+    }
+
+    fun recordCallback(expected: VerificationCase, number: String?, result: String, remember: Boolean): Boolean {
+        val c = synchronized(lock) { book.recordCallback(expected, number, result, remember, System.currentTimeMillis()) } ?: return false
+        changed()
+        if (result == "Confirmed") confirmed(c, c.callbacks.last().remembered)
+        return true
+    }
+
     /**
      * "They confirmed it": the person called the saved number and the request was real. With [remember], the new
      * account (and the new number, when that was the claim) is saved for the payee.
@@ -237,15 +250,19 @@ object PaymentGuard {
     fun markVerified(caseId: String, remember: Boolean = false): VerificationCase? {
         val c = synchronized(lock) { book.markVerified(caseId, remember, System.currentTimeMillis()) } ?: return null
         changed()
+        confirmed(c, remember)
+        return c
+    }
+
+    private fun confirmed(c: VerificationCase, remember: Boolean) {
         // The request was real, so it is no longer a sign of an attack either.
         c.eventIds.forEach { IncidentCorrelationEngine.retract(it) }
         runCatching {
             val who = book.payee(c.payeeId)?.name ?: c.who.ifBlank { "the sender" }
             EventLog.add(EventKind.SECURITY, Severity.INFO, "Confirmed by a call: $who",
-                "You called the number you saved and the request was real." + if (remember && c.payeeId != null) "\nThe new details were saved for $who." else "",
+                "You reported confirming the request by phone." + if (remember && c.payeeId != null) "\nThe new details were saved for $who." else "",
                 source = c.sender, tags = listOf("payee", "payee:verified") + phoneTag(c))
         }
-        return c
     }
 
     /** "It was a scam": closes the case. Later messages from the same sender are always treated as High risk. */
@@ -253,7 +270,7 @@ object PaymentGuard {
         val c = synchronized(lock) { book.markScam(caseId, System.currentTimeMillis()) } ?: return null
         changed()
         runCatching {
-            EventLog.add(EventKind.SYSTEM, Severity.INFO, "Marked as a scam: ${c.title}", "No money was sent to the new details. Vigil will treat this sender as High risk from now on.",
+            EventLog.add(EventKind.SYSTEM, Severity.INFO, "Marked as a scam: ${c.title}", "You marked this request as a scam.",
                 source = c.sender, tags = listOf("payee") + phoneTag(c))
         }
         return c

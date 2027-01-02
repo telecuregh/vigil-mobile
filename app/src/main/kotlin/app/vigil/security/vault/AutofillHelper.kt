@@ -1,4 +1,4 @@
-@file:Suppress("DEPRECATION") // The RemoteViews forms work on every version Vigil supports; their replacements need Android 13.
+@file:Suppress("DEPRECATION") // The RemoteViews forms work on every version ShieldLark supports; their replacements need Android 13.
 package app.vigil.security.vault
 
 import app.vigil.security.i18n.tr
@@ -113,7 +113,7 @@ object AutofillHelper {
     private fun cardResponse(ctx: Context, screen: AutofillScreen, place: String, unlocked: Boolean, items: List<VaultItem>): FillResponse? {
         if (screen.fields.none { it.type == FieldType.CARD_NUMBER || it.type == FieldType.CARD_CVV }) return null
         if (unlocked && items.none { it.type == ItemType.CARD && !it.decoy }) return null
-        val ds = Dataset.Builder(row(ctx, "Use a card from Vigil", "You choose the card for $place"))
+        val ds = Dataset.Builder(row(ctx, "Use a card from ShieldLark", "You choose the card for $place"))
         screen.fields.forEach { ds.setValue(it.id, null) }
         ds.setAuthentication(ask(ctx, screen, AutofillAuthActivity.MODE_CARD))
         return FillResponse.Builder().addDataset(ds.build()).build()
@@ -135,7 +135,7 @@ object AutofillHelper {
         val fillable = listOfNotNull(user, password)
         if (fillable.isEmpty()) return if (save != null) builder.build() else null
         if (!unlocked) {
-            builder.setAuthentication(fillable.map { it.id }.toTypedArray(), ask(ctx, screen, AutofillAuthActivity.MODE_UNLOCK, clientState = clientState), row(ctx, "Unlock Vigil", "To fill a login for $place"))
+            builder.setAuthentication(fillable.map { it.id }.toTypedArray(), ask(ctx, screen, AutofillAuthActivity.MODE_UNLOCK, clientState = clientState), row(ctx, "Unlock ShieldLark", "To fill a login for $place"))
             return builder.build()
         }
         var added = 0
@@ -212,7 +212,7 @@ object AutofillHelper {
         val optional = (passwords.map { it.id } + listOfNotNull(user?.id, earlier)).filter { it != main.id }.distinct()
         return SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_USERNAME or SaveInfo.SAVE_DATA_TYPE_PASSWORD, arrayOf(main.id))
             .apply { if (optional.isNotEmpty()) setOptionalIds(optional.toTypedArray()) }
-            .setDescription(tr("Vigil keeps this login for $place in your encrypted vault."))
+            .setDescription(tr("ShieldLark keeps this login for $place in your encrypted vault."))
             .setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE).build()
     }
 

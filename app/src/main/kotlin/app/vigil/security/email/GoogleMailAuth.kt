@@ -66,7 +66,7 @@ object GoogleMailAuth {
         val code = (e as? ApiException)?.statusCode
         return when (code) {
             CommonStatusCodes.DEVELOPER_ERROR ->
-                "Google does not recognize this copy of Vigil (error 10). The Android OAuth client in Google Cloud must list package app.vigil.security and this build's SHA-1 signing fingerprint."
+                "Google does not recognize this copy of ShieldLark (error 10). The Android OAuth client in Google Cloud must list package app.vigil.security and this build's SHA-1 signing fingerprint."
             CommonStatusCodes.CANCELED, 16 -> "Sign-in was canceled"
             CommonStatusCodes.NETWORK_ERROR -> "No connection to Google. Check the internet and try again."
             CommonStatusCodes.SIGN_IN_REQUIRED -> "Add a Google account to this phone first (Settings > Passwords & accounts)"

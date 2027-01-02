@@ -39,7 +39,11 @@ data class Subscription(
 ) {
     fun days(today: LocalDate): Long = if (date.isEmpty()) Long.MAX_VALUE else LocalDate.parse(date).toEpochDay() - today.toEpochDay()
     fun description(today: LocalDate): String {
-        if (date.isEmpty()) return "$service · No confirmed end or billing date"
+        if (date.isEmpty()) return when {
+            cancelNotice -> "$service · Cancellation notice"
+            charged -> "$service · Payment reported"
+            else -> "$service · Add a date for reminders"
+        }
         val remaining = days(today)
         val whenDue = when {
             remaining < 0 -> "date passed"
@@ -66,10 +70,10 @@ internal object SubscriptionDetector {
     private val generic = setOf("alert","notice","reminder","important","subscription","your subscription","free","annual","paid","monthly","yearly","your","my","the","a","this","premium","current","new","your free")
     private val markers = listOf(
         Milestone.END to """(?:access (?:will )?(?:ends?|expires?)|(?:access|active|valid|available|continue using it) (?:through|until|till)|(?:end|expiration|expiry) date|expires?|expired|expiring|ends?|ending|ended|terminates?|cancel(?:led|ed) effective)""",
-        Milestone.RENEW to """(?:next renewal(?: date)?|renewal date|(?:auto[- ]?)?renews?|renewing)""",
-        Milestone.BILL to """(?:next (?:billing|payment|charge|bill)(?: date)?|will be (?:charged|billed|debited)|payment due|billing date)"""
+        Milestone.RENEW to """(?:next renewal(?: date)?|renewal date|renewal scheduled|(?:auto[- ]?)?renews?|renewing)""",
+        Milestone.BILL to """(?:next (?:billing|payment|charge|bill)(?: date)?|will be (?:charged|billed|debited)|payment due(?: date)?|billing date|next payment scheduled)"""
     ).map { (kind, marker) ->
-        kind to Regex("""(?i)\b($marker)\b(?:\s+automatically)?\s*(?:(?:on|is|at|due|for)\b\s*){0,2}[:\-]?\s*(?:on\s+)?(?:[a-z]{3,9},\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}(?:st|nd|rd|th)?[ -][a-z]{3,9},?[ -]\d{4}|[a-z]{3,9} \d{1,2}(?:st|nd|rd|th)?,? \d{4}|today|tomorrow|in \d{1,3} days?)\b""")
+        kind to Regex("""(?i)\b($marker)\b(?:\s+automatically)?\s*(?:(?:on|is|at|due|for|scheduled)\b\s*){0,2}[:\-]?\s*(?:on\s+)?(?:[a-z]{3,9},\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}(?:st|nd|rd|th)?[ -][a-z]{3,9},?[ -]\d{4}|[a-z]{3,9} \d{1,2}(?:st|nd|rd|th)?,? \d{4}|today|tomorrow|in \d{1,3} days?)\b""")
     }
     private val formats = listOf("d MMM uuuu","d MMMM uuuu","MMM d uuuu","MMMM d uuuu").map {
         DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(it).toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT)

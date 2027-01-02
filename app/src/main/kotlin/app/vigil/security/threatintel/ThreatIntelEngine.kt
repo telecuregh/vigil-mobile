@@ -151,7 +151,10 @@ object ThreatIntelEngine {
         val app = ctx.applicationContext
         appCtx = app
         Blobs.dir = app.filesDir
-        io.execute { safely("open") { openStore(app) } }
+        io.execute {
+            safely("report snapshot") { ReportSnapshot.load(app) }
+            safely("open") { openStore(app) }
+        }
     }
 
     private fun openStore(app: Context) {
@@ -232,7 +235,10 @@ object ThreatIntelEngine {
     // ---------------------------------------------------------------------------------------------
 
     /** Link checker: the listing for this site or exact page, or null. */
-    fun checkLink(host: String, url: String): IntelCore.LinkHit? = safely("checkLink") { core.checkLink(host, url, record = !HistoricalCheck.active) }?.also { if (!HistoricalCheck.active) matched() }
+    internal fun senderHost(host: String): IntelFinding? = safely("senderHost") { core.findHost(host) ?: ReportSnapshot.check(host,true) }
+
+    fun checkLink(host: String, url: String): IntelCore.LinkHit? = safely("checkLink") { core.checkLink(host, url, record = !HistoricalCheck.active)?.also { if (!HistoricalCheck.active) matched() }
+        ?: ReportSnapshot.check(host,false)?.let { IntelCore.LinkHit(it,false) } }
 
     /** File scanner: the listing for this exact file, or null. */
     fun checkFile(sha256: String): IntelFinding? = safely("checkFile") { core.checkFile(sha256) }?.also { matched() }
@@ -425,7 +431,7 @@ object ThreatIntelEngine {
     private fun toResult(a: IntelCore.Answer): LookupResult {
         val f = a.finding ?: return LookupResult(
             indicator = null, verdict = Verdict.UNKNOWN, reputation = 0f, confidence = 0f, offline = true,
-            explanation = "Not on any threat list Vigil has. That is not proof it is safe."
+            explanation = "Not on any threat list ShieldLark has. That is not proof it is safe."
         )
         val qualifier = when (f.band) {
             IntelBand.PROOF -> ""

@@ -25,17 +25,17 @@ import androidx.compose.ui.unit.dp
  */
 class VpnDisclosure internal constructor(private val ctx: Context) {
     enum class Kind(val key: String, val title: String, val lines: List<String>) {
-        TUNNEL("tunnel", "Vigil uses Android's VPN service", listOf(
+        TUNNEL("tunnel", "ShieldLark uses Android's VPN service", listOf(
             "What passes through: all internet traffic of this phone, or of the apps you choose. It is encrypted on this phone and goes to the VPN server you pick.",
             "What for: so the network you are on can't read or change it, and to block known scam, ad and tracker sites. Site lookups are checked against the block lists on this phone.",
-            "What Vigil's own server keeps: your VPN key and how much data you used this month. Not which sites you visit. A server you add yourself follows its owner's rules.",
-            "Vigil does not sell this traffic, use it for ads, or change what other apps show.",
+            "What ShieldLark's own server keeps: your VPN key and how much data you used this month. Not which sites you visit. A server you add yourself follows its owner's rules.",
+            "ShieldLark does not sell this traffic, use it for ads, or change what other apps show.",
         )),
         GUARD("guard", "Network Guard uses Android's VPN service", listOf(
             "What it sees: the names of the sites that apps on this phone look up. Not the pages, messages or passwords.",
             "What for: blocking scam, ad and tracker sites, and the sites a parent chose to block on this phone. Names are compared with lists on this phone.",
-            "Where it goes: lookups that aren't blocked go on to a DNS server, as they would without Vigil. Nothing is sent to Vigil's server or to another person.",
-            "Blocked scam sites are written in this phone's activity log. Vigil does not sell this data or use it for ads.",
+            "Where it goes: lookups that aren't blocked go on to a DNS server, as they would without ShieldLark. Nothing is sent to ShieldLark's server or to another person.",
+            "Blocked scam sites are written in this phone's activity log. ShieldLark does not sell this data or use it for ads.",
         )),
     }
 

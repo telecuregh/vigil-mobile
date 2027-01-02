@@ -1,6 +1,8 @@
 package app.vigil.security.ai
 
 import java.io.File
+import app.vigil.security.edition.Edition
+import app.vigil.security.edition.EditionRules
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -8,7 +10,14 @@ class ChatPromptTest {
     @Test fun assistantCoversEveryRegisteredScreen() {
         val path="src/main/kotlin/app/vigil/security/ui/MainActivity.kt"
         val nav=listOf(File(path),File("app/$path")).first { it.exists() }.readText()
-        val registered=Regex("""composable\("([a-z_]+)"\)""").findAll(nav).map { it.groupValues[1] }.toSet()
+        val literalRoutes=Regex("""composable\("([a-z_]+)"\)""").findAll(nav).map { it.groupValues[1] }.toSet()
+        val registered = if (Edition.FULL) literalRoutes else {
+            assertTrue(nav.contains("if (!Edition.FULL) composable(EditionRules.ROUTE)"))
+            val fullOnly = nav.lineSequence().filter { "if (Edition.FULL) composable(" in it }
+                .map { it.substringAfter('"').substringBefore('"') }.toSet()
+            assertEquals(EditionRules.leftOutRoutes, fullOnly)
+            literalRoutes - fullOnly + EditionRules.ROUTE
+        }
         assertTrue(registered.size >= 53)
         assertEquals(registered,FeatureGuide.tools.map { it.route }.toSet())
         assertEquals(registered.size,FeatureGuide.tools.size)
@@ -25,7 +34,7 @@ class ChatPromptTest {
             "Can you explain my VPN settings?" to "vpn",
             "How do I use parental controls?" to "parental",
             "Where do I find receipt verification?" to "receipt",
-            "Show my family location" to "family_location")
+            "Show my family location" to (if (Edition.FULL) "family_location" else EditionRules.ROUTE))
         cases.forEach { (q,route) -> assertEquals(q,route,FeatureGuide.find(q)?.route) }
         assertNull(FeatureGuide.find("Write a short story about a family coming home."))
         assertNull(FeatureGuide.find("What is a payment in economics?"))
@@ -39,7 +48,7 @@ class ChatPromptTest {
         cases.forEach { (q, route) -> assertEquals(q, route, FeatureGuide.find(q)?.route) }
         val routes = FeatureGuide.tools.map { it.route }.toSet()
         // Every screen an answer card or a phone-facts answer can open is a screen the guide knows.
-        assertTrue((KnowledgeRoutes.ALL + listOf("incidents", "baseline", "payment", "callerid", "links", "knowledge")).all { it in routes })
+        assertTrue((KnowledgeRoutes.ALL + listOf("incidents", "baseline", "payment", "callerid", "links", "knowledge")).all { EditionRules.destination(it, Edition.FULL) in routes })
         // The guide only describes a screen. Questions the engines or the knowledge answer are left to them.
         for (q in listOf("What changed on my phone?", "Am I under attack?", "Who is asking me for money?", "What are the latest scams?", "What is phishing?"))
             assertNull(q, FeatureGuide.find(q))

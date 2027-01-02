@@ -59,6 +59,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 import app.vigil.security.ui.theme.readable
 import app.vigil.security.ui.toggleRow
+import app.vigil.security.ui.choiceRow
 import androidx.compose.ui.semantics.*
 import app.vigil.security.ui.roomyLines
 import app.vigil.security.ui.expands
@@ -423,7 +424,7 @@ private fun VaultHomeScreen(hacked: Boolean = false) {
         val text = result.contents
         when {
             text == null -> if (OtpQr.cameraRefused(result)) notice = "Camera needed" to
-                "Vigil needs the camera to scan a QR code. Allow Camera for Vigil in your phone's Settings, under Apps, and try again. You can also type the setup key into the login by hand."
+                "ShieldLark needs the camera to scan a QR code. Allow Camera for ShieldLark in your phone's Settings, under Apps, and try again. You can also type the setup key into the login by hand."
             !VaultStore.unlocked.value -> Unit   // the vault locked itself while the camera was open: nothing is kept
             target == ScanFor.EDIT && editItem != null -> editScan = text
             else -> handleScan(text, if (target == ScanFor.EDIT) ScanFor.HOME else target)
@@ -462,12 +463,13 @@ private fun VaultHomeScreen(hacked: Boolean = false) {
         }
     }
 
-    val tabs = listOf("All", "Logins", "Cards", "IDs", "Notes", "Seeds", "Wi-Fi", "Passkeys")
-    val tabTypes = listOf(null, ItemType.LOGIN, ItemType.CARD, ItemType.IDENTITY, ItemType.NOTE, ItemType.SEED, ItemType.WIFI, ItemType.PASSKEY)
+    val tabs = listOf("All", "Logins", "Cards", "IDs", "Notes", "Seeds", "Wi-Fi", "Passkeys", "Claims")
+    val tabTypes = listOf(null, ItemType.LOGIN, ItemType.CARD, ItemType.IDENTITY, ItemType.NOTE, ItemType.SEED, ItemType.WIFI, ItemType.PASSKEY, ItemType.OTHER)
 
     val filteredItems = remember(allItems, searchQuery, selectedTab) {
         allItems
             .filter { !it.decoy }
+            .filter { selectedTab != tabs.lastIndex || Claims.record(it) }
             .filter { tabTypes[selectedTab] == null || it.type == tabTypes[selectedTab] }
             .filter {
                 searchQuery.isBlank() ||
@@ -475,7 +477,9 @@ private fun VaultHomeScreen(hacked: Boolean = false) {
                 searchable(it).any { v -> v.contains(searchQuery, true) } ||
                 it.notes.contains(searchQuery, true)
             }
-            .sortedWith(compareByDescending<VaultItem> { it.favorite }.thenByDescending { it.updated })
+            .sortedWith(if (selectedTab == tabs.lastIndex)
+                compareBy<VaultItem> { it.fields["claim_status"] == "Resolved" }.thenBy { it.fields["expiry"] ?: "9999" }
+                else compareByDescending<VaultItem> { it.favorite }.thenByDescending { it.updated })
     }
 
     // Navigate between detail/edit/home
@@ -536,6 +540,7 @@ private fun VaultHomeScreen(hacked: Boolean = false) {
                 topBar = {
                     if (selectMode) {
                         TopAppBar(
+                            colors = app.vigil.security.ui.securityBarColors(),
                             title = { Text("${selectedItems.size} selected") },
                             navigationIcon = { IconButton(onClick = { selectMode = false; selectedItems = emptySet() }) { Icon(Icons.Filled.Close, "Cancel") } },
                             actions = {
@@ -544,6 +549,7 @@ private fun VaultHomeScreen(hacked: Boolean = false) {
                         )
                     } else {
                         TopAppBar(
+                            colors = app.vigil.security.ui.securityBarColors(),
                             title = { Text("Vault", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold) },
                             actions = {
                                 IconButton(onClick = { showGenerator = true }) { Icon(Icons.Outlined.Password, "Generator") }
@@ -604,6 +610,11 @@ private fun VaultHomeScreen(hacked: Boolean = false) {
                         if (searchQuery.isBlank() && !selectMode && selectedTab in setOf(0, 2, 3)) item(key = "expiring") {
                             app.vigil.security.vault.docs.ExpiringSoonCard(if (tabTypes[selectedTab] == null) allItems else filteredItems) { detailItem = it }
                         }
+                        if (selectedTab == tabs.lastIndex && !selectMode) item {
+                            OutlinedButton({ editItem = Claims.create() }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                                Text("Add warranty or claim")
+                            }
+                        }
                         items(filteredItems, key = { it.id }) { item ->
                             VaultItemRow(
                                 item = item,
@@ -625,7 +636,7 @@ private fun VaultHomeScreen(hacked: Boolean = false) {
                                     Text(
                                         when {
                                             allItems.none { !it.decoy } -> "Your vault is empty. Tap + to add your first item, or the QR button to scan an authenticator setup code."
-                                            tabTypes[selectedTab] == ItemType.PASSKEY && searchQuery.isBlank() -> "No passkeys yet. A passkey appears here when you create one on a site and choose Vigil to save it."
+                                            tabTypes[selectedTab] == ItemType.PASSKEY && searchQuery.isBlank() -> "No passkeys yet. A passkey appears here when you create one on a site and choose ShieldLark to save it."
                                             else -> "No items found"
                                         },
                                         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -639,6 +650,7 @@ private fun VaultHomeScreen(hacked: Boolean = false) {
 
             // Dialogs
             if (showAddDialog) AddItemTypeDialog(
+                onClaim = { showAddDialog = false; editItem = Claims.create() },
                 onSelect = { type -> showAddDialog = false; editItem = VaultItem(type = type, title = "") },
                 onScan = { showAddDialog = false; launchScan(ScanFor.HOME, SCAN_PROMPT) },
                 onScanDocument = { showAddDialog = false; app.vigil.security.vault.docs.DocScan.start() },
@@ -709,7 +721,7 @@ private fun VaultItemRow(item: VaultItem, isSelected: Boolean, selectMode: Boole
         ItemType.WIFI -> item.fields["ssid"] ?: ""
         // Only the user name or the site: a passkey's key, credential id and user handle are never shown.
         ItemType.PASSKEY -> item.fields["userName"].orEmpty().ifBlank { item.fields["userDisplayName"].orEmpty() }.ifBlank { item.fields["rpId"].orEmpty() }
-        ItemType.OTHER -> item.notes.take(50)
+        ItemType.OTHER -> if (Claims.record(item)) Claims.summary(item.fields) else item.notes.take(50)
     }
 
     val bg = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
@@ -748,12 +760,17 @@ private fun VaultItemRow(item: VaultItem, isSelected: Boolean, selectMode: Boole
 // ════════════════════════════════════════════════════════════════════════════════
 
 @Composable
-private fun AddItemTypeDialog(onSelect: (ItemType) -> Unit, onScan: () -> Unit, onScanDocument: () -> Unit, onDismiss: () -> Unit) {
+private fun AddItemTypeDialog(onClaim: () -> Unit, onSelect: (ItemType) -> Unit, onScan: () -> Unit, onScanDocument: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add New Item") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                ListItem(
+                    headlineContent = { Text("Warranty or claim") },
+                    supportingContent = { Text("Track a purchase, its evidence and deadlines") },
+                    modifier = Modifier.clickable(role = Role.Button, onClick = onClaim)
+                )
                 ListItem(
                     headlineContent = { Text("Scan a document") },
                     supportingContent = { Text("Photograph a passport, license, insurance card or contract straight into the vault, or add a photo or PDF you already have", style = MaterialTheme.typography.bodySmall) },
@@ -797,7 +814,7 @@ private fun AddItemTypeDialog(onSelect: (ItemType) -> Unit, onScan: () -> Unit, 
 // ════════════════════════════════════════════════════════════════════════════════
 
 @Composable
-private fun ItemDetailScreen(item: VaultItem, onBack: () -> Unit, onEdit: (VaultItem) -> Unit) {
+private fun ItemDetailScreen(item: VaultItem, onBack: () -> Unit, onEdit: (VaultItem) -> Unit, readOnly: Boolean = false) {
     val ctx = LocalContext.current
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val totpRawValue = totpRaw(item)
@@ -809,18 +826,21 @@ private fun ItemDetailScreen(item: VaultItem, onBack: () -> Unit, onEdit: (Vault
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = app.vigil.security.ui.securityBarColors(),
                 title = { Text(raw(item.title), maxLines = roomyLines(1), overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
                 actions = {
+                    if (!readOnly) {
                     IconButton(onClick = {
                         if (!VaultStore.change(item.id) { it.copy(favorite = !item.favorite) })
                             Toast.makeText(ctx, tr(VaultStore.lastError ?: "Could not save"), Toast.LENGTH_SHORT).show()
                     }) {
                         Icon(if (item.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                            "Favorite", tint = if (item.favorite) Color(0xFFFFB300).readable() else MaterialTheme.colorScheme.onSurface)
+                            "Favorite", tint = if (item.favorite) Color(0xFFFFD878) else LocalContentColor.current) // a11y-on: #061637 icon
                     }
                     IconButton(onClick = { onEdit(item) }) { Icon(Icons.Outlined.Edit, "Edit") }
                     IconButton(onClick = { showDeleteConfirm = true }) { Icon(Icons.Outlined.Delete, "Delete") }
+                    }
                 }
             )
         }
@@ -872,12 +892,18 @@ private fun ItemDetailScreen(item: VaultItem, onBack: () -> Unit, onEdit: (Vault
                     item.fields["password"]?.takeIf { it.isNotBlank() }?.let { PasswordFieldRow("Password", it, onCopy = { copyToClipboard("Password", it) }) }
                     item.fields["security"]?.takeIf { it.isNotBlank() }?.let { FieldRow("Security", it) }
                 }
-                ItemType.NOTE, ItemType.OTHER -> item.fields["expiry"]?.takeIf { it.isNotBlank() }?.let { FieldRow("End or expiry date", app.vigil.security.vault.docs.shownExpiry(item)) }
+                ItemType.NOTE, ItemType.OTHER -> if (Claims.record(item)) {
+                    Text(Claims.summary(item.fields), fontWeight = FontWeight.Bold)
+                    for ((key, label) in Claims.labels + Claims.dates) {
+                        item.fields[key]?.takeIf { it.isNotBlank() }?.let { FieldRow(label, it) }
+                    }
+                    Text("Attach your receipt, warranty terms, photos and correspondence below.")
+                } else item.fields["expiry"]?.takeIf { it.isNotBlank() }?.let { FieldRow("End or expiry date", app.vigil.security.vault.docs.shownExpiry(item)) }
                 else -> {}
             }
-            app.vigil.security.vault.docs.ExpirySection(item)
+            if (!readOnly) app.vigil.security.vault.docs.ExpirySection(item)
 
-            OtherVersions(item, onCopy = ::copyToClipboard)
+            if (!readOnly) OtherVersions(item, onCopy = ::copyToClipboard)
 
             // Notes
             if (item.notes.isNotBlank()) {
@@ -889,7 +915,8 @@ private fun ItemDetailScreen(item: VaultItem, onBack: () -> Unit, onEdit: (Vault
 
             // Attached files (photos of documents, PDFs ...), encrypted with the vault key
             Spacer(Modifier.height(16.dp))
-            AttachmentsSection(item)
+            if (!readOnly) AttachmentsSection(item)
+            else if (item.attachments.isNotEmpty()) Text("Include attachments in your encrypted backup to recover them.")
 
             // Metadata
             Spacer(Modifier.height(24.dp))
@@ -989,6 +1016,7 @@ private fun PasskeyDetailScreen(item: VaultItem, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = app.vigil.security.ui.securityBarColors(),
                 title = { Text(raw(site), maxLines = roomyLines(1), overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
                 actions = { IconButton(onClick = { showDeleteConfirm = true }) { Icon(Icons.Outlined.Delete, "Delete passkey") } }
@@ -1024,7 +1052,7 @@ private fun PasskeyDetailScreen(item: VaultItem, onBack: () -> Unit) {
             title = { Text("Delete this passkey?") },
             text = {
                 Text(
-                    "Signing in to $site with this passkey will stop working. Vigil can not get it back. " +
+                    "Signing in to $site with this passkey will stop working. ShieldLark can not get it back. " +
                         "Make sure you have another way to sign in to this account first."
                 )
             },
@@ -1186,6 +1214,7 @@ private fun ItemEditScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = app.vigil.security.ui.securityBarColors(),
                 title = { Text(if (isNew) "Add ${type.label}" else "Edit ${type.label}") },
                 navigationIcon = { IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, "Cancel") } },
                 actions = {
@@ -1196,6 +1225,10 @@ private fun ItemEditScreen(
                             if (problem != null) { formError = problem; return@TextButton }
                         }
                         val clean = fields.toMap().filterValues { it.isNotBlank() }.toMutableMap()
+                        if (existingItem != null && Claims.record(existingItem)) {
+                            val error = Claims.normalize(clean)
+                            if (error != null) { formError = error; return@TextButton }
+                        }
                         // Legacy keys written by older screens are folded into the one this form edits.
                         if (type == ItemType.LOGIN) { clean.remove("totp"); clean.remove("totp secret") }
                         // A date is saved in the one clear form, unless the person left it as it was.
@@ -1272,7 +1305,22 @@ private fun ItemEditScreen(
                     }
                 }
                 // A passkey is never opened here (see PasskeyDetailScreen); the branch only keeps the list complete.
-                ItemType.NOTE, ItemType.OTHER -> app.vigil.security.vault.docs.ExpiryField(fields["expiry"].orEmpty(), "End or expiry date (optional)") { fields["expiry"] = it }
+                ItemType.NOTE, ItemType.OTHER -> if (existingItem != null && Claims.record(existingItem)) {
+                    Text("Warranty and claims", style = MaterialTheme.typography.titleMedium)
+                    Text("Save first, then open the record to attach evidence. Your existing vault backup and sync settings apply.")
+                    for ((key, label) in Claims.labels) EditField(fields, key, label)
+                    for ((key, label) in Claims.dates) {
+                        app.vigil.security.vault.docs.ExpiryField(fields[key].orEmpty(), label) { fields[key] = it }
+                    }
+                    Text("Only the claim deadline uses vault reminders. Clear that date to stop them.")
+                    Text("Claim status", fontWeight = FontWeight.Bold)
+                    Claims.statuses.forEach { status ->
+                        Row(Modifier.fillMaxWidth().choiceRow(fields["claim_status"] == status) { fields["claim_status"] = status }, verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(fields["claim_status"] == status, null, Modifier.padding(14.dp))
+                            Text(status)
+                        }
+                    }
+                } else app.vigil.security.vault.docs.ExpiryField(fields["expiry"].orEmpty(), "End or expiry date (optional)") { fields["expiry"] = it }
                 ItemType.PASSKEY -> {}
             }
 
@@ -1301,7 +1349,7 @@ private fun ItemEditScreen(
         AlertDialog(
             onDismissRequest = { replaceWith = null },
             title = { Text("Replace the authenticator code?") },
-            text = { Text("This login already has an authenticator code. If you replace it and save, Vigil stops making the old codes. Only do this if the site gave you this new QR code.") },
+            text = { Text("This login already has an authenticator code. If you replace it and save, ShieldLark stops making the old codes. Only do this if the site gave you this new QR code.") },
             confirmButton = { TextButton(onClick = { replaceWith = null; useCode(entry) }) { Text("Replace", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { replaceWith = null }) { Text("Keep the current one") } }
         )
@@ -1514,7 +1562,7 @@ private fun HealthDashboardScreen(items: List<VaultItem>, onBack: () -> Unit) {
 
     BackHandler(onBack = onBack)
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Password Health", modifier = Modifier.asHeading()) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } }) }
+        topBar = { TopAppBar(colors = app.vigil.security.ui.securityBarColors(), title = { Text("Password Health", modifier = Modifier.asHeading()) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } }) }
     ) { padding ->
         if (loading) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
@@ -1678,7 +1726,7 @@ private fun VaultSettingsScreen(onBack: () -> Unit) {
     var showCsvImport by remember { mutableStateOf(false) }
     if (showCsvImport) { app.vigil.security.vault.VaultImportScreen(onBack = { showCsvImport = false }); return }
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Vault Settings", modifier = Modifier.asHeading()) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } }) }
+        topBar = { TopAppBar(colors = app.vigil.security.ui.securityBarColors(), title = { Text("Vault Settings", modifier = Modifier.asHeading()) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } }) }
     ) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
             // Change master password
@@ -1783,7 +1831,7 @@ private fun VaultSettingsScreen(onBack: () -> Unit) {
             // Import
             ListItem(
                 headlineContent = { Text("Import encrypted backup") },
-                supportingContent = { Text("Merge items from a Vigil backup; existing items are never overwritten") },
+                supportingContent = { Text("Merge items from a ShieldLark backup; existing items are never overwritten") },
                 leadingContent = { Icon(Icons.Outlined.FileUpload, null) },
                 modifier = Modifier.clickable(role = Role.Button) {
                     VaultBackupJob.wantImport = true
@@ -1960,4 +2008,44 @@ private fun AttachmentsSection(item: VaultItem) {
             dismissButton = { TextButton({ saveAsk = null }) { Text("Cancel") } })
     }
     if (outside) AlertDialog(onDismissRequest = { outside = false }, title = { Text("Saved") }, text = { Text(app.vigil.security.vault.docs.DocScan.OUTSIDE.text) }, confirmButton = { TextButton({ outside = false }) { Text("OK") } })
+}
+
+/** Local recovery never grants a subscription or enables editing, sync or autofill. */
+@Composable
+internal fun VaultRecovery() {
+    val restricted by app.vigil.security.behavioral.TrustManager.restrictions.collectAsState()
+    if (restricted?.canAccessVault == false) {
+        app.vigil.security.ui.TrustedUserBlocked("the vault", restricted!!.name)
+        return
+    }
+    val unlocked by VaultStore.unlocked.collectAsState()
+    val ctx = LocalContext.current
+    val owner = app.vigil.security.guardian.rememberOwnerCheck()
+    if (!unlocked) {
+        app.vigil.security.looking.LookingMemory.locked()
+        Column {
+            Text("Offline recovery · Unlock to view saved items or export a backup.", Modifier.padding(16.dp))
+            VaultUnlockScreen()
+        }
+        return
+    }
+    VaultBackupHost()
+    app.vigil.security.looking.LookGuard(onLock = { VaultStore.lock() }) {
+        val entries by VaultStore.items.collectAsState()
+        val visible = entries.filterNot { it.decoy || it.type == ItemType.PASSKEY }
+        var chosen by remember { mutableStateOf<String?>(null) }
+        val item = visible.firstOrNull { it.id == chosen }
+        if (item != null) ItemDetailScreen(item, onBack = { chosen = null }, onEdit = {}, readOnly = true)
+        else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+            Text("Vault recovery · Read only", style = MaterialTheme.typography.titleLarge)
+            Text("Verify your plan online to resume editing. Passkeys are excluded from this view.")
+            Button({
+                owner.run("Save a vault backup?", "save a vault backup") {
+                    if (VaultStore.unlocked.value) app.vigil.security.vault.VaultBackupJob.begin(ctx)
+                }
+            }) { Text("Export encrypted backup") }
+            OutlinedButton({ VaultStore.lock() }) { Text("Lock vault") }
+            for (entry in visible) TextButton({ chosen = entry.id }) { Text(raw(entry.title)) }
+        }
+    }
 }

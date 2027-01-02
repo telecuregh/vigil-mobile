@@ -55,7 +55,7 @@ internal object PhoneReader {
         // With parental controls on, their own watch tells about this, so that one event never gives two notices.
         Protection.SCREEN -> if (screenAccess(ctx) != true && ParentalWatch.controlsOn()) Reading(p, State.UNKNOWN) else ReadRules.granted(p, screenWanted(), screenAccess(ctx),
             if (AdvancedProtection.blocksAccessibility(ctx)) Why.ADVANCED_PROTECTION else Why.ACCESS)
-        Protection.ALERTS -> ReadRules.granted(p, true, Notifier.canNotify(ctx), Why.BLOCKED)
+        Protection.ALERTS -> ReadRules.granted(p, true, Notifier.canAlert(ctx), Why.BLOCKED)
         // The same for the web filter: parental watch says it stopped covering the phone.
         Protection.NETWORK -> if (ParentalWatch.controlsOn() && app.vigil.security.parental.ContentFilter.getConfig().enabled && !NetworkFilter.now().inPlace) Reading(p, State.UNKNOWN) else ReadRules.network(
             licensed = Licensing.has(Licensing.Feature.VPN_GUARD), switchOn = Prefs.vpnGuardEnabled, filter = NetworkFilter.now(), otherVpnUp = otherVpnUp(ctx), end = guardEnd(ctx))

@@ -7,6 +7,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import app.vigil.security.enterprise.EnterpriseClient
+import app.vigil.security.i18n.Text
+import app.vigil.security.i18n.tr
 import app.vigil.security.ui.SectionCard
 import com.android.billingclient.api.*
 import kotlinx.coroutines.*
@@ -16,7 +18,7 @@ import javax.net.ssl.HttpsURLConnection
 /** One client for the process. No activity or purchase token is persisted here. */
 internal object StorePlans : PurchasesUpdatedListener, BillingClientStateListener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private const val URL = "https://vigil.holysteps.org/api/billing/play"
+    private const val URL = "https://shieldlark.holysteps.org/api/billing/play"
     private val products = mapOf("vigil_personal" to Tier.ESSENTIALS, "vigil_premium" to Tier.PREMIUM, "vigil_family" to Tier.FAMILY)
     private var client: BillingClient? = null
     private var connecting = false
@@ -104,7 +106,7 @@ internal object StorePlans : PurchasesUpdatedListener, BillingClientStateListene
         val p = items.firstOrNull { it.purchaseState == Purchase.PurchaseState.PURCHASED && it.products.singleOrNull() in products }
         if (p == null) { message = "Payment pending. Access starts after confirmation."; return }
         val current = Licensing.current.value
-        if (current != null && !current.expired && current.name !in setOf("Google Play","Vigil trial")) {
+        if (current != null && !current.expired && current.name !in setOf("Google Play","ShieldLark trial")) {
             message = "Another license is active. Review it before restoring Google Play."
             return
         }
@@ -133,25 +135,27 @@ internal object StorePlans : PurchasesUpdatedListener, BillingClientStateListene
         else -> null
     }
 
-    @Composable fun Panel() {
+    @Composable fun Panel(selected: Tier? = null) {
         val activity = activity(LocalContext.current) ?: return
         val license by Licensing.current.collectAsState()
         SectionCard("Google Play subscriptions") {
             if (message.isNotBlank()) Text(message)
-            if (!owned && (license == null || license?.expired == true || license?.name == "Vigil trial") &&
+            if (selected != null && !owned && (license == null || license?.expired == true || license?.name == "ShieldLark trial") &&
                 EnterpriseClient.baseUrl() == app.vigil.security.BuildConfig.ENTERPRISE_URL && offers.isNotEmpty()) {
-                Text("Renews automatically until cancelled in Google Play. Family covers up to five devices.")
-                for (item in offers.sortedBy { products[it.productId]?.rank }) {
+                var hasPrice = false
+                for (item in offers.filter { products[it.productId] == selected }) {
                     val tier = products[item.productId] ?: continue
                     for (offer in item.subscriptionOfferDetails.orEmpty()) {
                         if (offer.offerId != null) continue
                         val price = offer.pricingPhases.pricingPhaseList.singleOrNull() ?: continue
                         val period = when (offer.basePlanId to price.billingPeriod) {
-                            "monthly" to "P1M" -> "month"
-                            "yearly" to "P1Y" -> "year"
+                            "monthly" to "P1M" -> tr("per month")
+                            "yearly" to "P1Y" -> tr("per year")
                             else -> continue
                         }
                         if (price.recurrenceMode != ProductDetails.RecurrenceMode.INFINITE_RECURRING) continue
+                        if (!hasPrice) Text("Renews automatically until cancelled in Google Play.")
+                        hasPrice = true
                         OutlinedButton(enabled = !busy, onClick = {
                             val product = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(item)
                                 .setOfferToken(offer.offerToken).build()
@@ -161,9 +165,10 @@ internal object StorePlans : PurchasesUpdatedListener, BillingClientStateListene
                                 busy = false
                                 message = "Checkout unavailable. Refresh your offers."
                             }
-                        }) { Text("${tier.label} · ${price.formattedPrice} per $period") }
+                        }) { Text("${tr(tier.label)} · ${price.formattedPrice} $period") }
                     }
                 }
+                if (!hasPrice) Text("This plan is currently unavailable on Google Play.")
             }
             TextButton(enabled = !busy, onClick = { last = 0L; resume(activity) }) { Text("Restore purchases") }
             TextButton(onClick = { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW,

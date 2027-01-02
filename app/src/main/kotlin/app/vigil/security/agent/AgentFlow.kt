@@ -246,7 +246,7 @@ internal object AgentFlow {
 
     /** The older commands, through the same checks as before. */
     private fun phone(ctx: Context, command: PhoneCommand, tainted: Boolean): Pair<Answer, Boolean> {
-        val answer = PhoneAssist.handle(ctx, command, tainted) ?: return say(tr("Vigil could not do that on this phone.")) to false
+        val answer = PhoneAssist.handle(ctx, command, tainted) ?: return say(tr("ShieldLark could not do that on this phone.")) to false
         val action = answer.action ?: return answer to true
         if (!answer.runNow) return answer to false
         return if (PhoneAssist.perform(ctx, action)) answer.copy(action = null, runNow = false) to true
@@ -277,7 +277,7 @@ internal object AgentFlow {
     private fun briefing(ctx: Context, tainted: Boolean): Answer {
         val alerts = alerts(ctx)
         val mail = PhoneAssist.handle(ctx, PhoneCommand.ReadMail(unread = true, today = true), tainted)
-        val calendar = tr("Vigil cannot read your calendar. Say “show my calendar” to open it.")
+        val calendar = tr("ShieldLark cannot read your calendar. Say “show my calendar” to open it.")
         val dates = runCatching { Subscriptions.due(Subscriptions.load(ctx), java.time.LocalDate.now()) }.getOrDefault(emptyList())
         val due = if (dates.isEmpty()) null else tr("Subscription dates in the next 7 days:") + "\n" + dates.joinToString("\n") { "• ${it.service} · ${it.date}" }
         val text = listOfNotNull(alerts.text, due, mail?.let { tr("Unread email today:") + "\n" + it.text }, calendar).joinToString("\n\n")
@@ -312,7 +312,7 @@ internal object AgentFlow {
         if (!r.plan) return say(tr("Opened in your browser.")) to true
         val missing = why == null && LocalLlm.strongMissing(ctx)
         return say(tr("Opened in your browser.") + " " + (why?.let { tr("I could not do the rest for you:") + " " + it }
-            ?: tr("To do the rest for you, Vigil needs the stronger on-device AI (Smart or Max). Download it in AI settings.")),
+            ?: tr("To do the rest for you, ShieldLark needs the stronger on-device AI (Smart or Max). Download it in AI settings.")),
             route = if (missing) GET_MODEL else if (why != null && Edition.FULL) "settings" else null) to false
     }
 
@@ -364,7 +364,7 @@ internal object AgentFlow {
 
     suspend fun goal(ctx: Context, asked: String, start: String? = null): Answer {
         val goal = if ("the email app" in asked) asked.replace("the email app", mailApp(ctx) ?: "the email app") else asked
-        kotlin.coroutines.coroutineContext[NoPhoneControl]?.let { it.refused(); return say(tr("That needs your tap. Open Vigil from the notification.")) }
+        kotlin.coroutines.coroutineContext[NoPhoneControl]?.let { it.refused(); return say(tr("That needs your tap. Open ShieldLark from the notification.")) }
         AgentRunner.unavailable(ctx)?.let { return say(it, route = if (Edition.FULL) "settings" else null) }
         Understand.refusal(goal)?.let { return say(tr(it)) }
         val instruction = if (start == null) AppInstructions.parse(goal,apps(ctx)) else null
@@ -445,7 +445,7 @@ internal object AgentFlow {
                     if (LearningStore.avoided(ctx, said, asked) != null) holdBack(said, asked, false)
                     else { AgentRunner.refused = false; goal(ctx, said).also { note(ctx, said, asked) } }
                 }
-                else -> say(got.answer, BRAIN, spoken = got.answer.take(600)).copy(note = "Written by a strong AI through your Vigil server. It can be wrong.")
+                else -> say(got.answer, BRAIN, spoken = got.answer.take(600)).copy(note = "Written by a strong AI through your ShieldLark server. It can be wrong.")
             }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (e: Exception) { CrashReporter.recordCaught("AgentFlow.brain", e); null }

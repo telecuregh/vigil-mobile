@@ -200,14 +200,14 @@ object ParentalWatch {
     /** Called behind the PIN. Fails, and says why, unless a parent's phone in the family will really be told. */
     suspend fun startSharing(): Result<Int> = withContext(lane) {
         runCatching {
-            check(noticeCanShow()) { "Allow notifications for Vigil first. The child must be able to see that controls are on." }
+            check(noticeCanShow()) { "Allow notifications for ShieldLark first. The child must be able to see that controls are on." }
             check(controlsOn()) { "Turn parental controls or the web filter on first." }
-            check(Prefs.orgToken.isNotBlank()) { "This phone isn't connected to a Vigil family yet. Join one in the Family screen." }
+            check(Prefs.orgToken.isNotBlank()) { "This phone isn't connected to a ShieldLark family yet. Join one in the Family screen." }
             val ids = (Caregiver.http("GET", "/api/family/mine") as? JsonArray).orEmpty().mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.longOrNull }
-            check(ids.isNotEmpty()) { "Join your Vigil family on this phone first (Family screen)." }
+            check(ids.isNotEmpty()) { "Join your ShieldLark family on this phone first (Family screen)." }
             var parents = 0; val joined = HashSet<String>(); var why: Throwable? = null
             for (id in ids) runCatching { share(id, true) }.onSuccess { parents += it; joined += id.toString() }.onFailure { why = it }
-            if (joined.isEmpty()) throw why ?: IllegalStateException("No parent's phone was found in your Vigil family.")
+            if (joined.isEmpty()) throw why ?: IllegalStateException("No parent's phone was found in your ShieldLark family.")
             sp.edit(commit = true) {
                 putBoolean(KEY_SHARE, true); putStringSet(KEY_FAMILIES, joined); remove(KEY_LEAVING); remove(KEY_QUEUE); putBoolean(KEY_HIDDEN, false)
                 putLong(KEY_LAST_OK, System.currentTimeMillis()); putString(KEY_SENT_STATE, stateJson().toString()); remove(KEY_LAST_ERROR)
@@ -258,7 +258,7 @@ object ParentalWatch {
                     .onSuccess { sp.edit { putLong(KEY_LAST_OK, now); putString(KEY_SENT_STATE, st) } }.onFailure { error = it }
         }
         val e = error
-        sp.edit { if (e == null) remove(KEY_LAST_ERROR) else putString(KEY_LAST_ERROR, e.message ?: "Could not reach Vigil's server.") }
+        sp.edit { if (e == null) remove(KEY_LAST_ERROR) else putString(KEY_LAST_ERROR, e.message ?: "Could not reach ShieldLark's server.") }
         if (e is app.vigil.security.enterprise.EnterpriseClient.Offline) WorkManager.getInstance(ctx).enqueueUniqueWork(WORK_SEND, ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<ParentalWatchWorker>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
         return e == null

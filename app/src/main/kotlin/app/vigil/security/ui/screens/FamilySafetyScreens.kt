@@ -3,6 +3,7 @@
 package app.vigil.security.ui.screens
 
 import android.Manifest
+import app.vigil.security.family.receivesSos
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -48,13 +49,13 @@ fun CaregiverScreen() {
     var loading by remember { mutableStateOf(true) }
     fun reload() { scope.launch { loading = true; Caregiver.load().onSuccess { states = it; msg = null }.onFailure { msg = it.message }; loading = false } }
     val gate = app.vigil.security.guardian.rememberProtectionGate()
-    fun setShare(want: Boolean) { scope.launch { Caregiver.setConsent(want).onSuccess { n -> share = want; msg = if (want && n == 0) "On, but no other phone in your family can receive alerts yet. Phones with Vigil from Google Play can't." else if (want) "On. Your family will be told about serious scams." else "Off. Nothing is shared."; reload() }.onFailure { msg = it.message } } }
+    fun setShare(want: Boolean) { scope.launch { Caregiver.setConsent(want).onSuccess { n -> share = want; msg = if (want && n == 0) "On, but no other phone in your family can receive alerts yet. Phones with ShieldLark from Google Play can't." else if (want) "On. Your family will be told about serious scams." else "Off. Nothing is shared."; reload() }.onFailure { msg = it.message } } }
     LaunchedEffect(Unit) { reload() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Caregiver mode", modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         SectionCard("Let my family help protect me") {
-            Text("When Vigil blocks or flags a serious scam call, text, link or fake voice on THIS phone, your Vigil family gets an alert so someone can call you before money moves. They see what kind of threat and the number — never your messages.", style = MaterialTheme.typography.bodySmall)
+            Text("When ShieldLark blocks or flags a serious scam call, text, link or fake voice on THIS phone, your ShieldLark family gets an alert so someone can call you before money moves. They see what kind of threat and the number — never your messages.", style = MaterialTheme.typography.bodySmall)
             Row(modifier = Modifier.toggleRow(share) { want -> if (want) setShare(true) else gate.turnOff(app.vigil.security.guardian.GateItem.FAMILY_SHARING) { setShare(false) } }, verticalAlignment = Alignment.CenterVertically) {
                 Text("Share scam alerts with my family", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                 Switch(checked = share, onCheckedChange = null)
@@ -106,18 +107,47 @@ fun DrivingScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Driving safety", modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         SectionCard("Drive & crash detection") {
-            Text("Vigil notices when you're driving, records a summary (distance, top speed, hard braking), and watches for a crash: a hard impact plus a sudden stop. If it detects one you get 30 seconds to say you're OK; otherwise " + (if (app.vigil.security.edition.Edition.FULL) "your family is alerted with your location." else "your SOS contacts get a text, with your location if you allowed that on the SOS screen. Trips stay on this phone."), style = MaterialTheme.typography.bodySmall)
+            Text("ShieldLark notices when you're driving, records a summary (distance, top speed, hard braking), and watches for a crash: a hard impact plus a sudden stop. If it detects one you get 30 seconds to say you're OK; otherwise " + (if (app.vigil.security.edition.Edition.FULL) "your family is alerted with your location." else "your SOS contacts get a text, with your location if you allowed that on the SOS screen. Trips stay on this phone."), style = MaterialTheme.typography.bodySmall)
             if (!app.vigil.security.edition.Edition.FULL && Prefs.sosContacts.isEmpty()) {
                 Text("You have no SOS contacts yet, so nobody would be told about a crash.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 OutlinedButton({ app.vigil.security.ui.EventNav.request.value = "sos" }) { Text("Add an SOS contact") }
             }
-            if (app.vigil.security.edition.Edition.FULL && Prefs.sosContacts.isEmpty() && members.none { !it.isSelf && it.phone.isNotBlank() && it.sharingConsent }) {
+            if (app.vigil.security.edition.Edition.FULL && Prefs.sosContacts.isEmpty() && members.none { it.receivesSos() }) {
                 Text("Nobody would be texted about a crash: add an SOS contact, or a family member with a phone number.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 OutlinedButton({ app.vigil.security.ui.EventNav.request.value = "sos" }) { Text("Add an SOS contact") }
             }
             if (!mayText) {
-                Text("Nobody can be texted: allow text messages for Vigil.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text("Nobody can be texted: allow text messages for ShieldLark.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 if (sms.blocked) app.vigil.security.ui.PermissionBlocked("SMS") else OutlinedButton({ sms.ask(Manifest.permission.SEND_SMS) }) { Text("Grant permission") }
+            }
+            Text("Crash alerts require a visible cancellation prompt. If that prompt is blocked, no automatic SOS will be sent.",
+                style = MaterialTheme.typography.bodySmall)
+            if (!app.vigil.security.core.Notifier.canAlert(ctx)) {
+                Text("Crash alerts are paused. Allow notifications and enable the Alerts channel so you can cancel a false alarm.",
+                    color = MaterialTheme.colorScheme.error)
+                OutlinedButton({ ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }) { Text("Notification settings") }
+            }
+            val answering by DriveMonitorService.questionOpen.collectAsState()
+            if (answering) {
+                Text("Possible crash. Are you OK?", Modifier.announced(), color = MaterialTheme.colorScheme.error)
+                fun answer(action: String) { ctx.startService(android.content.Intent(ctx, DriveMonitorService::class.java).setAction(action)) }
+                Button({ answer(DriveMonitorService.ACTION_OK) }) { Text("I'm OK") }
+                OutlinedButton({ answer(DriveMonitorService.ACTION_HELP) }) { Text("I need help") }
+            }
+            if (app.vigil.security.edition.Edition.FULL) {
+                var share by remember { mutableStateOf(Prefs.shareDrivesSince > 0L) }
+                val canShare = Prefs.familyLocationSharing
+                val shareRow = if (canShare) Modifier.toggleRow(share) {
+                    share = it
+                    Prefs.shareDrivesSince = if (it) System.currentTimeMillis() else 0L
+                } else Modifier
+                Row(shareRow.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Share new drive summaries with my families", Modifier.weight(1f))
+                    Switch(checked = share && canShare, enabled = canShare, onCheckedChange = null)
+                }
+                Text("Requires family location sharing. Only new trips include distance, speed and driving scores. No route is uploaded.",
+                    style = MaterialTheme.typography.bodySmall)
             }
             Row(modifier = Modifier.toggleRow(running) { want ->
                     if (!want) lock.run("turn off drive and crash detection") { toggle(false) }
@@ -127,7 +157,7 @@ fun DrivingScreen() {
                 Text(if (running) "On — $status" else "Off", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                 Switch(checked = running, onCheckedChange = null)
             }
-            Text(if (app.vigil.security.edition.Edition.FULL) "Uses GPS only while on. For best results allow location \"All the time\" in Android settings and exempt Vigil from battery optimization." else "Uses GPS only while on. After the phone restarts, open Vigil once to start it again.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (app.vigil.security.edition.Edition.FULL) "Uses GPS only while on. For best results allow location \"All the time\" in Android settings and exempt ShieldLark from battery optimization." else "Uses GPS only while on. After the phone restarts, open ShieldLark once to start it again.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             msg?.let { Text(it, modifier = Modifier.announced(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             UnitsPicker { metric = it }
         }

@@ -14,7 +14,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -74,12 +73,14 @@ private data class FullScanSummary(
     val finishedAt: Long,
     val appsChecked: Int,
     val stalkerThreats: List<StalkerwareScanner.AppThreat>,
-    val highRiskApps: Int,
+    val highRiskApps: Int?,
     val networkThreats: List<String>,
+    val networkNotes: List<String>?,
     val rootDetected: Boolean,
     val integrityIssues: List<String>,
     val btAlerts: Int,
     val btMonitoring: Boolean,
+    val btLocated: Boolean,
     val limitedByPermissions: Boolean,
     val error: String?,
 )
@@ -106,24 +107,25 @@ private fun startFullScan(ctx: Context, limitedByPermissions: Boolean) {
             scanProgress.value = 0.7f
 
             scanStage.value = "Auditing app permissions…"
-            val audits = runCatching { PermissionAuditor.audit(appCtx) }.getOrDefault(emptyList())
+            val audits = runCatching { PermissionAuditor.audit(appCtx) }.getOrNull()
             scanProgress.value = 0.85f
 
             scanStage.value = "Checking Wi-Fi and cellular networks…"
-            val netThreats = runCatching { NetworkThreatDetector.scanNow(appCtx) }.getOrDefault(emptyList())
-            val net = netThreats.map { it.title }.distinct()
+            val network = runCatching { NetworkThreatDetector.scanReport(appCtx) }.getOrNull()
             scanProgress.value = 1f
 
             scanSummary.value = FullScanSummary(
                 finishedAt = System.currentTimeMillis(),
-                appsChecked = stalker?.totalAppsScanned ?: audits.size,
+                appsChecked = stalker?.totalAppsScanned ?: audits.orEmpty().size,
                 stalkerThreats = stalker?.threats ?: emptyList(),
-                highRiskApps = audits.count { it.severity >= Severity.HIGH },
-                networkThreats = net,
+                highRiskApps = audits?.count { it.severity >= Severity.HIGH },
+                networkThreats = network?.findings.orEmpty().map { it.title }.distinct(),
+                networkNotes = network?.limitations,
                 rootDetected = stalker?.rootDetected ?: false,
                 integrityIssues = stalker?.integrityIssues ?: emptyList(),
                 btAlerts = BluetoothTracker.alerts.value.size,
-                btMonitoring = BluetoothTracker.monitoring.value,
+                btMonitoring = BluetoothTracker.monitoring.value && BluetoothTracker.lastError.value == null,
+                btLocated = BluetoothTracker.locationAvailable.value,
                 limitedByPermissions = limitedByPermissions,
                 error = error,
             )
@@ -137,6 +139,7 @@ private fun startFullScan(ctx: Context, limitedByPermissions: Boolean) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScanHubScreen(nav: NavHostController) {
+    val sections = rememberHubSections()
     val context = LocalContext.current
     val events = app.vigil.security.ui.screens.currentActivity()
     val scanning by scanRunning.collectAsState()
@@ -161,323 +164,244 @@ fun ScanHubScreen(nav: NavHostController) {
     )
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = { Box(Modifier.padding(start=16.dp,end=8.dp)) { app.vigil.security.ui.BrandMark() } },
-                title = {
-                    Text(
-                        "Scan & Monitor", modifier = Modifier.asHeading(),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                ),
-            )
-        },
+        topBar = { HubTopBar(sections, "Scan") },
     ) { pad ->
-        LazyColumn(
+        HubList(
+            sections,
             Modifier
                 .fillMaxSize()
                 .padding(pad),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // ---- Stats Row (all from real stores) ----
-            item {
-                SideBySide(spacing = 10.dp, pieces = arrayOf({
-                    ScanStatCard(
-                        value = "$threats7d",
-                        label = "Threats (7 days)",
-                        color = Color(0xFFFF5252).readable(),
-                        modifier = it,
-                    )
-                }, {
-                    ScanStatCard(
-                        value = "${scamStats.totalDetected}",
-                        label = "Scams Detected",
-                        color = Color(0xFFFFC107).readable(),
-                        modifier = it,
-                    )
-                }, {
-                    ScanStatCard(
-                        value = "${receiptStats.totalScanned}",
-                        label = "Receipts Scanned",
-                        color = Mint,
-                        modifier = it,
-                    )
-                }))
-            }
-
-            item {
-                ScanFeatureCard(
-                    icon = Icons.Outlined.Visibility, title = "Sensor vision",
-                    description = "Low light, motion, magnetic field and external thermal imaging", tint = Mint,
-                ) { nav.go("sensor_vision") }
-            }
-            // ---- Full Scan Button ----
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    ),
-                ) {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(
-                            modifier = Modifier.sizeIn(minWidth = 120.dp, minHeight = 120.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (scanning) {
-                                val infiniteTransition = rememberInfiniteTransition(label = "scanSpin")
-                                val rotation by infiniteTransition.animateFloat(
-                                    initialValue = 0f,
-                                    targetValue = 360f,
-                                    animationSpec = infiniteRepeatable(
-                                        animation = tween(1500, easing = FastOutSlowInEasing),
-                                        repeatMode = RepeatMode.Restart,
-                                    ),
-                                    label = "scanRotation",
-                                )
-                                val trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f)
-                                val arcColor = MaterialTheme.colorScheme.onPrimaryContainer
-
-                                Canvas(Modifier.size(120.dp).semantics { progressBarRangeInfo = ProgressBarRangeInfo(animatedScanProgress.coerceIn(0f, 1f), 0f..1f) }) {
-                                    val strokeW = 6.dp.toPx()
-                                    val pad2 = strokeW / 2
-                                    val arcSz = Size(size.width - strokeW, size.height - strokeW)
-                                    val tl = Offset(pad2, pad2)
-
-                                    drawArc(trackColor, 0f, 360f, false, tl, arcSz, style = Stroke(strokeW, cap = StrokeCap.Round))
-                                    drawArc(arcColor, rotation, (animatedScanProgress * 360f).coerceAtLeast(20f), false, tl, arcSz, style = Stroke(strokeW, cap = StrokeCap.Round))
-                                }
-
-                                Text(
-                                    "${(animatedScanProgress * 100).toInt()}%",
-                                    modifier = Modifier.decorative(),   // the ring says it
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                            } else {
-                                Icon(
-                                    Icons.Outlined.Radar,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(64.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(16.dp))
-
+            if (sections.atMenu) {
+                // ---- Full Scan Button ----
+                item {
+                    app.vigil.security.ui.SecurityPanel {
+                        app.vigil.security.ui.ScanDial(if (scanning) animatedScanProgress else null)
                         Text(
-                            if (scanning) "Scanning..." else "Full Security Scan",
+                            if (scanning) "Scanning…" else "Device security scan",
                             modifier = Modifier.announced().asHeading(),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = Color.White,
                         )
-
-                        Spacer(Modifier.height(4.dp))
                         Text(
                             if (scanning) stage.ifBlank { "Working…" }
-                            else "Stalkerware and spyware apps, risky permissions, rooting, Wi-Fi and cellular threats",
+                            else "Check apps, permissions, device integrity and networks",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = Color.White,
                         )
-
-                        Spacer(Modifier.height(16.dp))
-
-                        Button(
+                        if (!scanning) Button(
                             onClick = {
                                 val missing = RadarPermissions.missing(context)
                                 if (missing.isNotEmpty()) {
                                     try { permLauncher.launch(missing) } catch (_: Exception) { startFullScan(context, true) }
                                 } else startFullScan(context, false)
                             },
-                            enabled = !scanning,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 52.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                contentColor = MaterialTheme.colorScheme.primaryContainer,
+                                containerColor = app.vigil.security.ui.SignalBlue,
+                                contentColor = Color.White,
                             ),
                         ) {
-                            if (scanning) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text("Scanning...", fontWeight = FontWeight.SemiBold)
-                            } else {
-                                Icon(Icons.Outlined.PlayArrow, null, Modifier.size(20.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Start Full Scan", fontWeight = FontWeight.SemiBold)
-                            }
+                            Icon(Icons.Outlined.CropFree, null, Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Start device scan", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
-            }
 
-            // ---- Results of the last scan ----
-            item {
-                val r = summary
-                if (r == null) {
-                    Text(
-                        "Not scanned yet. Run a full scan to see what Vigil finds on this device.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    // An app the person marked "I know this app" leaves this list right away.
-                    val trusted by app.vigil.security.core.Prefs.trustedAppsFlow.collectAsState()
-                    val shown = r.copy(stalkerThreats = r.stalkerThreats.filter { it.packageName !in trusted || it.category == "known_stalkerware" || it.category == "known_malware" })
-                    ScanResultsCard(shown, onFix = { intent -> context.safeStart(intent) }, onOpen = { nav.go(it) })
+                // ---- Results of the last scan ----
+                item {
+                    val r = summary
+                    if (r == null) {
+                        Text(
+                            "Choose a specific check below.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        // An app the person marked "I know this app" leaves this list right away.
+                        val trusted by app.vigil.security.core.Prefs.trustedAppsFlow.collectAsState()
+                        val shown = r.copy(stalkerThreats = r.stalkerThreats.filter { it.packageName !in trusted || it.category == "known_stalkerware" || it.category == "known_malware" })
+                        ScanResultsCard(shown, onFix = { intent -> context.safeStart(intent) }, onOpen = { nav.go(it) })
+                    }
+                }
+
+                item { app.vigil.security.ui.FeatureCard(Icons.Outlined.Search, "ShieldLark Detective", "Check a request, screenshot or payment") { nav.go("detective") } }
+            }
+            hubGroup(sections, "Privacy and removal", "Data Broker Removal, app notices and ShieldLark activity") {
+                item { app.vigil.security.ui.FeatureCard(Icons.Outlined.Lock, "Data Broker Removal", "Find your listings and track removal requests") { nav.go("brokers") } }
+                item { app.vigil.security.ui.FeatureCard(Icons.Outlined.SwapVert, "Live traffic", "See what the phone and ShieldLark send and receive") { nav.go("live_traffic") } }
+                item { app.vigil.security.ui.FeatureCard(Icons.Outlined.Lock, "ShieldLark privacy activity", "Review recent checks and pause optional monitoring") { nav.go("privacy_activity") } }
+                item { app.vigil.security.ui.FeatureCard(Icons.Outlined.Search, "App privacy notices", "Check individual apps for data sales, sharing and opt-outs") { nav.go("app_notices") } }
+            }
+            hubGroup(sections, "Messages and payments", "Links, messages, camera and receipts") {
+                item {
+                    ScanFeatureCard(
+                        icon = Icons.Outlined.Link,
+                        title = "Link scanner",
+                        description = "Check URLs for phishing, malware, and tracking",
+                        tint = Color(0xFF42A5F5).readable(),
+                    ) { nav.go("links") }
+                }
+                item {
+                    ScanFeatureCard(
+                        icon = Icons.Outlined.PhotoCamera,
+                        title = "Look at this",
+                        description = "Check a letter, sign, QR code or bill with the camera",
+                        tint = Color(0xFF5C6BC0).readable(),
+                    ) { nav.go("look") }
+                }
+                item {
+                    ScanFeatureCard(
+                        icon = Icons.Outlined.Receipt,
+                        title = "Receipt verifier",
+                        description = planPrefix(Licensing.Feature.RECEIPT) + "Check receipts and payment screenshots for signs of forgery",
+                        tint = Mint,
+                    ) { nav.go("receipt") }
+                }
+                item {
+                    ScanFeatureCard(
+                        icon = Icons.Outlined.Psychology,
+                        title = "Scam intelligence",
+                        description = planPrefix(Licensing.Feature.SCAM_INTEL) + "Check messages against known scam patterns",
+                        tint = Color(0xFF7E57C2).readable(),
+                    ) { nav.go("scam_intel") }
+                }
+            }
+            hubGroup(sections, "Files and privacy", "Documents, installed apps and breaches") {
+                item {
+                    ScanFeatureCard(
+                        icon = Icons.Outlined.VisibilityOff,
+                        title = "Safe to share",
+                        description = "Cover card numbers, IDs, addresses and hidden location in a photo or PDF before you send it",
+                        tint = Color(0xFF00838F).readable(),
+                    ) { nav.go("safe_share") }
+                }
+                item {
+                    ScanFeatureCard(
+                        icon = Icons.Outlined.Description,
+                        title = "Scan files & documents",
+                        description = planPrefix(Licensing.Feature.FILE_SCAN) + "PDF, Word, Excel, pictures, ZIPs, apps: known harmful files, hidden programs, macros, scams",
+                        tint = Color(0xFF7E57C2).readable(),
+                    ) { nav.go("filescan") }
+                }
+                item {
+                    ScanFeatureCard(
+                        icon = Icons.Outlined.Apps,
+                        title = "Check visible apps",
+                        description = planPrefix(Licensing.Feature.FILE_SCAN) + "What the apps on this phone are built to do, and whether one hides something",
+                        tint = Color(0xFF26A69A).readable(),
+                    ) { nav.go("app_check") }
+                }
+                item {
+                    ScanFeatureCard(
+                        icon = Icons.Outlined.SecurityUpdate,
+                        title = "Breach monitor",
+                        description = planPrefix(Licensing.Feature.BREACH_MONITOR) + "Check if credentials have appeared in data breaches",
+                        tint = Color(0xFFFF7043).readable(),
+                    ) { nav.go("breach") }
+                }
+            }
+            hubGroup(sections, "Device and surroundings", "Trackers, networks, maps, drones and sensors") {
+                item {
+                    ScanFeatureCard(
+                        icon = Icons.Outlined.Radar,
+                        title = "Threat Radar",
+                        description = planPrefix(Licensing.Feature.THREAT_RADAR) + "Scan nearby networks and Bluetooth for threats",
+                        tint = Color(0xFFEF5350).readable(),
+                    ) { nav.go("threat_radar") }
+                }
+                item {
+                    ScanFeatureCard(
+                        icon = Icons.Outlined.Radar,
+                        title = "Cell Guard",
+                        description = "Alerts for fake cell towers (IMSI catchers) and forced 2G, from the status bar",
+                        tint = Color(0xFF00897B).readable(),
+                    ) { nav.go("cell_guard") }
+                }
+                item {
+                    ScanFeatureCard(
+                        icon = Icons.Outlined.Radar,
+                        title = "Am I being followed?",
+                        description = "Check for hidden trackers, spy apps and who can see your location",
+                        tint = Color(0xFFC62828).readable(),
+                    ) { nav.go("followed") }
+                }
+                item {
+                    ScanFeatureCard(
+                        icon = Icons.Outlined.Map,
+                        title = "Satellite map",
+                        description = "Search any place live, switch between satellite and street view, and save areas to use offline",
+                        tint = Color(0xFF2E7D32).readable(),
+                    ) { nav.go("map") }
+                }
+                item {
+                    ScanFeatureCard(
+                        icon = Icons.Outlined.Flight,
+                        title = "Drone Watch",
+                        description = "See drones flying near you, where the pilot is, and when one keeps coming back",
+                        tint = Color(0xFF3949AB).readable(),
+                    ) { nav.go("drone_watch") }
+                }
+                item {
+                    ScanFeatureCard(
+                        icon = Icons.Outlined.Visibility, title = "Sensor vision",
+                        description = "Low light, motion, magnetic field and external thermal imaging", tint = Mint,
+                    ) { nav.go("sensor_vision") }
+                }
+            }
+            hubGroup(sections, "Activity totals", "Threats, scams and receipts") {
+                // ---- Stats Row (all from real stores) ----
+                item {
+                    SideBySide(spacing = 10.dp, pieces = arrayOf({
+                        ScanStatCard(
+                            value = "$threats7d",
+                            label = "Threats (7 days)",
+                            color = Color(0xFFFF5252).readable(),
+                            modifier = it,
+                        )
+                    }, {
+                        ScanStatCard(
+                            value = "${scamStats.totalDetected}",
+                            label = "Scams detected",
+                            color = Color(0xFFFFC107).readable(),
+                            modifier = it,
+                        )
+                    }, {
+                        ScanStatCard(
+                            value = "${receiptStats.totalScanned}",
+                            label = "Receipts scanned",
+                            color = Mint,
+                            modifier = it,
+                        )
+                    }))
                 }
             }
 
-            // ---- Scan Cards ----
-            item {
-                Text(
-                    "Individual Scans",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 4.dp).asHeading(),
-                )
-            }
-
-            item {
-                ScanFeatureCard(
-                    icon = Icons.Outlined.PhotoCamera,
-                    title = "Look at this",
-                    description = "Check a letter, sign, QR code or bill with the camera",
-                    tint = Color(0xFF5C6BC0).readable(),
-                ) { nav.go("look") }
-            }
-            item {
-                ScanFeatureCard(
-                    icon = Icons.Outlined.VisibilityOff,
-                    title = "Safe to share",
-                    description = "Cover card numbers, IDs, addresses and hidden location in a photo or PDF before you send it",
-                    tint = Color(0xFF00838F).readable(),
-                ) { nav.go("safe_share") }
-            }
-            item {
-                ScanFeatureCard(
-                    icon = Icons.Outlined.Description,
-                    title = "Scan files & documents",
-                    description = planPrefix(Licensing.Feature.FILE_SCAN) + "PDF, Word, Excel, pictures, ZIPs, apps: known harmful files, hidden programs, macros, scams",
-                    tint = Color(0xFF7E57C2).readable(),
-                ) { nav.go("filescan") }
-            }
-            item {
-                ScanFeatureCard(
-                    icon = Icons.Outlined.Apps,
-                    title = "Check visible apps",
-                    description = planPrefix(Licensing.Feature.FILE_SCAN) + "What the apps on this phone are built to do, and whether one hides something",
-                    tint = Color(0xFF26A69A).readable(),
-                ) { nav.go("app_check") }
-            }
-            item {
-                ScanFeatureCard(
-                    icon = Icons.Outlined.Radar,
-                    title = "Threat Radar",
-                    description = planPrefix(Licensing.Feature.THREAT_RADAR) + "Scan nearby networks and Bluetooth for threats",
-                    tint = Color(0xFFEF5350).readable(),
-                ) { nav.go("threat_radar") }
-            }
-            item {
-                ScanFeatureCard(
-                    icon = Icons.Outlined.Radar,
-                    title = "Cell Guard",
-                    description = "Alerts for fake cell towers (IMSI catchers) and forced 2G, from the status bar",
-                    tint = Color(0xFF00897B).readable(),
-                ) { nav.go("cell_guard") }
-            }
-            item {
-                ScanFeatureCard(
-                    icon = Icons.Outlined.Radar,
-                    title = "Am I being followed?",
-                    description = "Check for hidden trackers, spy apps and who can see your location",
-                    tint = Color(0xFFC62828).readable(),
-                ) { nav.go("followed") }
-            }
-            item {
-                ScanFeatureCard(
-                    icon = Icons.Outlined.Map,
-                    title = "Satellite map",
-                    description = "Search any place live, switch between satellite and street view, and save areas to use offline",
-                    tint = Color(0xFF2E7D32).readable(),
-                ) { nav.go("map") }
-            }
-            item {
-                ScanFeatureCard(
-                    icon = Icons.Outlined.Flight,
-                    title = "Drone Watch",
-                    description = "See drones flying near you, where the pilot is, and when one keeps coming back",
-                    tint = Color(0xFF3949AB).readable(),
-                ) { nav.go("drone_watch") }
-            }
-            item {
-                ScanFeatureCard(
-                    icon = Icons.Outlined.Receipt,
-                    title = "Receipt Verifier",
-                    description = planPrefix(Licensing.Feature.RECEIPT) + "Check receipts and payment screenshots for signs of forgery",
-                    tint = Mint,
-                ) { nav.go("receipt") }
-            }
-            item {
-                ScanFeatureCard(
-                    icon = Icons.Outlined.Psychology,
-                    title = "Scam Intelligence",
-                    description = planPrefix(Licensing.Feature.SCAM_INTEL) + "Check messages against known scam patterns",
-                    tint = Color(0xFF7E57C2).readable(),
-                ) { nav.go("scam_intel") }
-            }
-            item {
-                ScanFeatureCard(
-                    icon = Icons.Outlined.Link,
-                    title = "Link Scanner",
-                    description = "Check URLs for phishing, malware, and tracking",
-                    tint = Color(0xFF42A5F5).readable(),
-                ) { nav.go("links") }
-            }
-            item {
-                ScanFeatureCard(
-                    icon = Icons.Outlined.SecurityUpdate,
-                    title = "Breach Monitor",
-                    description = planPrefix(Licensing.Feature.BREACH_MONITOR) + "Check if credentials have appeared in data breaches",
-                    tint = Color(0xFFFF7043).readable(),
-                ) { nav.go("breach") }
-            }
-
-            // Bottom spacer
             item { Spacer(Modifier.height(16.dp)) }
         }
     }
 }
 
 @Composable
-private fun ResultLine(label: String, value: String, bad: Boolean) {
+private fun ResultLine(label: String, value: String, bad: Boolean, incomplete: Boolean = false) {
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
-            color = if (bad) Color(0xFFFF5252).readable() else Mint,
+            color = when {
+                bad -> Color(0xFFFF5252).readable()
+                incomplete -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> Mint
+            },
         )
     }
 }
@@ -496,19 +420,30 @@ private fun ScanResultsCard(r: FullScanSummary, onFix: (android.content.Intent) 
                 fontWeight = FontWeight.SemiBold,
             )
             r.error?.let { Text("App scan failed: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            ResultLine("Apps checked", "${r.appsChecked}", false)
+            val appsChecked = r.error == null && r.appsChecked > 0
+            val networkLimited = r.limitedByPermissions || !r.networkNotes.isNullOrEmpty()
+            ResultLine("Apps checked", "${r.appsChecked}", false, !appsChecked)
             ResultLine(
                 "Stalkerware / suspicious apps",
-                if (r.stalkerThreats.isEmpty()) "None found" else "${r.stalkerThreats.size} found",
-                r.stalkerThreats.isNotEmpty(),
+                scanResultText(r.stalkerThreats.size, appsChecked),
+                r.stalkerThreats.isNotEmpty(), !appsChecked
             )
-            ResultLine("Apps with high-risk permissions", "${r.highRiskApps}", r.highRiskApps > 0)
-            ResultLine("Wi-Fi / cellular threats", if (r.networkThreats.isEmpty()) "None found" else "${r.networkThreats.size} found", r.networkThreats.isNotEmpty())
-            ResultLine("Root access", if (r.rootDetected) "Detected" else "Not detected", r.rootDetected)
+            ResultLine("Apps with high-risk permissions", r.highRiskApps?.toString() ?: "Not checked", (r.highRiskApps ?: 0) > 0, r.highRiskApps == null)
+            ResultLine("Wi-Fi / cellular threats", scanResultText(r.networkThreats.size, r.networkNotes != null, networkLimited),
+                r.networkThreats.isNotEmpty(), networkLimited || r.networkNotes == null)
+            ResultLine("Root access", when {
+                r.rootDetected -> "Detected"
+                !appsChecked -> "Not checked"
+                else -> "Not detected"
+            }, r.rootDetected, !appsChecked)
             ResultLine(
                 "Bluetooth trackers following you",
-                if (!r.btMonitoring && r.btAlerts == 0) "Monitoring is off" else if (r.btAlerts == 0) "None" else "${r.btAlerts} alert(s)",
-                r.btAlerts > 0,
+                when {
+                    r.btAlerts > 0 -> "${r.btAlerts} alert(s)"
+                    !r.btMonitoring -> "Monitoring is off"
+                    !r.btLocated -> "Limited check"
+                    else -> "No alerts so far"
+                }, r.btAlerts > 0, !r.btMonitoring || !r.btLocated,
             )
             if (r.limitedByPermissions) {
                 Text(
@@ -516,6 +451,11 @@ private fun ScanResultsCard(r: FullScanSummary, onFix: (android.content.Intent) 
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (!r.networkNotes.isNullOrEmpty()) {
+                var showLimits by remember(r.finishedAt) { mutableStateOf(false) }
+                TextButton({ showLimits = !showLimits }) { Text(if (showLimits) "Hide scan limits" else "What was skipped?") }
+                if (showLimits) r.networkNotes.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
             r.networkThreats.take(3).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFF5252).readable()) }
             r.integrityIssues.take(4).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -595,7 +535,7 @@ private fun ScanFeatureCard(
         shape = RoundedCornerShape(16.dp),
         onClick = onClick,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f),
+            containerColor = MaterialTheme.colorScheme.surface,
         ),
     ) {
         Row(
@@ -631,16 +571,7 @@ private fun ScanFeatureCard(
 
             Spacer(Modifier.width(8.dp))
 
-            FilledTonalIconButton(
-                onClick = onClick,
-                modifier = Modifier.size(48.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = tint.copy(alpha = 0.12f),
-                    contentColor = tint,
-                ),
-            ) {
-                Icon(Icons.Filled.PlayArrow, "Start scan", Modifier.size(18.dp))
-            }
+            Icon(Icons.Filled.ChevronRight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

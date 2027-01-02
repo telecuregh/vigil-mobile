@@ -20,7 +20,7 @@ class LifeLinksTest {
     @Test fun oneLinkForEachOfMyScreensInThisEdition() {
         val full = setOf("updates", "org", "family_location", "caregiver", "outbox")
         val mine = setOf("settings", "train", "crash_reports", "license", "subscriptions", "vault_hub", "vault", "vault_manager", "applock", "knowledge", "threat_radar", "iot", "behavioral", "followed",
-            "map", "tracker_map", "drone_watch", "cell_guard", "cell_guard_pro", "family", "codeword", "parental", "sos", "driving", "remotehelp", "incidents", "evidence") + if (Edition.FULL) full else emptySet()
+            "map", "tracker_map", "drone_watch", "cell_guard", "cell_guard_pro", "family", "codeword", "parental", "sos", "driving", "remotehelp", "incidents", "detective", "brokers", "broker_tracker", "app_notices", "ad_privacy", "changed_ratings", "privacy_activity", "evidence") + if (Edition.FULL) full else emptySet()
         assertEquals(mine, LifeLinks.all.map { it.route }.toSet())
         assertEquals(mine.size, LifeLinks.all.size)
         assertEquals(emptySet<String>(), mine - FeatureGuide.tools.map { it.route }.toSet())
@@ -33,6 +33,13 @@ class LifeLinksTest {
         assertEquals(emptySet<String>(), LifeLinks.all.flatMap { f -> f.switches.filter { it.turnOff != null }.map { "${f.route}:${it.key}" } }.toSet() - harmless)
     }
 
+    @Test fun sosOnlyOffersReadinessLocationAndOptionalRecording() {
+        val sos = link("sos")
+        val settings = if (Edition.FULL) setOf("location", "record") else setOf("location")
+        assertEquals(settings, sos.switches.map { it.key }.toSet())
+        assertEquals(listOf("ready"), sos.actions.map { it.key })
+    }
+
     @Test fun ordersReachTheRightPlace() {
         val names = LifeLinks.all.flatMap { f -> f.switches.flatMap { s -> (s.names + s.label).map { FeatureWords.Name(FeatureWords.key(it), f.route, s.key, FeatureWords.Kind.SWITCH) } } +
             f.actions.flatMap { a -> (a.names + a.label).map { FeatureWords.Name(FeatureWords.key(it), f.route, a.key, FeatureWords.Kind.ACTION) } } }
@@ -41,7 +48,7 @@ class LifeLinksTest {
         assertEquals("RUN vault_manager:health", ask("check my passwords"))
         assertEquals("RUN threat_radar:network", ask("is this wifi safe?"))
         assertEquals("RUN incidents:summary", ask("summarize my attack stories") ?: ask("summarize attack stories"))
-        assertEquals("ON settings:background", ask("turn on background listening"))
+        assertEquals(if (Edition.FULL) "ON settings:background" else null, ask("turn on background listening"))
         assertEquals("ON sos:location", ask("turn on my location in sos alerts"))
         assertEquals("ON parental:bedtime", ask("turn on bedtime"))
         // Nothing here can start an SOS.
@@ -50,8 +57,8 @@ class LifeLinksTest {
 
     @Test fun crashReportIsCounted() {
         assertEquals("", Life.crashes("").latest)
-        val c = Life.crashes("Vigil 2.12.0 (1), Android 15\n\n== Crashes ==\n[2026-12-01 10:00:00] CRASH in thread 'main' (Vigil 2.11.0)\njava.lang.X\n[2026-12-03 09:15:10] CRASH in thread 'main'\n\n" +
-            "== Why Android says Vigil stopped ==\n[2026-12-20 08:00:01] Android: not responding (ANR)\n\n== Errors Vigil recovered from ==\n[2026-12-19 08:00:01] Caught in A\n[not a time] x\n")
+        val c = Life.crashes("ShieldLark 2.12.0 (1), Android 15\n\n== Crashes ==\n[2026-12-01 10:00:00] CRASH in thread 'main' (ShieldLark 2.11.0)\njava.lang.X\n[2026-12-03 09:15:10] CRASH in thread 'main'\n\n" +
+            "== Why Android says ShieldLark stopped ==\n[2026-12-20 08:00:01] Android: not responding (ANR)\n\n== Errors ShieldLark recovered from ==\n[2026-12-19 08:00:01] Caught in A\n[not a time] x\n")
         assertEquals(Life.Crashes(2, 1, 1, "2026-12-20 08:00"), c)
     }
 

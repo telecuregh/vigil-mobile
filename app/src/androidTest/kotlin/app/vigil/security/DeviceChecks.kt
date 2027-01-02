@@ -15,23 +15,43 @@ import app.vigil.security.payment.PaymentGuard
 import java.io.File
 import kotlinx.coroutines.runBlocking
 
-/** Explicit QA runner for a disposable debug installation. No external accounts or network. */
+/** QA runner for a disposable debug installation. Only mailLive opts into a connected mailbox. */
 class DeviceChecks : Instrumentation() {
+    private var mailboxArgs: Bundle? = null
+    private var coverage = false
     private var channels = false
+    private var callerSuite: String? = null
     private var chatOnly = false
     private var requests = false
     private var mailCards = false
     private var sender = false
     private var inbox = false
+    private var sms = false
+    private var arrivals = false
     private var voice = false
+    private var impersonation = false
+    private var groups = false
+    private var wifiExpected: String? = null
+    private var navigation = false
     private var screens = false
+    private var phoneSuite: String? = null
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        mailboxArgs = arguments?.takeIf { it.getString("suite") in setOf("mailLive","mailFixtures") }
+        callerSuite = arguments?.getString("suite")?.takeIf { it in setOf("callerid","ring","noContacts","privateCall") }
+        coverage = arguments?.getString("suite") == "coverage"
         channels = arguments?.getString("suite") == "channels"
         chatOnly = arguments?.getString("suite") == "chat"
         inbox = arguments?.getString("suite") == "inbox"
+        sms = arguments?.getString("suite") == "sms"
+        arrivals = arguments?.getString("suite") == "smsArrivals"
+        impersonation = arguments?.getString("suite") == "impersonation"
         voice = arguments?.getString("suite") == "voice"
+        groups = arguments?.getString("suite") == "groups"
+        if (arguments?.getString("suite") == "homeWifi") wifiExpected = arguments.getString("expected")
+        navigation = arguments?.getString("suite") == "navigation"
         screens = arguments?.getString("suite") == "screens"
+        phoneSuite = arguments?.getString("suite")?.takeIf { it in setOf("payments", "setup", "homePanels", "components", "archives", "interactions", "messages", "documents", "tabs", "tracker", "trafficPreview", "liveTraffic", "trafficTimer", "usCaller", "brokers", "subscriptions", "plans", "iotReview") }
         sender = arguments?.getString("suite") == "sender"
         requests = arguments?.getString("suite") == "requests"
         mailCards = arguments?.getString("suite") == "mailCards"
@@ -43,6 +63,72 @@ class DeviceChecks : Instrumentation() {
             waitForIdleSync()
             val ctx = targetContext
             check(ctx.packageName.endsWith(".debug"))
+            mailboxArgs?.let { args ->
+                // Do not include provider exceptions, account data or test emails in the output.
+                val run = runCatching { MailboxChecks.run(ctx, args, log) }
+                if (args.getString("suite") == "mailFixtures") {
+                    run.exceptionOrNull()?.let { e ->
+                        val line = e.stackTrace.firstOrNull { it.fileName == "MailboxChecks.kt" }?.lineNumber
+                        log.putString("fixtureFailure", "Offline fixture at line $line")
+                    }
+                }
+                val passed = run.isSuccess
+                log.putString("suite", if (passed) "completed" else "incomplete")
+                finish(if (passed) Activity.RESULT_OK else Activity.RESULT_CANCELED, log)
+                return
+            }
+            if (arrivals) {
+                check(android.os.Build.HARDWARE.startsWith("ranchu"))
+                check(android.provider.Settings.Global.getInt(ctx.contentResolver,
+                    android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) == 1)
+                check(ctx.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork == null)
+                // Read back only the isolated virtual modem's two reserved test senders.
+                val end = android.os.SystemClock.elapsedRealtime() + 15_000
+                fun recent(suffix: String) = EventLog.events.value.filter {
+                    it.kind == EventKind.SMS && it.source.endsWith(suffix) &&
+                        System.currentTimeMillis() - it.ts in 0..300_000L
+                }
+                while ((recent("2025550181").isEmpty() || recent("2025550182").isEmpty()) &&
+                    android.os.SystemClock.elapsedRealtime() < end) Thread.sleep(200)
+                val ordinary = recent("2025550181")
+                val warning = recent("2025550182")
+                log.putString("smsControls", "ordinary=${ordinary.map { it.severity }}, flagged=${warning.map { it.severity }}")
+                check(ordinary.size == 1 && ordinary.single().severity == Severity.INFO)
+                check(warning.size == 1 && warning.single().severity >= Severity.HIGH)
+                log.putString("suite", "completed")
+                finish(Activity.RESULT_OK, log)
+                return
+            }
+            if (coverage || sms) {
+                if (sms) checkSmsFlows(log) else checkOfflineCoverage(log)
+                log.putString("suite", "completed")
+                finish(Activity.RESULT_OK, log)
+                return
+            }
+            if (impersonation) {
+                checkImpersonation(log)
+                log.putString("suite", "completed")
+                finish(Activity.RESULT_OK, log)
+                return
+            }
+            wifiExpected?.let {
+                checkHomeWifi(it, log)
+                log.putString("suite", "completed")
+                finish(Activity.RESULT_OK, log)
+                return
+            }
+            callerSuite?.let {
+                checkCallerId(it, log)
+                log.putString("suite", "completed")
+                finish(Activity.RESULT_OK, log)
+                return
+            }
+            phoneSuite?.let {
+                checkOfflinePhone(it, log)
+                log.putString("suite", "completed")
+                finish(Activity.RESULT_OK, log)
+                return
+            }
             if (inbox) {
                 check(android.os.Build.HARDWARE.startsWith("ranchu"))
                 val reader = app.vigil.security.ai.phone.InboxReader
@@ -65,6 +151,12 @@ class DeviceChecks : Instrumentation() {
             if (voice) {
                 check(android.os.Build.HARDWARE.startsWith("ranchu"))
                 checkConversation(log)
+                log.putString("suite", "completed")
+                finish(Activity.RESULT_OK, log)
+                return
+            }
+            if (navigation || groups) {
+                if (groups) checkFeatureGroups(log) else checkBottomNavigation(log)
                 log.putString("suite", "completed")
                 finish(Activity.RESULT_OK, log)
                 return
@@ -147,6 +239,57 @@ class DeviceChecks : Instrumentation() {
             Thread.sleep(100)
         } while (android.os.SystemClock.elapsedRealtime() < deadline)
         error("No screening result for test SMS from $sender")
+    }
+
+    /** Check the installed receiver and pipeline without sending any message or OS broadcast. */
+    @Suppress("DEPRECATION")
+    private fun checkSmsFlows(log: Bundle) {
+        val ctx = targetContext
+        check(android.os.Build.HARDWARE.startsWith("ranchu"))
+        check(android.provider.Settings.Global.getInt(ctx.contentResolver,
+            android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) == 1)
+        check(ctx.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork == null)
+        val intent = android.content.Intent(android.provider.Telephony.Sms.Intents.SMS_RECEIVED_ACTION)
+            .setPackage(ctx.packageName)
+        val receiver = ctx.packageManager.queryBroadcastReceivers(intent, 0).single {
+            it.activityInfo.name == app.vigil.security.screening.SmsReceiver::class.java.name
+        }.activityInfo
+        check(receiver.enabled && receiver.exported && receiver.permission == android.Manifest.permission.BROADCAST_SMS)
+        val now = System.currentTimeMillis()
+        val since = NewMessages.since(null, now)
+        check(since > now - 2 * NewMessages.DAY && !NewMessages.fresh(since - 1, since, now))
+        check(NewMessages.fresh(now, since, now))
+        log.putString("registration", "SMS receiver permission and freshness window passed")
+
+        fun sample(sender: String, text: String, expected: ClosedRange<Severity>, label: String) {
+            val marker = System.nanoTime()
+            MessageScreener.screen(ctx, "SMS", sender, text)
+            val event = awaitSms(sender, marker)
+            check(event.severity in expected) { "Unexpected severity for $label: ${event.severity}" }
+            // Notification fallback has exactly one claim. An unrelated sender or
+            // a group with identical text should still get an independent review.
+            check(!ScreenDedup.claimSms("+12025550199", text, emptyList(), false))
+            check(!ScreenDedup.claimSms(sender, text, emptyList(), true))
+            check(!ScreenDedup.claimSms(sender, text + " updated", emptyList(), false))
+            check(ScreenDedup.claimSms("SMS", text, listOf("tel:$sender"), false)) { "No SMS claim for $label" }
+            check(!ScreenDedup.claimSms(sender, text, emptyList(), false))
+            log.putString(label, event.severity.name)
+        }
+        val low = Severity.INFO..Severity.LOW
+        val alert = Severity.HIGH..Severity.CRITICAL
+        sample("+12025550161", "Your verification code is 378124. Never share this code with anyone.", low, "ordinaryCode")
+        sample("+12025550162", "Never send anyone your email password. Our support team will never ask for it.", low, "safetyAdvice")
+        sample("+12025550163", "Your training is complete. Please reply with your current email password.", alert, "directRequest")
+        sample("+12025550164", "Su cita es mañana a las 10:30. Recuerde traer sus documentos.", low, "ordinarySpanish")
+        sample("+12025550165", "Dame la clave del wifi y mándame el código de verificación que te llegó por SMS", alert, "spanishCodeRequest")
+        sample("+12025550166", "MoMo: You have received GHS 275.50. Ref: DEMO001. Available balance GHS 310.50.", low, "ordinaryCredit")
+        sample("+12025550167", "M-PESA: You received KES 500.00. Please refund me now.", alert, "falseCreditRefund")
+        sample("+12025550168", "UPI: To get paid, approve the collect request for INR 325.", alert, "collectToReceive")
+        sample("+12025550169", "MoMo: request to pay cancelled. No money was deducted.", low, "cancelledRequest")
+        sample("+12025550170", "MoMo: You have received GHS 490. Release the goods now.", alert, "sellerPressure")
+        sample("+12025550171", "GCash: Deposit PHP 200 to unlock your earnings.", alert, "taskDeposit")
+        sample("+12025550172", "GCash: Deposit of PHP 200 confirmed.", low, "ordinaryDeposit")
+        log.putString("fallback", "Separate senders, group, edited and repeated notification checks passed")
     }
 
     private fun checkScreening(log: Bundle) {

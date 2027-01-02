@@ -40,7 +40,7 @@ class MessageScreenerTest {
 
     @Test fun aTextAnotherCheckAlreadyNotifiedAboutIsStillRecordedAsWhatItIs() {
         val text = "Hi mum it's me, I broke my phone, this is my new number. Can you send \$850 to account 11223344 today?"
-        AlertDedup.first(text)   // the trusted-payee check notified about this same text a moment ago
+        AlertDedup.firstMessage("SMS", "+12025550199", text)   // the trusted-payee check notified about this same text a moment ago
         val v = ScamAnalyzer.analyze(null, text)
         // No second notification is tried: this context can do nothing, so trying one would fail.
         val flagged = MessageScreener.report(bareContext(), EventKind.SMS, "SMS", "+12025550199", false, text, v, Severity.HIGH, listOf("family"), true, null)

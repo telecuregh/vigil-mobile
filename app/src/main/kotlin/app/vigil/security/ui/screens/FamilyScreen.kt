@@ -190,7 +190,7 @@ fun FamilyScreen() {
                     )
                     val official = app.vigil.security.core.ServerTrust.isOfficial(pendingUrl)
                     if (!official) {
-                        Text("Warning: this invite uses a server that is not Vigil's (${app.vigil.security.core.ServerTrust.host(pendingUrl).ifBlank { "unknown" }}). Whoever runs it could " + (if (Edition.FULL) "see where this phone is and send it commands" else "see this phone's name and model and what Vigil looks up online") + ". Only join if you know and trust the person who sent the link.",
+                        Text("Warning: this invite uses a server that is not ShieldLark's (${app.vigil.security.core.ServerTrust.host(pendingUrl).ifBlank { "unknown" }}). Whoever runs it could " + (if (Edition.FULL) "see where this phone is and send it commands" else "see this phone's name and model and what ShieldLark looks up online") + ". Only join if you know and trust the person who sent the link.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         Row(modifier = Modifier.toggleRow(trustOther, role = Role.Checkbox) { trustOther = it }, verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = trustOther, onCheckedChange = null, modifier = Modifier.padding(14.dp))
@@ -225,7 +225,7 @@ fun FamilyScreen() {
             }
 
             // -- Unenrolled, no plan, no invite -- show paywall --
-            !enrolled && !hasFamilyPlan -> Paywall(Licensing.Feature.FAMILY_LOCATION)
+            !enrolled && !hasFamilyPlan -> Paywall(Licensing.Feature.FAMILY_LOCATION, embedded = true)
 
             // -- Unenrolled, has plan, but no invite --
             !enrolled -> {
@@ -259,7 +259,7 @@ fun FamilyScreen() {
                             EnterpriseClient.scheduleFamilyLocation(ctx) // cancels the periodic report
                         }
                     }
-                    if (late) Text("Your family gets this change when Vigil's server can be reached.", modifier = Modifier.announced(), style = MaterialTheme.typography.bodySmall)
+                    if (late) Text("Your family gets this change when ShieldLark's server can be reached.", modifier = Modifier.announced(), style = MaterialTheme.typography.bodySmall)
                     Text(syncStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     svcError?.let { Text(it, modifier = Modifier.announced(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     OutlinedButton({

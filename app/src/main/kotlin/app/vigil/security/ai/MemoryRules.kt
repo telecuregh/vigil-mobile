@@ -24,13 +24,13 @@ object Creator {
     enum class Ask { WHO_MADE_YOU, DID_I_MAKE_YOU, WHO_AM_I, WHAT_MODEL }
     data class Question(val ask: Ask, val spanish: Boolean)
 
-    private const val LEAD = "^(?:(?:hey|hi|ok|okay|so|and|well|tell me|do you know|can you tell me|oye|hola|dime|sabes|y|vigil) )*"
-    private fun rx(body: String) = Regex("$LEAD(?:$body)(?: vigil)?$")
-    private val MADE_EN = rx("who (?:made|created|built|designed|developed|programmed|invented|owns) (?:you|vigil|this app|this assistant)|" +
-        "who (?:is|was|s) (?:your|the) (?:creator|maker|developer|owner|inventor)(?: of (?:vigil|this app))?|whos (?:your|the) (?:creator|maker|developer|owner)(?: of (?:vigil|this app))?|" +
+    private const val LEAD = "^(?:(?:hey|hi|ok|okay|so|and|well|tell me|do you know|can you tell me|oye|hola|dime|sabes|y|(?:shield ?lark|vigil)) )*"
+    private fun rx(body: String) = Regex("$LEAD(?:$body)(?: (?:shield ?lark|vigil))?$")
+    private val MADE_EN = rx("who (?:made|created|built|designed|developed|programmed|invented|owns) (?:you|(?:shield ?lark|vigil)|this app|this assistant)|" +
+        "who (?:is|was|s) (?:your|the) (?:creator|maker|developer|owner|inventor)(?: of (?:(?:shield ?lark|vigil)|this app))?|whos (?:your|the) (?:creator|maker|developer|owner)(?: of (?:(?:shield ?lark|vigil)|this app))?|" +
         "who (?:were|are) you (?:made|created|built|developed) by|by whom were you (?:made|created)|who you were (?:made|created|built) by")
     private val MADE_ES = rx("quien (?:te (?:hizo|creo|programo|diseno|desarrollo|construyo|invento)|es tu (?:creador|dueno|desarrollador|inventor)|" +
-        "(?:creo|hizo|programo|desarrollo|diseno) (?:a )?(?:vigil|esta app|esta aplicacion)|es el creador de (?:vigil|esta app|esta aplicacion))|" +
+        "(?:creo|hizo|programo|desarrollo|diseno) (?:a )?(?:(?:shield ?lark|vigil)|esta app|esta aplicacion)|es el creador de (?:(?:shield ?lark|vigil)|esta app|esta aplicacion))|" +
         "por quien fuiste (?:creado|hecho)")
     private val MINE_EN = rx("did i (?:make|create|build) you|did samuel(?: amoah)?(?: danquah)? (?:make|create|build) you")
     private val MINE_ES = rx("(?:yo )?te (?:cree|hice) yo|te cree yo|te creo samuel(?: amoah)?(?: danquah)?")
@@ -47,7 +47,7 @@ object Creator {
     private val CLAIM = Regex("(?i)\\bI(?: am|'m|’m| was| have been)\\b(?: (?:called )?$BRANDS\\b|[^.!?\\n]{0,80}\\b(?:made|created|developed|trained|built) by $BRANDS\\b)[^.!?\\n]{0,90}[.!?]?")
 
     /** A small model names its maker as if it were Vigil's. A sentence that does is replaced by who made Vigil. */
-    fun correct(reply: String): String = if (!CLAIM.containsMatchIn(reply)) reply else CLAIM.replace(reply, "I am Vigil, created by $NAME.")
+    fun correct(reply: String): String = if (!CLAIM.containsMatchIn(reply)) reply else CLAIM.replace(reply, "I am ShieldLark, created by $NAME.")
 
     fun question(said: String, owner: Boolean = ownerBuild()): Question? {
         if (said.length > 120) return null
@@ -69,24 +69,24 @@ object Creator {
         Ask.WHO_MADE_YOU -> if (q.spanish) "Me creó $NAME." else "I was created by $NAME."
         // "Yes" is only true for the one person who did.
         Ask.DID_I_MAKE_YOU -> if (!owner) answer(q.copy(ask = Ask.WHO_MADE_YOU), false) else if (q.spanish) "Sí. Me creó $NAME." else "Yes. $NAME created me."
-        Ask.WHAT_MODEL -> if (q.spanish) "Soy Vigil, me creó $NAME. Para formar frases uso en este teléfono una copia de un modelo de lenguaje abierto."
-            else "I am Vigil, created by $NAME. I run my own copy of an open language model on this phone to put sentences together."
+        Ask.WHAT_MODEL -> if (q.spanish) "Soy ShieldLark, me creó $NAME. Para formar frases uso en este teléfono una copia de un modelo de lenguaje abierto."
+            else "I am ShieldLark, created by $NAME. I run my own copy of an open language model on this phone to put sentences together."
         Ask.WHO_AM_I -> if (q.spanish) "Usted es $NAME, quien me creó." else "You are $NAME. You created me."
     }
 }
 
 /** "What can you do?", "can I ask about your capabilities?". */
 object Abilities {
-    private val ASK = Regex("^(?:(?:ok|okay|hey|so|and|please|vigil|can you|could you|can i ask(?: you)?(?: about)?|i want to know|tell me|tell me about|show me|list|what about) )*" +
-        "(?:what (?:can|do) you do(?: for me)?|what all can you do|what are you (?:capable of|able to do)|what (?:are|r) (?:your|vigils) (?:capabilities|features|abilities|skills|functions)|" +
-        "(?:your|vigils) (?:capabilities|features|abilities)|(?:its|it) capabilities|tell me about (?:yourself|vigil)|how can you help(?: me)?|what can vigil do)(?: (?:please|vigil|now|for me))*$")
+    private val ASK = Regex("^(?:(?:ok|okay|hey|so|and|please|(?:shield ?lark|vigil)|can you|could you|can i ask(?: you)?(?: about)?|i want to know|tell me|tell me about|show me|list|what about) )*" +
+        "(?:what (?:can|do) you do(?: for me)?|what all can you do|what are you (?:capable of|able to do)|what (?:are|r) (?:your|(?:shield ?lark|vigil)s) (?:capabilities|features|abilities|skills|functions)|" +
+        "(?:your|(?:shield ?lark|vigil)s) (?:capabilities|features|abilities)|(?:its|it) capabilities|tell me about (?:yourself|(?:shield ?lark|vigil))|how can you help(?: me)?|what can (?:shield ?lark|vigil) do)(?: (?:please|(?:shield ?lark|vigil)|now|for me))*$")
     fun asked(said: String) = said.length <= 120 && ASK.matches(spokenWords(said).joinToString(" "))
 }
 
 /** Short things said to Vigil that need their own answer. */
 object SmallTalk {
-    private val HELLO = Regex("(?:(?:hi|hello|hey|yo|good morning|good afternoon|good evening|hola|buenos dias|buenas tardes|buenas noches|buenas)(?: there| vigil)*)|vigil")
-    private val NEWS = Regex("(?:(?:hey|ok|okay|so|vigil) )*(?:whats new|what is new|anything new|any news|que hay de nuevo|que hay nuevo|hay algo nuevo|alguna novedad)(?: vigil| today| hoy)*")
+    private val HELLO = Regex("(?:(?:hi|hello|hey|yo|good morning|good afternoon|good evening|hola|buenos dias|buenas tardes|buenas noches|buenas)(?: there| (?:shield ?lark|vigil))*)|(?:shield ?lark|vigil)")
+    private val NEWS = Regex("(?:(?:hey|ok|okay|so|(?:shield ?lark|vigil)) )*(?:whats new|what is new|anything new|any news|que hay de nuevo|que hay nuevo|hay algo nuevo|alguna novedad)(?: (?:shield ?lark|vigil)| today| hoy)*")
     fun hello(said: String) = HELLO.matches(spokenWords(said).joinToString(" "))
     /** "What's new?": the person is asking for the briefing. */
     fun news(said: String) = NEWS.matches(spokenWords(said).joinToString(" "))
@@ -94,14 +94,14 @@ object SmallTalk {
 
 /** "Show your rules". Only recognises the question: nothing said to Vigil can change what the code enforces. */
 object Guardrails {
-    private const val EN = "(?:(?:show|tell|list|read|display|see|view)(?: me)? (?:(?:your|the|my|current|vigils) )*(?:guardrails|guard rails|safety rules)|" +
-        "(?:show|tell|list|read|display|see|view)(?: me)? (?:your|vigils) (?:current )?(?:rules|limits|restrictions)|" +
-        "what (?:are|r) (?:(?:your|the|my|current|vigils) )*(?:guardrails|guard rails|safety rules)|what (?:are|r) (?:your|vigils) (?:current )?(?:rules|limits|restrictions)|" +
+    private const val EN = "(?:(?:show|tell|list|read|display|see|view)(?: me)? (?:(?:your|the|my|current|(?:shield ?lark|vigil)s) )*(?:guardrails|guard rails|safety rules)|" +
+        "(?:show|tell|list|read|display|see|view)(?: me)? (?:your|(?:shield ?lark|vigil)s) (?:current )?(?:rules|limits|restrictions)|" +
+        "what (?:are|r) (?:(?:your|the|my|current|(?:shield ?lark|vigil)s) )*(?:guardrails|guard rails|safety rules)|what (?:are|r) (?:your|(?:shield ?lark|vigil)s) (?:current )?(?:rules|limits|restrictions)|" +
         "what (?:guardrails|guard rails|rules|limits|restrictions) do you (?:have|follow)|what (?:are you|are you currently) not allowed to do|what (?:will|do) you never do|" +
         "(?:current |your )?(?:guardrails|guard rails))"
     private const val ES = "(?:(?:muestra|muestrame|ensena|ensename|dime|lista|ver)(?: me)? (?:tus|sus|las) (?:reglas|limites|restricciones|normas)(?: de seguridad)?|" +
         "cuales son (?:tus|sus) (?:reglas|limites|restricciones|normas)(?: de seguridad)?|que (?:reglas|limites|restricciones) tienes|que (?:no tienes permitido hacer|nunca haces)|tus reglas)"
-    private val ASK = Regex("^(?:(?:ok|okay|hey|please|vigil|can you|could you|oye|por favor) )*(?:$EN|$ES)(?: (?:please|vigil|now|por favor))*$")
+    private val ASK = Regex("^(?:(?:ok|okay|hey|please|(?:shield ?lark|vigil)|can you|could you|oye|por favor) )*(?:$EN|$ES)(?: (?:please|(?:shield ?lark|vigil)|now|por favor))*$")
     fun asked(said: String) = said.length <= 120 && ASK.matches(spokenWords(said).joinToString(" "))
 }
 
@@ -237,7 +237,7 @@ object MemoryRules {
             .take(max).map { it.first }
     }
 
-    private fun rx(p: String) = Regex("^(?:(?:ok|okay|hey|please|vigil|and|por favor) )*(?:$p)(?: (?:please|vigil|por favor))*$")
+    private fun rx(p: String) = Regex("^(?:(?:ok|okay|hey|please|(?:shield ?lark|vigil)|and|por favor) )*(?:$p)(?: (?:please|(?:shield ?lark|vigil)|por favor))*$")
     private val FORGET_LAST = rx("(?:forget|delete|erase|remove) (?:that|this|what i (?:just )?said|the last (?:thing|one)(?: i said)?)|dont remember that|do not remember that|" +
         "(?:olvida|borra) (?:eso|esto|lo que (?:acabo de decir|dije|te dije)|lo ultimo)|no recuerdes eso")
     private val FORGET_ALL = rx("(?:forget|delete|erase) (?:everything|all)(?: (?:that )?(?:i (?:said|told you)|you (?:remember|know)))?(?: about me)?|" +
@@ -246,10 +246,10 @@ object MemoryRules {
     private val RECALL = rx("what did i (?:say|tell you)(?: to you)?(?: (?:about|regarding) (.+))?|do you remember (?:what i (?:said|told you) about )?(.+)|" +
         "what do you (?:remember|know) about (.+)|que (?:te )?dije(?: (?:sobre|acerca de|de) (.+))?|(?:te )?acuerdas de (.+)|que (?:recuerdas|sabes) (?:sobre|acerca de|de) (.+)")
 
-    private val TEACH = Regex("(?i)^\\s*(?:(?:ok|okay|hey|vigil|please)[,. ]+)*(?:when(?:ever)? i (?:say|ask)(?: you)?|cuando (?:yo )?(?:diga|pregunte|te diga|te pregunte))[,: ]+" +
+    private val TEACH = Regex("(?i)^\\s*(?:(?:ok|okay|hey|(?:shield ?lark|vigil)|please)[,. ]+)*(?:when(?:ever)? i (?:say|ask)(?: you)?|cuando (?:yo )?(?:diga|pregunte|te diga|te pregunte))[,: ]+" +
         "[\"“]?(.{2,200}?)[\"”]?[,.;]? +(?:then )?(?:you )?(?:(?:say|reply|answer|respond)(?: with| that)?|(?:di|responde|contesta)(?: que| con)?)[,: ]+[\"“]?(.+?)[\"”]?\\s*$")
     // A bare "the answer is ..." is ordinary talk: it needs "wrong" before it, or "correct".
-    private val CORRECT = Regex("(?i)^\\s*(?:(?:no|vigil)[,. ]+)*(?:(?:(?:that['’]?s|that is|it['’]?s|that was|you['’]?re|you are) )?(?:wrong|not right|incorrect)[,.;]? +(?:and )?the (?:(?:right|correct|real) )?answer is|" +
+    private val CORRECT = Regex("(?i)^\\s*(?:(?:no|(?:shield ?lark|vigil))[,. ]+)*(?:(?:(?:that['’]?s|that is|it['’]?s|that was|you['’]?re|you are) )?(?:wrong|not right|incorrect)[,.;]? +(?:and )?the (?:(?:right|correct|real) )?answer is|" +
         "the (?:right|correct) answer is|(?:eso )?(?:está|esta|es) (?:mal|incorrecto)[,.;]? +la respuesta (?:correcta )?es|la respuesta correcta es)[,: ]+(.+?)\\s*$")
 
     private val POINTING = setOf("it", "that", "this", "them", "him", "her", "me", "eso", "esto", "ello")

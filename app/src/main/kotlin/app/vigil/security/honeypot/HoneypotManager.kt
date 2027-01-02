@@ -80,7 +80,7 @@ object HoneypotManager {
         lastFileLog = now
         EventLog.add(EventKind.HONEYPOT, Severity.LOW, "A decoy file was touched",
             "${f.absolutePath} (${evName(event)}). Android doesn't say by which app; it is often a file manager, " +
-                "backup or media scan. Vigil alerts you only when it can name an app reading the decoys.", "", 0.3f)
+                "backup or media scan. ShieldLark alerts you only when it can name an app reading the decoys.", "", 0.3f)
     }
 
     @Volatile private var lastFileLog = 0L

@@ -21,6 +21,15 @@ object RadarPermissions {
         }
     }.toTypedArray()
 
-    fun missing(ctx: Context): Array<String> =
-        required().filter { ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED }.toTypedArray()
+    /** A smart-device scan does not inspect the cellular modem or require notification access. */
+    fun missingForHome(ctx: Context): Array<String> = buildList {
+        addAll(missing(ctx).filterNot { it == Manifest.permission.READ_PHONE_STATE || it == Manifest.permission.POST_NOTIFICATIONS })
+    }.toTypedArray()
+
+    fun missing(ctx: Context): Array<String> = buildList {
+        addAll(required().filter { ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED })
+        // Android's precise-location dialog needs both permissions in the same request,
+        // including an upgrade from approximate location.
+        if (Manifest.permission.ACCESS_FINE_LOCATION in this) add(Manifest.permission.ACCESS_COARSE_LOCATION)
+    }.toTypedArray()
 }

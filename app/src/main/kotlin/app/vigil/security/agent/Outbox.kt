@@ -104,7 +104,7 @@ object Outbox {
         val next = OutboxRules.answered(s, ok, System.currentTimeMillis())
         if (next == s) return
         put(ctx, next)
-        if (next.state == SendState.FAILED && s.state != SendState.FAILED) tell(ctx, "Text not sent", tr("Android could not send your text to") + " " + s.name + ". " + tr("Ask Vigil to send it again when you have signal."))
+        if (next.state == SendState.FAILED && s.state != SendState.FAILED) tell(ctx, "Text not sent", tr("Android could not send your text to") + " " + s.name + ". " + tr("Ask ShieldLark to send it again when you have signal."))
         else if (next.state == SendState.SENT && s.changedAt - s.approvedAt > 60_000L) tell(ctx, "Text sent", tr("Your waiting text went to") + " " + s.name + ".", Severity.LOW)
     }
 
@@ -125,7 +125,7 @@ object Outbox {
             when (OutboxRules.next(s, now, line(ctx) && allowed(ctx, Manifest.permission.SEND_SMS), wroteAt(ctx, s))) {
                 SendState.SENDING -> runCatching { hand(ctx, s) }.onFailure { CrashReporter.recordCaught("Outbox.flush", it) }
                 SendState.EXPIRED -> { put(ctx, OutboxRules.move(s, SendState.EXPIRED, now)); tell(ctx, "Text not sent", tr("There was no signal for two hours, so your text to") + " " + s.name + " " + tr("was not sent. Ask again if you still want it.")) }
-                SendState.CHANGED -> { put(ctx, OutboxRules.move(s, SendState.CHANGED, now)); tell(ctx, "Text not sent", s.name + " " + tr("wrote to you while your text was waiting, so Vigil did not send it. Read theirs first, then ask again.")) }
+                SendState.CHANGED -> { put(ctx, OutboxRules.move(s, SendState.CHANGED, now)); tell(ctx, "Text not sent", s.name + " " + tr("wrote to you while your text was waiting, so ShieldLark did not send it. Read theirs first, then ask again.")) }
                 else -> Unit
             }
         }

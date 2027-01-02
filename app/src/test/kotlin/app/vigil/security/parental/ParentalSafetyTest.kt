@@ -109,37 +109,37 @@ class ParentalSafetyTest {
 
     /* ── Settings pages ── */
 
-    private val vigil = setOf("Vigil")
+    private val vigil = setOf("ShieldLark")
     private fun page(pkg: String, activity: String = "", title: String? = null, vararg texts: ScreenText) = ScreenPage(pkg, activity, title, texts.toList())
     private fun t(text: String, id: String = "", editable: Boolean = false) = ScreenText(text, if (id.isEmpty()) "" else "com.android.settings:id/$id", editable)
     private fun ScreenPage.hit(admin: Boolean = true, vpn: Boolean = true) = SettingsPageRules.recognize(this, vigil, admin, vpn)
 
     @Test fun pagesThatSwitchVigilOffAreCaughtInAnyLanguage() {
         val s = "com.android.settings"
-        assertEquals(VigilPage.SETTINGS, page(s, "$s.SubSettings", "Vigil", t("Vigil verwenden")).hit())
-        assertEquals(VigilPage.SETTINGS, page(s, "$s.applications.InstalledAppDetails", "Infos sur l'appli", t("Infos sur l'appli"), t("Vigil", "entity_header_title"), t("Forcer l'arrêt")).hit())
-        assertEquals(VigilPage.SETTINGS, page(s, "$s.spa.SpaActivity", null, t("App info"), t("Vigil"), t("Force stop")).hit())
-        assertEquals(VigilPage.SETTINGS, page("com.samsung.accessibility", "x", null, t("", "toolbar"), t("Vigil"), t("On")).hit())
-        assertEquals(VigilPage.DEVICE_ADMIN, page(s, "$s.applications.specialaccess.deviceadmin.DeviceAdminAdd", null, t("Vigil", "admin_name")).hit())
-        assertEquals(VigilPage.VPN, page("com.android.vpndialogs", "android.app.Dialog", null, t("Vigil"), ScreenText("Vigil Network Guard", "com.android.vpndialogs:id/session"), ScreenText("00:01", "com.android.vpndialogs:id/duration")).hit())
-        assertEquals(VigilPage.UNINSTALL, page("com.google.android.packageinstaller", "com.android.packageinstaller.UninstallerActivity", null, t("Vigil")).hit())
+        assertEquals(VigilPage.SETTINGS, page(s, "$s.SubSettings", "ShieldLark", t("ShieldLark verwenden")).hit())
+        assertEquals(VigilPage.SETTINGS, page(s, "$s.applications.InstalledAppDetails", "Infos sur l'appli", t("Infos sur l'appli"), t("ShieldLark", "entity_header_title"), t("Forcer l'arrêt")).hit())
+        assertEquals(VigilPage.SETTINGS, page(s, "$s.spa.SpaActivity", null, t("App info"), t("ShieldLark"), t("Force stop")).hit())
+        assertEquals(VigilPage.SETTINGS, page("com.samsung.accessibility", "x", null, t("", "toolbar"), t("ShieldLark"), t("On")).hit())
+        assertEquals(VigilPage.DEVICE_ADMIN, page(s, "$s.applications.specialaccess.deviceadmin.DeviceAdminAdd", null, t("ShieldLark", "admin_name")).hit())
+        assertEquals(VigilPage.VPN, page("com.android.vpndialogs", "android.app.Dialog", null, t("ShieldLark"), ScreenText("ShieldLark Network Guard", "com.android.vpndialogs:id/session"), ScreenText("00:01", "com.android.vpndialogs:id/duration")).hit())
+        assertEquals(VigilPage.UNINSTALL, page("com.google.android.packageinstaller", "com.android.packageinstaller.UninstallerActivity", null, t("ShieldLark")).hit())
     }
 
     @Test fun ordinarySettingsEmergencyPagesAndSetupStayOpen() {
         val s = "com.android.settings"
-        assertNull("list of services", page(s, "$s.SubSettings", "Accessibility", t("Accessibility"), t("TalkBack"), t("Off"), t("Vigil"), t("On")).hit())
-        assertNull("list where Vigil is the only app", page("com.samsung.accessibility", "$s.SubSettings", "Installed apps", t("Installed apps"), t("Vigil"), t("On")).hit())
-        assertNull("list that starts with Vigil under its own heading", page("com.samsung.accessibility", "$s.SubSettings", "Installed apps", t("Vigil"), t("On"), t("TalkBack")).hit())
+        assertNull("list of services", page(s, "$s.SubSettings", "Accessibility", t("Accessibility"), t("TalkBack"), t("Off"), t("ShieldLark"), t("On")).hit())
+        assertNull("list where ShieldLark is the only app", page("com.samsung.accessibility", "$s.SubSettings", "Installed apps", t("Installed apps"), t("ShieldLark"), t("On")).hit())
+        assertNull("list that starts with ShieldLark under its own heading", page("com.samsung.accessibility", "$s.SubSettings", "Installed apps", t("ShieldLark"), t("On"), t("TalkBack")).hit())
         assertNull("another app", page(s, "$s.applications.InstalledAppDetails", "App info", t("App info"), t("Chrome", "entity_header_title")).hit())
-        assertNull("searching Settings", page(s, "x", null, t("Vigil", "search_src_text", editable = true), t("Vigil")).hit())
+        assertNull("searching Settings", page(s, "x", null, t("ShieldLark", "search_src_text", editable = true), t("ShieldLark")).hit())
         assertNull("emergency", page(s, "$s.emergency.EmergencyDashboard", "Safety & emergency", t("Safety & emergency"), t("Emergency SOS")).hit())
         assertNull("Wi-Fi", page(s, "x", "Internet", t("Vigilant Wi-Fi")).hit())
-        assertNull("dialer", page("com.google.android.dialer", "x", "Vigil", t("Vigil")).hit())
-        assertNull("turning device admin on", page(s, "$s.DeviceAdminAdd", null, t("Vigil", "admin_name")).hit(admin = false))
-        assertNull("another app's device admin", page(s, "$s.DeviceAdminAdd", null, t("Find Hub", "admin_name"), t("Vigil")).hit())
-        assertNull("the question that starts the VPN", page("com.android.vpndialogs", "android.app.Dialog", null, t("Vigil"), ScreenText("wants to set up a VPN", "com.android.vpndialogs:id/warning")).hit())
+        assertNull("dialer", page("com.google.android.dialer", "x", "ShieldLark", t("ShieldLark")).hit())
+        assertNull("turning device admin on", page(s, "$s.DeviceAdminAdd", null, t("ShieldLark", "admin_name")).hit(admin = false))
+        assertNull("another app's device admin", page(s, "$s.DeviceAdminAdd", null, t("Find Hub", "admin_name"), t("ShieldLark")).hit())
+        assertNull("the question that starts the VPN", page("com.android.vpndialogs", "android.app.Dialog", null, t("ShieldLark"), ScreenText("wants to set up a VPN", "com.android.vpndialogs:id/warning")).hit())
         assertNull("another VPN", page("com.android.vpndialogs", "x", null, t("Other VPN"), ScreenText("Other", "com.android.vpndialogs:id/session")).hit())
-        assertNull("updating Vigil", page("com.google.android.packageinstaller", "com.android.packageinstaller.PackageInstallerActivity", null, t("Vigil")).hit())
+        assertNull("updating ShieldLark", page("com.google.android.packageinstaller", "com.android.packageinstaller.PackageInstallerActivity", null, t("ShieldLark")).hit())
     }
 
     /* ── What is reported ── */

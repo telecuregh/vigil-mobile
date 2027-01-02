@@ -106,7 +106,7 @@ internal object DocScan {
         val s = session ?: return false
         if (deadline == 0L || SystemClock.elapsedRealtime() < deadline) return false
         val had = s.hasWork
-        end(); if (had) note = Note("Scan not saved", "Your scan waited 10 minutes, so Vigil cleared it from memory. Nothing was saved. Please scan again.")
+        end(); if (had) note = Note("Scan not saved", "Your scan waited 10 minutes, so ShieldLark cleared it from memory. Nothing was saved. Please scan again.")
         return true
     }
 
@@ -134,7 +134,7 @@ internal object DocScan {
     /** A photo from the camera, or a picture from the phone. */
     fun photo(s: ScanSession, bytes: ByteArray) {
         if (session !== s) { bytes.fill(0); return }
-        if (work(s, "Looking for the edges…", "This is not a picture Vigil can open.") {
+        if (work(s, "Looking for the edges…", "This is not a picture ShieldLark can open.") {
             class Shot(val photo: ByteArray, val view: Bitmap, val corners: Corners?)
             val shot = off<Shot>({ it.photo.fill(0); DocImages.drop(it.view) }) {
                 val b = DocImages.decode(bytes, DocImages.PHOTO_SIDE)
@@ -232,5 +232,5 @@ internal object DocScan {
         }
     }
 
-    val OUTSIDE = Note("Saved", "Saved in the vault. The original is still on your phone, outside the vault, where other apps may be able to open it. Vigil never deletes it for you: once you have checked the copy in the vault, delete the original yourself, also from the trash.")
+    val OUTSIDE = Note("Saved", "Saved in the vault. The original is still on your phone, outside the vault, where other apps may be able to open it. ShieldLark never deletes it for you: once you have checked the copy in the vault, delete the original yourself, also from the trash.")
 }

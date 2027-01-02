@@ -33,7 +33,7 @@ import app.vigil.security.ui.announced
 import app.vigil.security.ui.asHeading
 
 @Composable
-fun SosScreen() {
+fun SosScreen(setup: Boolean = false) {
     val ctx = LocalContext.current
     var contacts by remember { mutableStateOf(Prefs.sosContacts) }
     var newNumber by remember { mutableStateOf("") }
@@ -51,29 +51,58 @@ fun SosScreen() {
     val loc = app.vigil.security.ui.rememberPermissionAsk { hasLoc = SosManager.hasLocationPermission(ctx) }
     val callLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { /* the dialer opens either way */ }
 
+    rememberOnResume {
+        contacts = Prefs.sosContacts
+        hasSms = SosManager.hasPermissions(ctx)
+        hasLoc = SosManager.hasLocationPermission(ctx)
+        shareLocation = Prefs.sosShareLocation
+        message = Prefs.sosMessage
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("SOS", modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Free, safety-critical. Sends an alert — never dials emergency services automatically.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!setup) {
+            ToolHeading("Emergency SOS", FeatureSetup.SOS)
+            Text("Sends a text to your contacts. Emergency services are not called.", style = MaterialTheme.typography.bodyMedium)
+            if (!hasSms || contacts.isEmpty()) OutlinedButton(FeatureSetup.SOS::open, Modifier.fillMaxWidth()) {
+                Text("Set up emergency alerts")
+            }
+            if (shareLocation && !hasLoc) Text("Location access is off.", color = MaterialTheme.colorScheme.error)
+            Text(if (shareLocation && hasLoc) "Includes your location" else "Text only")
+            Text(app.vigil.security.i18n.raw(message), style = MaterialTheme.typography.bodySmall)
+            alert?.let { a -> SosWords.status(a).let { Text(it, Modifier.announced(danger = a.sent < a.total), color = if (a.sent == 0 && a.answered) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
+                if (!a.over && a.answered) OutlinedButton({ SosSender.stop(ctx, a.alert) }) { Text("Stop trying") }
+            }
+            status?.let { Text(it, Modifier.announced(danger = it.startsWith("Could not")), color = if (it.startsWith("Could not")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
 
-        if (!hasSms) SectionCard {
-            Text("SOS needs SMS permission to send alerts.", style = MaterialTheme.typography.bodySmall)
-            if (sms.blocked) app.vigil.security.ui.PermissionBlocked("SMS")
-            else Button({ sms.ask(Manifest.permission.SEND_SMS) }) { Text("Grant permission") }
+            Button(
+                onClick = { status = null; SosManager.start(ctx, SosSource.BUTTON) },
+                enabled = !busy && hasSms && contacts.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828), contentColor = Color.White)   // a11y-ok: white on this red is 5.6:1
+            ) {
+                if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                else { Icon(Icons.Filled.Warning, null); Spacer(Modifier.width(8.dp)); Text("Send SOS alert", style = MaterialTheme.typography.titleMedium) }
+            }
         }
-
-        SectionCard("Emergency contacts") {
+        if (setup) {
+            if (!hasSms) SectionCard {
+                Text("SOS needs SMS permission to send alerts.", style = MaterialTheme.typography.bodySmall)
+                if (sms.blocked) app.vigil.security.ui.PermissionBlocked("SMS")
+                else Button({ sms.ask(Manifest.permission.SEND_SMS) }) { Text("Grant permission") }
+            }
+        }
+        if (setup || contacts.isNotEmpty()) SectionCard("Emergency contacts") {
             if (contacts.isEmpty()) Text("No contacts yet — add at least one.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             contacts.forEach { n ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(n, Modifier.weight(1f))
-                    IconButton({
+                    if (!setup) IconButton({
                         if (!SosManager.hasCallPermission(ctx)) callLauncher.launch(Manifest.permission.CALL_PHONE)
                         runCatching { ctx.startActivity(SosManager.callIntent(ctx, n)) }.onFailure { status = "Could not start a call: ${it.message}" }
                     }) { Icon(Icons.Filled.Call, "Call") }
-                    IconButton({ contacts = contacts - n; Prefs.sosContacts = contacts }) { Icon(Icons.Filled.Delete, "Remove", tint = MaterialTheme.colorScheme.error) }
+                    if (setup) IconButton({ contacts = contacts - n; Prefs.sosContacts = contacts }) { Icon(Icons.Filled.Delete, "Remove", tint = MaterialTheme.colorScheme.error) }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (setup) Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(newNumber, { newNumber = it; numberError = null }, Modifier.weight(1f), label = { Text("Phone number") }, singleLine = true,
                     isError = numberError != null, supportingText = numberError?.let { { Text(it) } },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone))
@@ -85,7 +114,7 @@ fun SosScreen() {
             }
         }
 
-        SectionCard("Message") {
+        if (setup) SectionCard("Message") {
             OutlinedTextField(message, { message = it; Prefs.sosMessage = it }, Modifier.fillMaxWidth(), minLines = 2)
             ToggleRow("Include my location", shareLocation) {
                 shareLocation = it; Prefs.sosShareLocation = it
@@ -95,26 +124,12 @@ fun SosScreen() {
             if (shareLocation && !hasLoc && loc.blocked) app.vigil.security.ui.PermissionBlocked("Location")
         }
 
-        SectionCard("How it works") {
-            Bullet("Tapping the button below sends your message (plus a map link, if enabled) to every contact above via SMS.")
+        if (setup) SectionCard("How it works") {
+            Bullet("Tapping Send SOS sends your message (plus a map link, if enabled) to every contact above via SMS.")
             Bullet("Calling is separate and explicit: tap the phone icon next to a contact (it opens the dialer if call permission is not granted).")
             Bullet("Works without internet: it's plain SMS, not a data connection.")
-            Bullet("With no signal, Vigil tries again for 2 hours and tells you when a text has left the phone.")
+            Bullet("With no signal, ShieldLark tries again for 2 hours and tells you when a text has left the phone.")
         }
 
-        alert?.let { a -> SosWords.status(a).let { Text(it, Modifier.announced(danger = a.sent < a.total), color = if (a.sent == 0 && a.answered) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
-            if (!a.over && a.answered) OutlinedButton({ SosSender.stop(ctx, a.alert) }) { Text("Stop trying") }
-        }
-        status?.let { Text(it, Modifier.announced(danger = it.startsWith("Could not")), color = if (it.startsWith("Could not")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
-
-        Button(
-            onClick = { status = null; SosManager.start(ctx, SosSource.BUTTON) },
-            enabled = !busy && hasSms && contacts.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828), contentColor = Color.White)   // a11y-ok: white on this red is 5.6:1
-        ) {
-            if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-            else { Icon(Icons.Filled.Warning, null); Spacer(Modifier.width(8.dp)); Text("Send SOS alert", style = MaterialTheme.typography.titleMedium) }
-        }
     }
 }

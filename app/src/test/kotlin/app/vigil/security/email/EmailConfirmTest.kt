@@ -28,6 +28,52 @@ class EmailConfirmTest {
     }
     private fun logged(r: EmailReport) = EventLog.events.value.single { it.kind == EventKind.EMAIL && r.findings[0] in it.tags }
 
+    @Test fun confirmationOnlyAnnotatesTheReturnedEvent() {
+        val r = report("concurrent", "Do not share this code", hits = true)
+        var mine = 0L
+        var other = 0L
+        runCatching {
+            EmailScanner.confirm(bareContext(), r, "Mail") {
+                fun add(source: String) = EventLog.add(EventKind.EMAIL, r.severity, "Mail", "original", source, r.score, r.eventTags)
+                val first = add("one@example.test")
+                mine = first.id
+                other = add("two@example.test").id
+                first
+            }
+        }
+        assertTrue("ai-injection" in EventLog.events.value.single { it.id == mine }.tags)
+        val unrelated = EventLog.events.value.single { it.id == other }
+        assertEquals("original", unrelated.detail)
+        assertTrue("ai-injection" !in unrelated.tags)
+    }
+
+    @Test fun oneEventForThePreviewAndProviderInEitherOrder() {
+        val body = "Identical words in several different deliveries"
+        val box = "one@example.test"
+        val r = report("delivery", body).copy(from = "Sam <sam@example.test>", severity = Severity.CRITICAL,
+            source = MailSource(body, emptyList(), emptySet(), false, null, false, mailbox = box, written = body))
+        val preview = r.copy(from = "", subject = "Sam", severity = Severity.HIGH)
+        for (previewFirst in listOf(true, false)) {
+            val ledger = MailDeliveries()
+            fun partial() = ledger.record(preview, "Preview", "Sam", body, noticeId = "key")
+            fun full() = ledger.record(r, "Provider", r.from, body, providerId = "provider/one")
+            val first = (if (previewFirst) partial() else full())!!
+            assertTrue(first.fresh)
+            val next = if (previewFirst) full() else partial()
+            assertTrue(next?.fresh != true)
+            if (previewFirst) assertEquals(first.event.id, next?.event?.id)
+            val current = EventLog.events.value.single { it.id == first.event.id }
+            assertEquals(Severity.CRITICAL,current.severity)
+            assertEquals(r.from,current.source)
+            assertEquals(null, partial())
+            assertEquals(null, full())
+            assertTrue(ledger.record(r, "Another delivery", r.from, body, providerId = "provider/two")!!.fresh)
+            assertTrue(ledger.record(preview.copy(source = r.source!!.copy(mailbox = "two@example.test")), "Other account",
+                "Sam", body, noticeId = "key")!!.fresh)
+            assertTrue(ledger.record(preview.copy(subject = "Lee"), "Other sender", "Lee", body, noticeId = "other")!!.fresh)
+        }
+    }
+
     @Test fun aWordingOnlyAlertIsLoggedBeforeAnyAiIsAsked() {
         val r = report("A", "Send us the code we texted you to keep your account open.")
         confirm(r)

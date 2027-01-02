@@ -9,6 +9,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProtectionAuditTest {
+    @Test fun sameWordsFromDifferentPeopleAndThreadsStayIndependent() {
+        val body = "An identical message sent to two conversations"
+        ScreenDedup.screenedSms("+1 202-555-0101", body)
+        assertFalse(ScreenDedup.claimSms("+12025550102", body, emptyList(), false))
+        assertFalse(ScreenDedup.claimSms("+12025550101", body, emptyList(), true))
+        assertTrue(ScreenDedup.claimSms("Friend", body, listOf("tel:+12025550101"), false))
+        assertFalse(ScreenDedup.claimSms("+12025550101", body, emptyList(), false))
+        assertTrue(AlertDedup.firstMessage("chat","Sam",body,"first"))
+        assertFalse(AlertDedup.firstMessage("chat","Sam",body,"first"))
+        assertTrue(AlertDedup.firstMessage("chat","Sam",body,"second"))
+        assertTrue(AlertDedup.firstMessage("chat","Lee",body,"first"))
+    }
+
     @Test fun explicitBlocksSurviveLowConfidence() {
         for (forced in listOf(true, false)) {
             val level = MessageScreener.senderAdjustedSeverity(Severity.HIGH, Severity.LOW, false, 0.1f, forced)

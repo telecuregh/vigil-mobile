@@ -163,7 +163,7 @@ internal class WakeEar(private val ctx: Context, private val onCalled: (Handed?)
                 text = EarLine.tidy(model.getResult(s).text); drop()
                 val called = app.vigil.security.voice.WakePhrase.called(text, taught) != null
                 if (!called && text.isNotBlank()) {
-                    app.vigil.security.voice.WakeLog.note("Heard talk that was not Hey Vigil")
+                    app.vigil.security.voice.WakeLog.note("Heard talk that was not Hey ShieldLark")
                     // Shown only while the test in Settings is open, so that the person can say "that was me".
                     if (app.vigil.security.voice.BackgroundListening.testing) app.vigil.security.voice.BackgroundListening.lastHeard.value = text
                 }

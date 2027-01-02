@@ -92,7 +92,7 @@ private fun LockScreen(pkg: String, onUnlocked: () -> Unit, onCancelled: () -> U
         when (LockMethodPolicy.choose(canBio, phoneSecure())) {
             LockMethod.STRONG_BIOMETRIC -> Unit
             LockMethod.SCREEN_LOCK -> return promptScreenLock()
-            LockMethod.NONE -> { error = "This phone has no screen lock, so Vigil can't check that it's you. Set a PIN or fingerprint in Android's settings, or unlock $label in Vigil's App Lock list."; return }
+            LockMethod.NONE -> { error = "This phone has no screen lock, so ShieldLark can't check that it's you. Set a PIN or fingerprint in Android's settings, or unlock $label in ShieldLark's App Lock list."; return }
         }
         // A new fingerprint/face enrolment permanently invalidates the biometric-bound key: drop it and mint a fresh one once.
         val cipher = runCatching { KeystoreCrypto.encryptCipher(ALIAS, biometricBound = true) }.getOrElse {
@@ -104,7 +104,7 @@ private fun LockScreen(pkg: String, onUnlocked: () -> Unit, onCancelled: () -> U
             override fun onAuthenticationError(code: Int, s: CharSequence) { if (code == BiometricPrompt.ERROR_NEGATIVE_BUTTON || code == BiometricPrompt.ERROR_USER_CANCELED || code == BiometricPrompt.ERROR_CANCELED) onCancelled() else if (LockMethodPolicy.afterError(code, phoneSecure()) == LockMethod.SCREEN_LOCK) promptScreenLock() else error = s.toString() }
             override fun onAuthenticationFailed() { error = "Not recognized — try again" }
         })
-        runCatching { bp.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(tr("Unlock $label")).setSubtitle(tr("Protected by Vigil App Lock")).setNegativeButtonText(tr("Cancel")).setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG).build(), BiometricPrompt.CryptoObject(cipher)) }.onFailure { error = "Could not show the biometric prompt: ${it.message}" }
+        runCatching { bp.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(tr("Unlock $label")).setSubtitle(tr("Protected by ShieldLark App Lock")).setNegativeButtonText(tr("Cancel")).setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG).build(), BiometricPrompt.CryptoObject(cipher)) }.onFailure { error = "Could not show the biometric prompt: ${it.message}" }
     }
     LaunchedEffect(Unit) { prompt() }
 
@@ -112,7 +112,7 @@ private fun LockScreen(pkg: String, onUnlocked: () -> Unit, onCancelled: () -> U
         if (icon != null) androidx.compose.foundation.Image(icon.toBitmap().asImageBitmap(), null, Modifier.size(72.dp)) else Icon(Icons.Filled.Lock, null, Modifier.size(72.dp))
         Spacer(Modifier.height(16.dp))
         Text(raw(label), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text("Locked by Vigil", style = MaterialTheme.typography.bodyMedium)
+        Text("Locked by ShieldLark", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(24.dp))
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 12.dp).announced()) }
         Button(onClick = { error = null; prompt() }) { Text("Try again") }

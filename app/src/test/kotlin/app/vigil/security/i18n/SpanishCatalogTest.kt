@@ -44,11 +44,11 @@ class SpanishCatalogTest {
     @Test fun realAlertsComeOutInSpanish() = check(
         "Suspicious SMS from +1 555 010 0199" to "SMS sospechoso de +1 555 010 0199",
         "Suspicious WhatsApp message from Ana" to "Mensaje de WhatsApp sospechoso de Ana",
-        "Vigil blocked a call" to "Vigil bloqueó una llamada",
+        "ShieldLark blocked a call" to "ShieldLark bloqueó una llamada",
         "High risk" to "Alto riesgo",
         "Tap to resume Call screening and Download checks" to "Toque para reanudar: Filtrado de llamadas y Revisión de descargas",
-        "Vigil is no longer your call screening app, so calls are not being checked. Tap to fix it." to
-            "Vigil ya no es su app de filtrado de llamadas, así que las llamadas no se están revisando. Toque para corregirlo.",
+        "ShieldLark is no longer your call screening app, so calls are not being checked. Tap to fix it." to
+            "ShieldLark ya no es su app de filtrado de llamadas, así que las llamadas no se están revisando. Toque para corregirlo.",
         "A scam message from +1 555 010 0199 was followed 6 minutes later by a new accessibility service for QuickHelp." to
             "Un mensaje de estafa de +1 555 010 0199; 6 minutos después, un nuevo servicio de accesibilidad para QuickHelp.",
         "Says it's from the IRS and demands payment and threatens you. Government agencies never ask for payment that way." to
@@ -72,7 +72,7 @@ class SpanishCatalogTest {
     }
 
     @Test fun nothingThatWarnsIsLeftHalfEnglish() {
-        val left = listOf("Do not", "Don't", "never ", "scam", "Vigil can't", "Call the", "Hang up")
+        val left = listOf("Do not", "Don't", "never ", "scam", "ShieldLark can't", "Call the", "Hang up")
         val quoted = Regex("\"[^\"]*\"") // the words on an English web page's own button stay English
         val wrong = catalog.exact.values.map { quoted.replace(it, "") }.filter { v -> left.any { Regex("(?<![\\w'])" + Regex.escape(it) + "\\b").containsMatchIn(v) } }
         assertEquals(emptyList<String>(), wrong)

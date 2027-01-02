@@ -107,18 +107,18 @@ class A11yHelpActivity : ComponentActivity() {
                 var step by remember { mutableStateOf(0) }
                 AlertDialog(
                     onDismissRequest = { finish() },
-                    title = { Text("Turn on Vigil in Accessibility") },
+                    title = { Text("Turn on ShieldLark in Accessibility") },
                     text = {
                         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("If Vigil looks grayed out or says \"Restricted setting\", that is Android protecting you: it does this for every app installed from outside the Play Store. It is not a virus warning about Vigil.",
+                            Text("If ShieldLark looks grayed out or says \"Restricted setting\", that is Android protecting you: it does this for every app installed from outside the Play Store. It is not a virus warning about ShieldLark.",
                                 style = MaterialTheme.typography.bodySmall)
-                            Text("The \"full control\" warning Android shows is the same for every Accessibility app. Vigil uses it to read text on screen for scams, to block fake windows over your bank apps, and for the locks and phone control you turn on. The checks run on this phone. Screen text leaves it only if you turn on the separate advanced brain.",
+                            Text("The \"full control\" warning Android shows is the same for every Accessibility app. ShieldLark uses it to read text on screen for scams, to block fake windows over your bank apps, and for the locks and phone control you turn on. The checks run on this phone. Screen text leaves it only if you turn on the separate advanced brain.",
                                 style = MaterialTheme.typography.bodySmall)
-                            Text("1. Tap OPEN ACCESSIBILITY, tap Vigil once (it will say Restricted), press OK, and come back here.",
+                            Text("1. Tap OPEN ACCESSIBILITY, tap ShieldLark once (it will say Restricted), press OK, and come back here.",
                                 fontWeight = if (step == 0) FontWeight.Bold else FontWeight.Normal, style = MaterialTheme.typography.bodyMedium)
                             Text("2. Tap OPEN APP INFO, then the ⋮ menu at the top right, then \"Allow restricted settings\". Confirm with your PIN or fingerprint.",
                                 fontWeight = if (step == 1) FontWeight.Bold else FontWeight.Normal, style = MaterialTheme.typography.bodyMedium)
-                            Text("3. Tap OPEN ACCESSIBILITY again and switch Vigil on.",
+                            Text("3. Tap OPEN ACCESSIBILITY again and switch ShieldLark on.",
                                 fontWeight = if (step == 2) FontWeight.Bold else FontWeight.Normal, style = MaterialTheme.typography.bodyMedium)
                         }
                     },
@@ -155,20 +155,20 @@ class A11yConsentActivity : ComponentActivity() {
             "Nothing happens outside a session you allowed, and you can end one anytime.",
             "You can turn it off anytime in Android's Accessibility settings.",
         ) else listOf(
-            "What Vigil reads: the text and links shown on your screen, and which app is open.",
+            "What ShieldLark reads: the text and links shown on your screen, and which app is open.",
             "What for: warning you about scam messages and dangerous links as they appear, blocking fake windows drawn over your bank and payment apps, pausing before your bank app opens during a call from a number you don't know, and the app locks and parental limits you set.",
-            if (Edition.FULL) "If you turn on phone control and ask Vigil to do something, it also taps, types and scrolls for you in other apps. It is off until you turn it on." else null,
-            if (Edition.FULL) "With parental controls on, Vigil also closes the Android settings pages that switch Vigil off." else null,
-            if (Edition.FULL) "What happens to it: it's checked on this phone. When Vigil warns you, what it warned about is kept here: in the activity log and, for a message or email, in an encrypted record for up to 90 days. The rest is not stored."
-            else "What happens to it: it's checked on this phone and not sent to anyone. When Vigil warns you, the link or sender it warned about is kept in this phone's activity log. The rest is not stored.",
-            if (Edition.FULL) "What can leave this phone: the name of a website or of a sender's site that Vigil doesn't know, to ask Vigil's server how old it is. You can switch that off under Look up unfamiliar senders. The words on your screen leave this phone only if you turn on the separate advanced brain." else null,
+            if (Edition.FULL) "If you turn on phone control and ask ShieldLark to do something, it also taps, types and scrolls for you in other apps. It is off until you turn it on." else null,
+            if (Edition.FULL) "With parental controls on, ShieldLark also closes the Android settings pages that switch ShieldLark off." else null,
+            if (Edition.FULL) "What happens to it: it's checked on this phone. When ShieldLark warns you, what it warned about is kept here: in the activity log and, for a message or email, in an encrypted record for up to 90 days. The rest is not stored."
+            else "What happens to it: it's checked on this phone and not sent to anyone. When ShieldLark warns you, the link or sender it warned about is kept in this phone's activity log. The rest is not stored.",
+            if (Edition.FULL) "What can leave this phone: the name of a website or of a sender's site that ShieldLark doesn't know, to ask ShieldLark's server how old it is. You can switch that off under Look up unfamiliar senders. The words on your screen leave this phone only if you turn on the separate advanced brain." else null,
             "You can turn it off anytime in Android's Accessibility settings.",
         ).filterNotNull()
         setContent {
             VigilTheme {
                 AlertDialog(
                     onDismissRequest = { finish() },
-                    title = { Text(if (remote) "Remote help uses Accessibility" else "Vigil uses Accessibility") },
+                    title = { Text(if (remote) "Remote help uses Accessibility" else "ShieldLark uses Accessibility") },
                     text = {
                         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }

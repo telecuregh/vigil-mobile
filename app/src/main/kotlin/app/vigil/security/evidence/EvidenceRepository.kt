@@ -155,7 +155,10 @@ object EvidenceRepository {
             sources = sources,
             analysisResults = analysis,
             confidence = confidence.coerceIn(0f, 1f),
-            strength = strength,
+            strength = if (strength == FindingStrength.CORROBORATED &&
+                (sources.filter { it.isNotBlank() }.distinct().size < 2 ||
+                    analysis.filterNot { it.isAiPrediction }.map { it.engine }.distinct().size < 2))
+                FindingStrength.SUSPECTED else strength,
             deviceContext = deviceContext,
             incidentId = incidentId,
             chainOfCustody = listOf(custody)
@@ -182,7 +185,8 @@ object EvidenceRepository {
         val newStrength = when {
             isAiPrediction -> existing.strength   // AI cannot elevate to CONFIRMED
             existing.strength == FindingStrength.OBSERVED -> FindingStrength.SUSPECTED
-            existing.strength == FindingStrength.SUSPECTED -> FindingStrength.CORROBORATED
+            // A second analysis cannot establish independent observations.
+            existing.strength == FindingStrength.SUSPECTED -> FindingStrength.SUSPECTED
             else -> existing.strength
         }
         val custody = appendCustody(actor, "analysis:$engine", id)
@@ -220,6 +224,11 @@ object EvidenceRepository {
     /**
      * Verify integrity of the hash chain and payload hashes.
      */
+    suspend fun reviewedSnapshot(): Pair<List<EvidenceRecord>, IntegrityReport> = mutex.withLock {
+        check(loading?.count == 0L) { "Evidence is not loaded" }
+        all() to verifyIntegrity()
+    }
+
     fun verifyIntegrity(): IntegrityReport {
         awaitLoaded()
         val broken = mutableListOf<String>()

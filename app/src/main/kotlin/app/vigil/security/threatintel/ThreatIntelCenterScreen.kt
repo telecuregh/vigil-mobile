@@ -93,6 +93,7 @@ fun ThreatIntelCenterScreen(onBack: () -> Unit = {}) {
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = app.vigil.security.ui.securityBarColors(),
                 title = { Text("Threat intelligence", modifier = Modifier.asHeading(), style = barTitleStyle(), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
@@ -151,7 +152,7 @@ private fun Problem(text: String) {
 
 @Composable
 private fun ListCard(status: ThreatIntelEngine.EngineStatus?) {
-    SectionCard("Vigil's threat list") {
+    SectionCard("ShieldLark's threat list") {
         if (status == null) { Note("Reading the list…"); return@SectionCard }
         val list = status.list
         val state = IntelListText.state(list.packVersion, ThreatIntelEngine.packEntries())
@@ -238,7 +239,7 @@ private fun LookupResult(looked: Looked, flawListOn: Boolean) {
     val answer = looked.answer
     HorizontalDivider()
     if (answer == null) {
-        Text("Vigil could not tell what that is.", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        Text("ShieldLark could not tell what that is.", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
         Note("Enter a link, a site name like example.com, a 64-character file fingerprint, or a phone number that starts with + and the country code.")
         return
     }
@@ -253,7 +254,7 @@ private fun LookupResult(looked: Looked, flawListOn: Boolean) {
         // Flaw numbers are only known from the optional CISA list, so "not listed" means two different things.
         Text(
             if (flawListOn) "CISA's list of flaws being used in attacks does not include this one. That is not proof the flaw is harmless."
-            else "Vigil can only look up flaw numbers while the CISA exploited-flaw list at the bottom of this screen is switched on.",
+            else "ShieldLark can only look up flaw numbers while the CISA exploited-flaw list at the bottom of this screen is switched on.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface,
         )
         return
@@ -269,16 +270,16 @@ private fun LookupResult(looked: Looked, flawListOn: Boolean) {
     Text("Why", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
     for (e in f.evidence) {
         val who = when (e.sourceClass) {
-            SourceClass.SIGNED -> "in the list signed by Vigil"
+            SourceClass.SIGNED -> "in the list signed by ShieldLark"
             SourceClass.USER -> "reported on this phone"
-            SourceClass.UNSIGNED -> "not signed by Vigil, so it only supports other evidence"
+            SourceClass.UNSIGNED -> "not signed by ShieldLark, so it only supports other evidence"
         }
         val until = if (e.expiresAt == 0L) "no expiry" else "counts until ${day(e.expiresAt)}"
         Bullet("${e.source}: confidence ${e.confidence} of 100, $who, $until")
     }
     Note(
         when (band) {
-            IntelBand.PROOF -> "A score of 80 or more that Vigil's signed list backs is treated as proof."
+            IntelBand.PROOF -> "A score of 80 or more that ShieldLark's signed list backs is treated as proof."
             IntelBand.SUPPORT -> "A score of 50 or more is likely but not proven. It backs up other warning signs and never alerts alone."
             else -> "A score under 50 is a weak signal: a hint, not proof."
         } + if (f.expiresAt == 0L) " This listing has no expiry." else " This listing stops counting on ${day(f.expiresAt)}."
@@ -294,7 +295,7 @@ private fun MatchesCard(matches: List<IntelMatch>) {
     var showAll by remember { mutableStateOf(false) }
     SectionCard("Matches on this phone") {
         if (matches.isEmpty()) {
-            Note("Nothing on this phone has matched the threat list yet. When a link, file, site name or number that Vigil checks is on the list, it shows here.")
+            Note("Nothing on this phone has matched the threat list yet. When a link, file, site name or number that ShieldLark checks is on the list, it shows here.")
             return@SectionCard
         }
         val shown = if (showAll) matches else matches.take(8)
@@ -357,13 +358,13 @@ private fun ContentsCard(status: ThreatIntelEngine.EngineStatus?) {
 
 @Composable
 private fun RulesCard() {
-    SectionCard("How Vigil decides") {
-        Bullet("Every source's confidence is combined into one score from 0 to 100, and Vigil shows how many sources agree.")
-        Bullet("Known threat: 80 or more, with Vigil's signed list itself rating it 50 or more. Only this can raise an alert or block a site by itself.")
+    SectionCard("How ShieldLark decides") {
+        Bullet("Every source's confidence is combined into one score from 0 to 100, and ShieldLark shows how many sources agree.")
+        Bullet("Known threat: 80 or more, with ShieldLark's signed list itself rating it 50 or more. Only this can raise an alert or block a site by itself.")
         Bullet("Likely threat: 50 to 79. It backs up other warning signs and never alerts alone.")
         Bullet("Weak signal: under 50, for example one low-confidence source. A hint, shown as a note.")
         Bullet("Not listed means unknown. It never means safe, and it never means dangerous.")
-        Bullet("A listing can only add to what Vigil's other checks found. It never lowers a warning.")
+        Bullet("A listing can only add to what ShieldLark's other checks found. It never lowers a warning.")
     }
 }
 
@@ -397,7 +398,7 @@ private fun OptionalListCard(feed: ThreatFeedClient.State, refresh: () -> Unit) 
                 if (on) update()
             },
         )
-        Note("Lets you look up a CVE number above to see whether attackers are using that flaw. It comes straight from the US cybersecurity agency and is not signed by Vigil, so it only answers lookups and never raises an alert. Off unless you turn it on.")
+        Note("Lets you look up a CVE number above to see whether attackers are using that flaw. It comes straight from the US cybersecurity agency and is not signed by ShieldLark, so it only answers lookups and never raises an alert. Off unless you turn it on.")
         if (feed.enabled) {
             when {
                 busy -> Note("Downloading the list…")

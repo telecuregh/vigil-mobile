@@ -170,7 +170,7 @@ object NameAndSpamDetector {
         displayName: String? = null,
         isHidden: Boolean = false
     ): CombinedVerdict {
-        val numV = NumberIntel.assess(ctx, number, isHidden)
+        val numV = NumberIntel.assessCall(ctx, number, isHidden)
         val nameV = assessName(displayName)
         val reasons = (numV.reasons + nameV.reasons).distinct()
         val score = maxOf(numV.score, nameV.score).let { base ->

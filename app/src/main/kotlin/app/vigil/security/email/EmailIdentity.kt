@@ -123,14 +123,14 @@ internal object EmailIdentity {
             out += Finding("Speaks as your email service, but it was sent from @$domain", true)
 
         // A company's name in front of an address that is not that company's.
-        val said = BrandList.named(name) ?: BrandList.named(plainName(name))
-        if (said != null && !said.owns(domain) && !said.owns(reg) && !ON_BEHALF.containsMatchIn(name))
+        val said = BrandMail.named(name) ?: BrandMail.named(plainName(name))
+        if (said != null && !BrandMail.represents(said, domain) && !ON_BEHALF.containsMatchIn(name))
             // A few companies are also first names or everyday words, so those need the rest of the email to fit.
             out += Finding("Calls itself ${said.label}, but it was sent from @$domain", if (said.label in EVERYDAY) lure && linked else linked || lure)
         else if (said == null && lure && linked) {
             // The name is a role ("Help Center") or empty, and the text speaks for a company.
             val claimed = BrandList.claimed(top)
-            if (claimed != null && !claimed.owns(domain) && !claimed.owns(reg) && (name.isBlank() || ROLE.containsMatchIn(name) || '@' in name || !proven))
+            if (claimed != null && !BrandMail.represents(claimed, domain) && (name.isBlank() || ROLE.containsMatchIn(name) || '@' in name || !proven))
                 out += Finding("Speaks for ${claimed.label}, but it was sent from @$domain", true)
         }
         if (out.isEmpty() && lure && linked && !proven && check == SenderCheck.FORGED) out += Finding("Asks you to act on an account or a file, and the sender's address could not be confirmed", true)

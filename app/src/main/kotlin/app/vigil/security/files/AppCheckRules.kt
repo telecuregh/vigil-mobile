@@ -35,7 +35,11 @@ object AppCheckRules {
      * A listed file is asked about again too, so a listing that turns out to be wrong goes away. A clock set back must
      * not stop the questions, so an answer "from the future" counts as old.
      */
-    fun mayAsk(r: Record, now: Long): Boolean = now - r.askedAt >= ASK_AGAIN_MS || r.askedAt > now
+    private const val POSITIVE_TTL_MS = 86_400_000L
+    fun mayAsk(r: Record, now: Long): Boolean = r.askedAt <= 0 || r.askedAt > now ||
+        now - r.askedAt >= (if (r.malware.isNotBlank()) POSITIVE_TTL_MS else ASK_AGAIN_MS)
+
+    fun currentListing(r: Record, now: Long): String? = r.malware.takeIf { it.isNotBlank() && !mayAsk(r, now) }
 
     /** Newest apps first, because they are the ones nobody has looked at yet. */
     fun toAsk(records: Map<String, Record>, now: Long, online: Boolean, licensed: Boolean, network: Boolean): List<String> =

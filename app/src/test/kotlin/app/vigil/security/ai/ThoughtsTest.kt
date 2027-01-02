@@ -8,7 +8,7 @@ import org.junit.Test
 
 class ThoughtsTest {
     // What Gemma 4 really wrote, shortened.
-    private val raw = "Thinking Process:\n\n1.  **Analyze the Request:** The user is asking \"Should I pay off my credit card or save first?\"\n2.  **Determine Persona/Tone:** Vigil. Clear, calm expert.\n" +
+    private val raw = "Thinking Process:\n\n1.  **Analyze the Request:** The user is asking \"Should I pay off my credit card or save first?\"\n2.  **Determine Persona/Tone:** ShieldLark. Clear, calm expert.\n" +
         "3.  **Identify Core Conflict:** Debt reduction or an emergency fund.\n4.  **Key Points:**\n    *   *Emergency fund first:* unexpected costs derail a payoff plan.\n    *   High interest costs more than savings earn.\n" +
         "5.  **Review Constraints:**\n    *   Start with the answer. (Check)\n    *   Use everyday words. (Check)\n6.  **Final Output Generation.**"
 
@@ -22,7 +22,7 @@ class ThoughtsTest {
     }
 
     @Test fun smallTalkIsAnsweredAtOnce() {
-        for (q in listOf("hi", "Hey Vigil", "thanks!", "Good morning Vigil", "how are you?", "ok cool")) assertFalse(q, Thoughts.worth(q))
+        for (q in listOf("hi", "Hey Vigil", "thanks!", "Good morning ShieldLark", "how are you?", "ok cool")) assertFalse(q, Thoughts.worth(q))
         for (q in listOf("Why is the sky blue?", "Write a letter to my landlord", "Thank you letter for my teacher, please write it")) assertTrue(q, Thoughts.worth(q))
     }
 

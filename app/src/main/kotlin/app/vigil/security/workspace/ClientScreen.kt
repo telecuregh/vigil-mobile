@@ -1,5 +1,7 @@
 package app.vigil.security.workspace
 
+import app.vigil.security.i18n.tr
+import app.vigil.security.i18n.raw
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -7,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import app.vigil.security.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -161,7 +164,7 @@ private fun Desk(session: Session, close: () -> Unit) {
                 val (next,skipped) = ClientFiles.batch(ctx,book,uris)
                 if (next.docs.size != book.docs.size) session.save(next)
                 "Imported ${next.docs.size-book.docs.size}. Skipped ${skipped.size}." +
-                    if (skipped.isEmpty()) "" else " Duplicate, unreadable or over limit\n" + skipped.joinToString("\n")
+                    if (skipped.isEmpty()) "" else " Duplicate, unreadable or over limit\n" + raw(skipped.joinToString("\n"))
             }
         }
     }
@@ -192,7 +195,7 @@ private fun Desk(session: Session, close: () -> Unit) {
     val backup = rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { save(it,"backup") }
     val csv = rememberLauncherForActivityResult(CreateDocument("text/csv")) { save(it,"csv") }
     val pdf = rememberLauncherForActivityResult(CreateDocument("application/pdf")) { save(it,"pdf") }
-    if (export.isNotEmpty()) AlertDialog(onDismissRequest = { export = "" },title = { Text("Save outside Vigil?") },
+    if (export.isNotEmpty()) AlertDialog(onDismissRequest = { export = "" },title = { Text("Save outside ShieldLark?") },
         text = { Text(if (export == "csv") "This unencrypted CSV contains all approved rows, including filenames. Check duplicates first. Choose a trusted location."
             else "This unencrypted PDF will show everything outside the black boxes. Check names, signatures and repeated details. The original stays in the workspace.") },
         confirmButton = { Button({
@@ -223,7 +226,7 @@ private fun Desk(session: Session, close: () -> Unit) {
     val edit = editing
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(book.client,Modifier.weight(1f),style = MaterialTheme.typography.titleLarge,maxLines = 2)
+            Text(raw(book.client),Modifier.weight(1f),style = MaterialTheme.typography.titleLarge,maxLines = 2)
             TextButton({ back() },enabled = !busy) { Text(if (view == null && edit == null) "Close client" else "Back") }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -274,7 +277,9 @@ private fun Desk(session: Session, close: () -> Unit) {
                                 withContext(Dispatchers.Main) { hits = results; analysis = reply.orEmpty() }
                                 when {
                                     results.isEmpty() -> "No matching passage found. Check incomplete scans."
-                                    results.size < ids.size -> "No matching passage in " + book.docs.filter { it.record.id in ids && results.none { h -> h.id == it.record.id } }.joinToString { it.record.name }
+                                    results.size < ids.size -> "No matching passage in " + raw(book.docs.filter {
+                                        it.record.id in ids && results.none { h -> h.id == it.record.id }
+                                    }.joinToString { it.record.name })
                                     selected.size == 2 && reply.isNullOrBlank() -> "Showing text differences and sources. Local AI was unavailable or the input was held back."
                                     else -> ""
                                 }
@@ -282,14 +287,14 @@ private fun Desk(session: Session, close: () -> Unit) {
                         },enabled = !busy && query.isNotBlank() && book.docs.isNotEmpty()) { Text(if (selected.size == 2) "Compare passages" else "Search") }
                         if (selected.size == 2 && hits.size == 2) {
                             val changes = remember(hits) { wordingChanges(hits[0].text,hits[1].text) }
-                            Text(changes)
+                            changes.lines().forEach { line -> Text(if (line.startsWith("[1] ")) raw(line) else line) }
                         }
-                        if (analysis.isNotBlank()) Text("AI comparison · Verify against the originals\n$analysis")
+                        if (analysis.isNotBlank()) Text(raw(tr("AI comparison · Verify against the originals")+"\n"+analysis))
                         hits.forEachIndexed { i,h ->
                             Card(onClick = { viewing = h.id to h.page },enabled = !busy) {
                                 Column(Modifier.padding(12.dp)) {
-                                    Text("[${i+1}] ${h.name} · ${h.id.take(8)} · Page ${h.page+1}",style = MaterialTheme.typography.titleMedium)
-                                    Text(h.text)
+                                    Text(raw("[${i+1}] ${h.name} · ${h.id.take(8)} · " + tr("Page ${h.page+1}")),style = MaterialTheme.typography.titleMedium)
+                                    Text(raw(h.text))
                                 }
                             }
                         }
@@ -314,7 +319,7 @@ private fun Desk(session: Session, close: () -> Unit) {
                     val r = doc.record
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
-                            Text(r.name,style = MaterialTheme.typography.titleMedium)
+                            Text(raw(r.name),style = MaterialTheme.typography.titleMedium)
                             Text("${r.pages.size} pages · ${r.pages.sumOf { it.marks.size }} boxes · ${r.id.take(8)}")
                             r.pages.forEachIndexed { i,p -> if (p.issue.isNotEmpty()) Text("Page ${i+1} · ${p.issue}",color = MaterialTheme.colorScheme.error) }
                             when (tab) {
@@ -325,7 +330,7 @@ private fun Desk(session: Session, close: () -> Unit) {
                                 "Expenses" -> {
                                     val row = r.expense
                                     if (row != null) {
-                                        Text("${row.supplier} · ${row.currency} ${row.total} · " + if (row.approved) "Approved" else "Draft")
+                                        Text(raw("${row.supplier} · ${row.currency} ${row.total} · " + tr(if (row.approved) "Approved" else "Draft")))
                                         if (book.docs.any { it !== doc && it.record.expense?.duplicateKey() == row.duplicateKey() })
                                             Text("Possible duplicate",color = MaterialTheme.colorScheme.error)
                                     }

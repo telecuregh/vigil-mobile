@@ -35,7 +35,7 @@ object PasskeyAuthenticator {
      */
     fun requireCreatable(options: CreationOptions) {
         if (CoseKey.ALG_ES256 !in options.algorithms)
-            throw PasskeyException(PasskeyError.NOT_SUPPORTED, "This site asked for a kind of passkey Vigil can't create. Vigil makes ES256 passkeys only.")
+            throw PasskeyException(PasskeyError.NOT_SUPPORTED, "This site asked for a kind of passkey ShieldLark can't create. ShieldLark makes ES256 passkeys only.")
         if (options.authenticatorAttachment == "cross-platform")
             throw PasskeyException(PasskeyError.NOT_SUPPORTED, "This site asked for a separate security key, not a passkey saved on the phone.")
     }

@@ -10,6 +10,9 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.vigil.security.core.CrashReporter
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
 
 /**
  * Periodic fetch + local scan of new mail for connected Gmail / Outlook accounts.
@@ -17,18 +20,21 @@ import java.util.concurrent.TimeUnit
  */
 class EmailSyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result = try {
-        val any = EmailOAuthManager.Provider.values().any { EmailOAuthManager.isConnected(applicationContext, it) } || ImapMail.isConnected(applicationContext)
-        if (any) {
-            EmailFetcher.fetchAll(applicationContext)
-            if (app.vigil.security.email.memory.MailSync.ready(applicationContext)) {
-                app.vigil.security.email.memory.MailSync.refresh(applicationContext, 90_000)
-                app.vigil.security.email.memory.MailSync.schedule(applicationContext)
-            }
+        val retry = withContext(Dispatchers.IO) {
+            EmailFetcher.fetchAll(applicationContext) { isActive && !isStopped }
         }
-        Result.success()
+        if (app.vigil.security.email.memory.MailSync.ready(applicationContext)) {
+            app.vigil.security.email.memory.MailSync.refresh(applicationContext, 90_000)
+            app.vigil.security.email.memory.MailSync.schedule(applicationContext)
+        }
+        // WorkManager backs off between retries. Bound that backoff so a broken account
+        // cannot keep healthy accounts from their regular fifteen-minute schedule.
+        if (!retry) Result.success() else if (runAttemptCount < 2) Result.retry() else Result.failure()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: Throwable) {
         CrashReporter.recordCaught("EmailSyncWorker", e)
-        Result.retry()
+        if (runAttemptCount < 2) Result.retry() else Result.failure()
     }
 
     companion object {

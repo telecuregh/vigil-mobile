@@ -9,6 +9,8 @@ object NoticeIds {
     const val NETWORK_GUARD = 43
     const val CALL_AUDIO = 44
     const val CALL_WORDS = 47
+    const val DNS_RISK = 48
+    const val TRAFFIC = 49
     const val VPN = 50
     const val FAMILY_LOCATION = 51
     const val DRIVE = 61
@@ -25,6 +27,9 @@ object NoticeIds {
     const val PROTECTION_WATCH = 7341
     const val APP_WATCH = 7342
     const val HACKED_COMPANY = 7343
+    const val HOME_GUARDIAN = 7344
+    const val AD_PRIVACY = 7345
+    const val CHANGED_RATINGS = 7346
     const val PARENTAL_WATCH = 7391
     const val SETTINGS_GUARD = 7392
     const val MOTION = 7410

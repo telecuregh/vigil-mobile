@@ -81,7 +81,7 @@ object AgentSafety {
                 val n = node(state, id)
                 when {
                     state == null || n == null -> t("That item is not on the screen.")
-                    state.pkg.startsWith(OWN) -> t("I do not press anything inside Vigil.")
+                    state.pkg.startsWith(OWN) -> t("I do not press anything inside ShieldLark.")
                     SYSTEM_PKG.matches(state.pkg) && PROTECTION_SCREEN.containsMatchIn(all(state)) ->
                         t("This screen controls your phone's protections. Do that yourself.")
                     all(state).contains("play protect", true) -> t("This screen controls your phone's protections. Do that yourself.")

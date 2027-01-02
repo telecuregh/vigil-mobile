@@ -1,5 +1,7 @@
 package app.vigil.security.money
 
+import app.vigil.security.traffic.openObservedConnection
+
 import android.Manifest
 import android.content.Context
 import android.util.Base64
@@ -48,7 +50,7 @@ object MoneySources {
     private fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
 
     private data class Mail(val from: String, val subject: String, val body: String, val ms: Long, val unsubscribe: String, val oneClick: Boolean, val box: String,
-        val auth: String, val spf: String, val returnPath: String)
+        val auth: String, val spf: String, val returnPath: String, val signatures: List<String>)
 
     /** What a look-back would read now. It changes when a mailbox is connected or text access is granted. */
     fun sources(ctx: Context): String = (ImapMail.accounts(ctx).map { it.email } +
@@ -81,15 +83,17 @@ object MoneySources {
             if (!app.vigil.security.core.NewMessages.fresh(m.ms, app.vigil.security.core.NewMessages.since(m.box, now), now)) return
             // With no context the check has no side effects: no alert, no event, nothing sent anywhere.
             val report = EmailScanner.scanMail(null, m.subject, m.from, m.body.take(60_000), auth = m.auth, receivedSpf = m.spf, returnPath = m.returnPath)
-            if (report.senderCheck == "FORGED" || (report.severity >= Severity.MEDIUM && report.evidence.isNotEmpty())) return
+            if (report.senderCheck == "FORGED" || report.severity >= Severity.MEDIUM) return
             Subscriptions.observe(ctx, "${m.subject} ${m.body.take(20000)}", "Connected email", day(m.ms), m.from, mailbox = m.box)
             val (mailto, url) = CancelRoutes.listUnsubscribe(m.unsubscribe)
             val address = MoneyText.address(m.from).lowercase()
             if ((mailto.isNotEmpty() || url.isNotEmpty()) && address.isNotEmpty()) {
                 val key = listKey(address, m.box)
                 val old = lists[key]
-                lists[key] = MailList(MoneyText.displayName(m.from).ifEmpty { address }, address, mailto, url, (old?.count ?: 0) + 1,
-                    maxOf(old?.lastSeen.orEmpty(), day(m.ms).toString()), oneClick = m.oneClick && url.isNotEmpty(), via = m.box)
+                val covered = m.oneClick && ListDelivery.covered(m.auth, m.signatures, m.unsubscribe)
+                val newest = ListDelivery.newest(old, MailList(MoneyText.displayName(m.from).ifEmpty { address }, address, mailto, url, lastSeen = day(m.ms).toString(),
+                    oneClick = covered && url.isNotEmpty(), via = m.box, receivedMs = m.ms, covered = covered))
+                lists[key] = newest.copy(count = (old?.count ?: 0) + 1)
             }
         }
         for (a in ImapMail.accounts(ctx)) runCatching { imap(a) { m -> take(m.copy(box = a.email, auth = AuthResults.trusted(m.auth,a.host,a.signs))) } }
@@ -105,7 +109,7 @@ object MoneySources {
         Money.update(ctx) { s ->
             val before = s.lists.associateBy { it.listKey }
             val refreshed = lists.values.map { it.address }.toSet()
-            val merged = (s.lists.filter { it.listKey !in lists && (it.via.isNotBlank() || it.address !in refreshed) } + lists.values.map { it.copy(asked = before[it.listKey]?.asked.orEmpty(), done = before[it.listKey]?.done.orEmpty()) })
+            val merged = (s.lists.filter { it.listKey !in lists && (it.via.isNotBlank() || it.address !in refreshed) } + lists.values.map { ListDelivery.refresh(before[it.listKey], it) })
                 .sortedByDescending { it.lastSeen }.take(200)
             s.copy(lists = merged, lastDeepScan = System.currentTimeMillis(), scanned = covering, scanNote = failed.joinToString())
         }
@@ -140,7 +144,9 @@ object MoneySources {
         fun top(name: String) = m.getHeader(name)?.firstOrNull().orEmpty()
         val from = (m.from?.firstOrNull() as? javax.mail.internet.InternetAddress)?.toUnicodeString().orEmpty()
         return Mail(from, m.subject.orEmpty(), if (whole) text(m).take(20000) else "", m.receivedDate?.time ?: 0L,
-            top("List-Unsubscribe"), oneClick(top("List-Unsubscribe-Post")), "", top("Authentication-Results"), top("Received-SPF"), top("Return-Path"))
+            m.getHeader("List-Unsubscribe")?.singleOrNull().orEmpty(),
+            ListDelivery.oneClick(m.getHeader("List-Unsubscribe-Post")?.singleOrNull().orEmpty()), "",
+            top("Authentication-Results"), top("Received-SPF"), top("Return-Path"), m.getHeader("DKIM-Signature")?.toList().orEmpty())
     }
 
     private fun text(p: Part, depth: Int = 0): String = when {
@@ -155,12 +161,11 @@ object MoneySources {
         else -> ""
     }
 
-    private fun oneClick(header: String) = header.replace(" ", "").contains("List-Unsubscribe=One-Click", true)
 
     private fun strip(html: String) = html.replace(Regex("(?is)<(script|style).*?</\\1>|<[^>]+>"), " ").replace("&nbsp;", " ").replace("&amp;", "&")
 
     private fun get(url: String, token: String): JsonObject {
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = URL(url).openObservedConnection("Subscription check") as HttpURLConnection
         try {
             c.setRequestProperty("Authorization", "Bearer $token")
             c.connectTimeout = 15_000
@@ -181,9 +186,12 @@ object MoneySources {
             val m = get("$base/$id?format=full", token)
             val payload = m["payload"]!!.jsonObject
             val headers = payload["headers"]!!.jsonArray.map { it.jsonObject }
-            fun header(n: String) = headers.firstOrNull { it.str("name").equals(n, true) }?.str("value").orEmpty()
+            fun values(n: String) = headers.filter { it.str("name").equals(n, true) }.map { it.str("value") }
+            fun header(n: String) = values(n).firstOrNull().orEmpty()
             take(Mail(header("From"), header("Subject"), body(payload, 0).take(20000), m.str("internalDate").toLongOrNull() ?: 0L,
-                header("List-Unsubscribe"), oneClick(header("List-Unsubscribe-Post")), "", header("Authentication-Results"), header("Received-SPF"), header("Return-Path")))
+                values("List-Unsubscribe").singleOrNull().orEmpty(),
+                ListDelivery.oneClick(values("List-Unsubscribe-Post").singleOrNull().orEmpty()), "",
+                header("Authentication-Results"), header("Received-SPF"), header("Return-Path"), values("DKIM-Signature")))
         }
     }
 
@@ -207,13 +215,16 @@ object MoneySources {
         for (m in list.map { it.jsonObject }) runCatching {
             val from = m["from"]?.jsonObject?.get("emailAddress")?.jsonObject
             val headers = (m["internetMessageHeaders"] as? JsonArray)?.map { it.jsonObject }.orEmpty()
-            fun header(n: String) = headers.firstOrNull { it.str("name").equals(n, true) }?.str("value").orEmpty()
+            fun values(n: String) = headers.filter { it.str("name").equals(n, true) }.map { it.str("value") }
+            fun header(n: String) = values(n).firstOrNull().orEmpty()
             val body = m["body"]?.jsonObject
             val content = body?.str("content").orEmpty()
             take(Mail("${from?.str("name").orEmpty()} <${from?.str("address").orEmpty()}>", m.str("subject"),
                 (if (body?.str("contentType").equals("html", true)) strip(content) else content).take(20000),
                 runCatching { Instant.parse(m.str("receivedDateTime")).toEpochMilli() }.getOrDefault(0L),
-                header("List-Unsubscribe"), oneClick(header("List-Unsubscribe-Post")), "", header("Authentication-Results"), header("Received-SPF"), header("Return-Path")))
+                values("List-Unsubscribe").singleOrNull().orEmpty(),
+                ListDelivery.oneClick(values("List-Unsubscribe-Post").singleOrNull().orEmpty()), "",
+                header("Authentication-Results"), header("Received-SPF"), header("Return-Path"), values("DKIM-Signature")))
         }
     }
 

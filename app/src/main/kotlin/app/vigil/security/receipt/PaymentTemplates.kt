@@ -414,9 +414,7 @@ object PaymentTemplates {
     )
 
     val ALL_TEMPLATES: List<PaymentTemplate> = listOf(
-        *listOf(MTN_MOMO, VODAFONE_CASH, AIRTELTIGO_MONEY, ORANGE_MONEY, MPESA).map {
-            it.copy(amountPatterns=it.amountPatterns + AfricaMoney.amount)
-        }.toTypedArray(),
+        MTN_MOMO, VODAFONE_CASH, AIRTELTIGO_MONEY, ORANGE_MONEY, MPESA,
         CASH_APP, ZELLE, VENMO, PAYPAL, APPLE_PAY, GOOGLE_PAY,
         WAVE, CHIPPER_CASH,
         namedWallet("Airtel Money"), namedWallet("Telecel Cash"), namedWallet("Moov Money"),
@@ -425,7 +423,17 @@ object PaymentTemplates {
         namedWallet("EVC Plus"), namedWallet("ZAAD"), namedWallet("Sahal"),
         namedWallet("MVola"), namedWallet("MobiCash"), namedWallet("Fawry"),
         namedWallet("M-Paisa"), namedWallet("OPay"), namedWallet("PalmPay"),
-    )
+        namedWallet("GCash"), namedWallet("Maya Wallet", "PayMaya"), namedWallet("bKash"),
+        namedWallet("Nagad"), namedWallet("Easypaisa"), namedWallet("JazzCash"),
+        namedWallet("PhonePe"), namedWallet("Paytm"), namedWallet("Khalti"), namedWallet("eSewa"),
+        namedWallet("GoPay"), namedWallet("DANA Wallet"), namedWallet("ShopeePay"),
+        namedWallet("Viettel Money"), namedWallet("ZaloPay"), namedWallet("TrueMoney"),
+        namedWallet("Alipay"), namedWallet("WeChat Pay"), namedWallet("KakaoPay"),
+        namedWallet("Mercado Pago", "MercadoPago"), namedWallet("Nequi"), namedWallet("Yape"),
+        namedWallet("DaviPlata"), namedWallet("PicPay"),
+        namedWallet("CBE Birr", "CBE-Birr"), namedWallet("eDahab"), namedWallet("Orange Cash"),
+    ).map { it.copy(amountPatterns = listOf(AfricaMoney.amount, ReceiptSignals.amount) +
+        it.amountPatterns.filterNot { pattern -> pattern == AfricaMoney.amount }) }
 
     // ── Matching ───────────────────────────────────────────────────────────
 
@@ -435,7 +443,7 @@ object PaymentTemplates {
             RegexOption.IGNORE_CASE).containsMatchIn(text)
         val provider = ALL_TEMPLATES.filter { template ->
             mentions(template.name) || template.aliases.any { alias ->
-                alias != "MoMo" && alias != "OM" && mentions(alias)
+                alias !in setOf("MoMo", "OM", "Orange", "MTN", "Vodafone", "Safaricom", "Chipper") && mentions(alias)
             }
         }.singleOrNull() ?: return null
         return provider.takeIf {
@@ -452,12 +460,13 @@ object PaymentTemplates {
         val results = mutableListOf<ValidationResult>()
 
         // Validate amount
-        val amountMatch = template.amountPatterns.firstNotNullOfOrNull { it.find(text) }
+        val amountMatch = ReceiptSignals.amountIn(text)
+            ?: template.amountPatterns.firstNotNullOfOrNull { it.find(text)?.value }
         results.add(ValidationResult(
             field = "amount",
             isValid = amountMatch != null,
             confidence = if (amountMatch != null) 0.9f else 0f,
-            message = if (amountMatch != null) "Amount found: ${amountMatch.value}" else "No valid amount found for ${template.name}"
+            message = if (amountMatch != null) "Amount found: $amountMatch" else "No valid amount found for ${template.name}"
         ))
 
         // Validate reference/transaction ID

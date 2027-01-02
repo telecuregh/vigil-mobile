@@ -123,7 +123,7 @@ object VaultStore {
     fun unlock(password: CharArray): Boolean {
         if (!exists()) { lastError = "No vault found"; return false }
         val blob = runCatching { file.readBytes() }.getOrElse { lastError = "Cannot read vault file: ${it.message}"; return false }
-        val h = runCatching { VaultCrypto.readHeader(blob) }.getOrElse { lastError = "Vault file is corrupt or not a Vigil vault"; return false }
+        val h = runCatching { VaultCrypto.readHeader(blob) }.getOrElse { lastError = "Vault file is corrupt or not a ShieldLark vault"; return false }
         val k = VaultCrypto.deriveKey(password, h.salt, h.logN, h.r, h.p)
         val plain = runCatching { VaultCrypto.open(k, blob) }.getOrElse {
             k.fill(0)
@@ -152,7 +152,7 @@ object VaultStore {
         } catch (e: Exception) {
             k.fill(0); plain.fill(0)
             // The parser's own message quotes the text it failed on, which here is the decrypted vault: never log or show it.
-            lastError = "Vault decrypted but its contents are unreadable. Update Vigil if this vault was last opened in a newer version."
+            lastError = "Vault decrypted but its contents are unreadable. Update ShieldLark if this vault was last opened in a newer version."
             Log.e(TAG, "vault decode failed: ${e.javaClass.simpleName}")
             return false
         }
@@ -423,7 +423,7 @@ object VaultStore {
 
     private fun openBackup(blob: ByteArray, password: CharArray): Opened? {
         check(initialized) { "Vault not initialised" }
-        val h = runCatching { VaultCrypto.readHeader(blob) }.getOrElse { lastError = if (it is VaultCrypto.TooHeavy) it.message else "Not a Vigil vault backup"; return null }
+        val h = runCatching { VaultCrypto.readHeader(blob) }.getOrElse { lastError = if (it is VaultCrypto.TooHeavy) it.message else "Not a ShieldLark vault backup"; return null }
         val k = try { VaultCrypto.deriveKey(password, h.salt, h.logN, h.r, h.p) }
             catch (_: OutOfMemoryError) { lastError = "This phone does not have enough free memory to open the backup. Close some apps and try again."; return null }
         val plain = runCatching { VaultCrypto.open(k, blob) }.getOrNull() ?: run { k.fill(0); lastError = "Wrong backup password or damaged file"; return null }
@@ -485,7 +485,7 @@ object VaultStore {
         s.mark(8); val start = ByteArray(4); val got = runCatching { java.io.DataInputStream(s).readFully(start) }.isSuccess; s.reset()
         if (!got || !VaultBackup.isOne(start)) {
             val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(64 * 1024)
-            while (true) { val n = s.read(buf); if (n < 0) break; if (out.size() + n > VaultBackup.MAX_VAULT) { lastError = "Not a Vigil vault backup"; return Imported(-1) }; out.write(buf, 0, n) }
+            while (true) { val n = s.read(buf); if (n < 0) break; if (out.size() + n > VaultBackup.MAX_VAULT) { lastError = "Not a ShieldLark vault backup"; return Imported(-1) }; out.write(buf, 0, n) }
             val blob = out.toByteArray()
             return synchronized(this) {
                 // Its items may name files that only a backup with files brings: say so, never leave it to be found out later.

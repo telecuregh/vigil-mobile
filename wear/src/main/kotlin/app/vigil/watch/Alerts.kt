@@ -39,8 +39,22 @@ object Alerts {
     private fun action(ctx: Context, action: String, code: Int): PendingIntent = PendingIntent.getBroadcast(
         ctx, code, Intent(ctx, ActionReceiver::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    private fun post(ctx: Context, id: Int, n: NotificationCompat.Builder) {
-        try { NotificationManagerCompat.from(ctx).notify(id, n.build()) } catch (_: SecurityException) { /* notifications are off */ }
+    private fun enabled(ctx: Context, channel: String): Boolean {
+        val manager = ctx.getSystemService(NotificationManager::class.java)
+        return manager.areNotificationsEnabled() && (manager.getNotificationChannel(channel)?.importance ?: 0) > 0
+    }
+
+    fun callEnabled(ctx: Context) = enabled(ctx, CH_CALL)
+    fun disabledChannels(ctx: Context) = listOf(CH_CALL to "call warnings", CH_LEFT to "left-behind", CH_STATUS to "SOS replies")
+        .filterNot { enabled(ctx, it.first) }.joinToString { it.second }
+
+    private fun post(ctx: Context, id: Int, n: NotificationCompat.Builder): Boolean {
+        val notification = n.build()
+        if (!enabled(ctx, notification.channelId)) return false
+        return try {
+            NotificationManagerCompat.from(ctx).notify(id, notification)
+            true
+        } catch (_: SecurityException) { false }
     }
 
     fun callWarning(ctx: Context, w: CallWarning) {
@@ -53,17 +67,16 @@ object Alerts {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setContentIntent(openApp(ctx))
-            .addAction(NotificationCompat.Action.Builder(null, "Decline", action(ctx, ActionReceiver.ACTION_DECLINE, 1)).build())
             .setTimeoutAfter(90_000)
             .setAutoCancel(true))
     }
 
     fun cancelCall(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_CALL)
 
-    fun leftBehind(ctx: Context) {
-        post(ctx, ID_LEFT, NotificationCompat.Builder(ctx, CH_LEFT)
+    fun leftBehind(ctx: Context): Boolean {
+        return post(ctx, ID_LEFT, NotificationCompat.Builder(ctx, CH_LEFT)
             .setSmallIcon(R.drawable.ic_notif)
-            .setContentTitle("Your phone isn't with you")
+            .setContentTitle("Phone connection lost")
             .setContentText("Your watch lost its Bluetooth connection to your phone. Did you leave it behind?")
             .setStyle(NotificationCompat.BigTextStyle().bigText("Your watch lost its Bluetooth connection to your phone. Did you leave it behind?"))
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -74,6 +87,8 @@ object Alerts {
     }
 
     fun cancelLeftBehind(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_LEFT)
+
+    fun cancelStatus(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_STATUS)
 
     fun status(ctx: Context, title: String, text: String) {
         post(ctx, ID_STATUS, NotificationCompat.Builder(ctx, CH_STATUS)

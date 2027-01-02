@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
@@ -37,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -71,6 +71,7 @@ private val SosRed = Color(0xFFC62828)
 
 class MainActivity : ComponentActivity() {
     private val reachable = MutableStateFlow<Boolean?>(null)
+    private var monitor: kotlinx.coroutines.Job? = null
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,11 +84,28 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        lifecycleScope.launch {
-            PhoneLink.readState(this@MainActivity)
-            reachable.value = PhoneLink.phones(this@MainActivity).isNotEmpty()
-            PhoneLink.send(this@MainActivity, Proto.PATH_REFRESH)   // the phone answers with fresh state
+        monitor = lifecycleScope.launch {
+            launch {
+                kotlinx.coroutines.withTimeoutOrNull(8_000L) { PhoneLink.readState(this@MainActivity) }
+                PhoneLink.send(this@MainActivity, Proto.PATH_REFRESH)
+            }
+            WatchStore.applyPlan(this@MainActivity, WatchStore.state(this@MainActivity)?.premium == true)
+            while (true) {
+                reachable.value = kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                    PhoneLink.phones(this@MainActivity)?.let { nodes ->
+                        val id = PairedPhone.target(WatchStore.owner(this@MainActivity), nodes.map { it.id }.toSet())
+                        WatchStore.showPhone(id, nodes.firstOrNull { it.id == id }?.displayName)
+                        id != null
+                    }
+                }
+                delay(15_000)
+            }
         }
+    }
+
+    override fun onPause() {
+        monitor?.cancel()
+        super.onPause()
     }
 }
 
@@ -102,6 +120,7 @@ private fun VigilWatch(reachableFlow: StateFlow<Boolean?>) {
     val scope = rememberCoroutineScope()
     val state by WatchStore.stateFlow.collectAsState()
     val status by WatchStore.status.collectAsState()
+    val phone by WatchStore.phone.collectAsState()
     val ringingUntil by WatchStore.ringingUntil.collectAsState()
     val reachable by reachableFlow.collectAsState()
     var screen by remember { mutableStateOf(Screen.HOME) }
@@ -109,22 +128,37 @@ private fun VigilWatch(reachableFlow: StateFlow<Boolean?>) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(ringingUntil) {
         now = System.currentTimeMillis()
-        while (now < ringingUntil) { delay(1_000); now = System.currentTimeMillis() }
+        while (true) { delay(if (now < ringingUntil) 1_000L else 10_000L); now = System.currentTimeMillis() }
     }
     val ringing = now < ringingUntil
     val premium = state?.premium == true
+    val fresh = state?.takeIf { it.fresh(now) }
+    val muted = Alerts.disabledChannels(ctx)
 
     if (screen == Screen.SOS) { SosScreen(onDone = { screen = Screen.HOME }); return }
 
     val listState = rememberScalingLazyListState()
     Scaffold(timeText = { TimeText() }, positionIndicator = { PositionIndicator(scalingLazyListState = listState) }) {
         ScalingLazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-            item { ScoreRing(state) }
-            item { Note(alertLine(state)) }
-            when {
-                state == null -> item { Note("Open Vigil on your phone to connect this watch.") }
-                !premium -> item { Note("Vigil on your watch is part of Vigil Premium. Upgrade in Vigil on your phone.") }
+            item { ScoreRing(fresh) }
+            if (state != null && fresh == null) item { Note("Status out of date. Open ShieldLark on your phone.") }
+            if (fresh != null) {
+                item { Note("Updated " + ago(fresh.updated)) }
+                if (fresh.missing.isNotBlank()) item { Note("Check on phone — " + fresh.missing) }
+                if (premium) {
+                    item { Note(alertLine(fresh)) }
+                    if (fresh.sosIssue.isNotBlank()) item { Note(fresh.sosIssue) }
+                }
             }
+            if (muted.isNotBlank()) item { Note("Notifications off for " + muted) }
+            when {
+                state == null -> item { Note("Open ShieldLark on your phone to connect this watch.") }
+                !premium -> item { Note("ShieldLark on your watch is part of ShieldLark Premium. Upgrade in ShieldLark on your phone.") }
+            }
+            if (reachable == true) phone?.takeIf { it.first == WatchStore.owner(ctx) }?.let { device ->
+                item { Note("Connected to " + device.second) }
+            }
+            if (reachable == null) item { Note("Phone connection unknown.") }
             if (reachable == false) item { Note("Your phone isn't reachable right now.") }
             item {
                 Chip(
@@ -150,7 +184,7 @@ private fun VigilWatch(reachableFlow: StateFlow<Boolean?>) {
                     },
                     enabled = premium,
                     label = { Text(if (ringing) "Stop ringing" else "Ring my phone") },
-                    secondaryLabel = { Text(if (ringing) "Ringing loudly" else "Find a misplaced phone") },
+                    secondaryLabel = { Text(if (ringing) "Ring requested" else "Find a misplaced phone") },
                     colors = ChipDefaults.secondaryChipColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -174,9 +208,9 @@ private fun VigilWatch(reachableFlow: StateFlow<Boolean?>) {
 @Composable
 private fun ScoreRing(s: WatchState?) {
     val score = s?.score ?: 0
-    val color = when { s == null -> Color.Gray; score >= 80 -> Teal; score >= 50 -> Amber; else -> Red }
+    val color = when { s == null -> Color.Gray; score >= 80 && s.missing.isBlank() -> Teal; score >= 50 -> Amber; else -> Red }
     // Read as one sentence, not as a loose number and a word.
-    val spoken = if (s == null) "Security score: not connected" else "Security score $score out of 100, ${s.label}"
+    val spoken = if (s == null) "No current security score" else "Security score $score out of 100, ${s.label}"
     Box(Modifier.sizeIn(minWidth = 84.dp, minHeight = 84.dp).clearAndSetSemantics { contentDescription = spoken }, contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
             progress = if (s == null) 0f else score / 100f,
@@ -187,7 +221,7 @@ private fun ScoreRing(s: WatchState?) {
         )
         Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (s == null) "–" else "$score", style = MaterialTheme.typography.display3)
-            Text(s?.label ?: "Not connected", style = MaterialTheme.typography.caption3)
+            Text(s?.label ?: "No current score", style = MaterialTheme.typography.caption3)
         }
     }
 }
@@ -225,13 +259,21 @@ private fun SosScreen(onDone: () -> Unit) {
     val ctx = LocalContext.current
     var left by remember { mutableIntStateOf(5) }
     var phase by remember { mutableStateOf("countdown") }
-    val reply by WatchStore.sos.collectAsState()
+    val owner = remember { WatchStore.owner(ctx) }
+    val device = remember { WatchStore.phone.value?.takeIf { it.first == owner }?.second ?: "your phone" }
+    val request = remember { java.util.UUID.randomUUID().toString() }
+    val result by WatchStore.sos.collectAsState()
+    val reply = result?.takeIf { it.request == request }
     LaunchedEffect(Unit) {
         while (left > 0) { buzz(ctx, 60); delay(1_000); left-- }
         phase = "sending"
-        WatchStore.setSos(null)   // an answer to an earlier SOS is not this one's
         buzz(ctx, 400)
-        phase = if (PhoneLink.send(ctx, Proto.PATH_SOS)) "sent" else "unreachable"
+        val submitted = kotlinx.coroutines.withTimeoutOrNull(8_000L) { PhoneLink.sendSos(ctx, request, owner) }
+        phase = if (submitted == true) "waiting" else "unconfirmed"
+        if (submitted == true) {
+            delay(PendingSos.CONFIRMATION_TIMEOUT)
+            phase = "unconfirmed"
+        }
     }
     Scaffold(timeText = { TimeText() }) {
         Column(
@@ -243,25 +285,21 @@ private fun SosScreen(onDone: () -> Unit) {
                 "countdown" -> {
                     Text("SOS in $left", style = MaterialTheme.typography.title1, color = Red)
                     Spacer(Modifier.height(4.dp))
-                    Text("Your phone will text your emergency contacts.", Modifier.urgent(), style = MaterialTheme.typography.caption2, textAlign = TextAlign.Center)
+                    Text("Request a text to your emergency contacts from $device.", Modifier.urgent(), style = MaterialTheme.typography.caption2, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(10.dp))
                     Chip(onClick = onDone, label = { Text("Cancel") }, colors = ChipDefaults.secondaryChipColors())
                 }
-                "sending" -> Text("Sending…", Modifier.urgent(), style = MaterialTheme.typography.title3)
-                "sent" -> {
-                    reply?.let { Text(it.sosTitle, Modifier.urgent(), style = MaterialTheme.typography.title3, textAlign = TextAlign.Center) }
-                    Text(reply?.text ?: "Your phone got it and is sending the texts. Wait for its answer.", Modifier.urgent(), style = MaterialTheme.typography.body2, textAlign = TextAlign.Center)
-                    if (reply?.ok == false) {
-                        Spacer(Modifier.height(8.dp))
-                        Chip(onClick = { call911(ctx) }, label = { Text("Call 911") }, colors = ChipDefaults.primaryChipColors(backgroundColor = SosRed, contentColor = Color.White))
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Chip(onClick = onDone, label = { Text("Done") }, colors = ChipDefaults.secondaryChipColors())
+                "sending" -> {
+                    Text("Requesting SOS…", Modifier.urgent(), style = MaterialTheme.typography.title3)
+                    EmergencyDialer()
                 }
                 else -> {
-                    Text("Can't reach Vigil on your phone.", Modifier.urgent(), style = MaterialTheme.typography.body2, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(8.dp))
-                    Chip(onClick = { call911(ctx) }, label = { Text("Call 911") }, colors = ChipDefaults.primaryChipColors(backgroundColor = SosRed, contentColor = Color.White))
+                    reply?.let { Text(it.sosTitle, Modifier.urgent(), style = MaterialTheme.typography.title3, textAlign = TextAlign.Center) }
+                    Text(PendingSos.message(phase == "waiting", reply), Modifier.urgent(), style = MaterialTheme.typography.body2, textAlign = TextAlign.Center)
+                    if (reply?.ok != true || reply.state != "sent") {
+                        Text(stringResource(R.string.emergency_guidance), style = MaterialTheme.typography.caption2, textAlign = TextAlign.Center)
+                        EmergencyDialer()
+                    }
                     Spacer(Modifier.height(4.dp))
                     Chip(onClick = onDone, label = { Text("Done") }, colors = ChipDefaults.secondaryChipColors())
                 }
@@ -270,9 +308,24 @@ private fun SosScreen(onDone: () -> Unit) {
     }
 }
 
-private fun call911(ctx: Context) {
-    runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:911")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        .onFailure { WatchStore.setStatus("Call 911 from your watch's phone app.") }
+@Composable
+private fun EmergencyDialer() {
+    val ctx = LocalContext.current
+    var unavailable by remember { mutableStateOf(false) }
+    Spacer(Modifier.height(8.dp))
+    if (unavailable) {
+        Text(stringResource(R.string.dialer_unavailable), Modifier.urgent(), style = MaterialTheme.typography.caption2, textAlign = TextAlign.Center)
+    } else {
+        Chip(
+            onClick = {
+                // Leave the number and the decision to call to the person using the watch.
+                runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { unavailable = true }
+            },
+            label = { Text(stringResource(R.string.open_dialer)) },
+            colors = ChipDefaults.primaryChipColors(backgroundColor = SosRed, contentColor = Color.White),
+        )
+    }
 }
 
 private fun buzz(ctx: Context, ms: Long) {

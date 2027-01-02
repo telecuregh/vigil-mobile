@@ -6,7 +6,11 @@ import app.vigil.security.core.EventLog
 import app.vigil.security.core.SecurityScore
 import app.vigil.security.core.Severity
 import app.vigil.security.license.Licensing
-import app.vigil.security.radar.SpyAdvice
+import app.vigil.security.sos.SosManager
+import app.vigil.security.core.Prefs
+import app.vigil.security.edition.Edition
+import app.vigil.security.family.FamilyLocationStore
+import app.vigil.security.family.receivesSos
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
@@ -26,7 +30,7 @@ import org.json.JSONObject
  * its encrypted sync when they are apart). Nothing passes through Vigil's server, so it works offline and costs nothing.
  *
  * Phone to watch: the state for the watch screen and tile (score, plan, latest alert) and scam call warnings.
- * Watch to phone: SOS, ring my phone, decline a call, and "send me fresh state" (handled by [PhoneWearService]).
+ * Watch to phone: SOS, ring my phone, and "send me fresh state" (handled by [PhoneWearService]).
  *
  * The paths and capability names must match the watch app (wear/src/main/kotlin/app/vigil/watch/Proto.kt).
  */
@@ -63,13 +67,16 @@ object WatchBridge {
         val events = EventLog.current()
         val weekAgo = System.currentTimeMillis() - 7 * 86_400_000L
         val threats7d = events.count { it.ts > weekAgo && it.severity >= Severity.HIGH && it.isThreat }
-        val (score, _) = SecurityScore.compute(ctx, threats7d)
-        val last = events.filter { it.severity >= Severity.HIGH }.maxByOrNull { it.ts }
+        val (score, factors) = SecurityScore.compute(ctx, threats7d)
+        val premium = Licensing.has(Licensing.Feature.WATCH)
+        val last = if (premium) events.filter { it.isThreat && it.severity >= Severity.HIGH && it.ts > weekAgo }.maxByOrNull { it.ts } else null
         return JSONObject()
-            .put("premium", Licensing.has(Licensing.Feature.WATCH))
+            .put("premium", premium)
+            .put("missing", factors.filter { it.inPlan && !it.ok }.joinToString { it.label })
+            .put("sosIssue", if (premium) sosIssue(ctx) else "")
             .put("score", score)
             .put("threats7d", threats7d)
-            .put("alertTitle", last?.let { SpyAdvice.outsideTitle(it.title, it.tags) }.orEmpty())
+            .put("alertTitle", last?.let { "Recent security warning" }.orEmpty())
             .put("alertTime", last?.ts ?: 0L)
             .put("updated", System.currentTimeMillis())
             .toString()
@@ -80,7 +87,7 @@ object WatchBridge {
         Wearable.getDataClient(ctx).putDataItem(req).await()
     }
 
-    /** A risky call is ringing: warn on the wrist, with a Decline button. Premium. */
+    /** A risky call is ringing: warn on the wrist, without sending call controls. Premium. */
     fun callWarning(ctx: Context, number: String, headline: String, reason: String) {
         if (!Licensing.has(Licensing.Feature.WATCH)) return
         val data = JSONObject().put("number", number).put("headline", headline).put("reason", reason)
@@ -96,13 +103,24 @@ object WatchBridge {
     }
 
     /** Answer the watch that asked. [state] is for a watch that knows it; an older one shows only ok and text. */
-    internal suspend fun reply(ctx: Context, nodeId: String, path: String, ok: Boolean, text: String, state: String = "") {
-        val data = JSONObject().put("ok", ok).put("text", text).apply { if (state.isNotEmpty()) put("state", state) }.put("ts", System.currentTimeMillis()).toString().toByteArray()
+    internal suspend fun reply(ctx: Context, nodeId: String, path: String, ok: Boolean, text: String, state: String = "", request: String = "") {
+        val data = JSONObject().put("ok", ok).put("text", text).apply { if (state.isNotEmpty()) put("state", state); if (request.isNotEmpty()) put("request", request) }.put("ts", System.currentTimeMillis()).toString().toByteArray()
         runCatching { Wearable.getMessageClient(ctx).sendMessage(nodeId, path, data).await() }
     }
 
-    /** Names of watches that have Vigil installed (for the phone's settings). Empty without Google Play services. */
-    suspend fun watchNames(ctx: Context): List<String> = runCatching {
-        Wearable.getCapabilityClient(ctx).getCapability(CAP_WATCH, CapabilityClient.FILTER_ALL).await().nodes.map { it.displayName }
-    }.getOrDefault(emptyList())
+    fun sosIssue(ctx: Context): String = when {
+        !SosManager.hasPermissions(ctx) -> "Allow SMS on your phone for SOS."
+        !ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEPHONY) -> "This phone cannot send SOS texts."
+        Prefs.sosContacts.none { SosManager.normalizeNumber(it) != null } &&
+            !(Edition.FULL && FamilyLocationStore.members.value.any {
+                it.receivesSos() && SosManager.normalizeNumber(it.phone) != null
+            }) -> "Add an emergency contact for SOS."
+        else -> ""
+    }
+
+    /** A known pairing is not evidence that a watch is reachable now. */
+    suspend fun watchNames(ctx: Context, reachable: Boolean): List<String>? = runCatching {
+        val filter = if (reachable) CapabilityClient.FILTER_REACHABLE else CapabilityClient.FILTER_ALL
+        Wearable.getCapabilityClient(ctx).getCapability(CAP_WATCH, filter).await().nodes.map { it.displayName }
+    }.getOrNull()
 }

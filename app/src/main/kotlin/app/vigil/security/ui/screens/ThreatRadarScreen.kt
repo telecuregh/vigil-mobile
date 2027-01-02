@@ -96,25 +96,25 @@ import app.vigil.security.ui.SideBySide
 import app.vigil.security.ui.largeText
 
 // ── Radar Color Palette ──────────────────────────────────────────────
-private val RadarBackground = Color(0xFF0A1A0A)   // a11y-ok: panel
-private val RadarDarkSurface = Color(0xFF0D1F0D)   // a11y-ok: panel
-private val RadarCardSurface = Color(0xFF112211)   // a11y-ok: panel
-private val RadarGreen = Color(0xFF00FF41)   // a11y-on: #112211
-private val RadarGreenDim = Color(0xFF00CC33)   // a11y-on: #112211
-private val RadarGreenFaint = Color(0xFF004D14)   // a11y-ok: lines and glow, not text
-private val RadarGreenMuted = Color(0xFF62B874)   // a11y-on: #112211 quiet text; RadarGreenFaint is for lines only
-private val RadarGreenGhost = Color(0xFF002A0B)   // a11y-ok: lines and glow, not text
-private val SweepGreen = Color(0xFF00FF41)   // a11y-ok: lines and glow, not text
-private val ThreatRed = Color(0xFFFF6B81)   // a11y-on: #112211
+private val RadarBackground = Color(0xFF061637)   // a11y-ok: panel
+private val RadarDarkSurface = Color(0xFF081D3D)   // a11y-ok: panel
+private val RadarCardSurface = Color(0xFF10294A)   // a11y-ok: panel
+private val RadarCyan = Color(0xFF62E9FF)   // a11y-on: #10294A
+private val RadarCyanDim = Color(0xFF69C6FF)   // a11y-on: #10294A
+private val RadarCyanFaint = Color(0xFF18578B)   // a11y-ok: lines and glow, not text
+private val RadarCyanMuted = Color(0xFF8BBEED)   // a11y-on: #10294A quiet text; RadarCyanFaint is for lines only
+private val RadarCyanGhost = Color(0xFF0B2244)   // a11y-ok: lines and glow, not text
+private val SweepCyan = Color(0xFF62E9FF)   // a11y-ok: lines and glow, not text
+private val ThreatRed = Color(0xFFFF6B81)   // a11y-on: #10294A
 private val ThreatRedGlow = Color(0x80FF1744)   // a11y-ok: lines and glow, not text
-private val WarningYellow = Color(0xFFFFD600)   // a11y-on: #112211
+private val WarningYellow = Color(0xFFFFD600)   // a11y-on: #10294A
 private val WarningYellowGlow = Color(0x80FFD600)   // a11y-ok: lines and glow, not text
-private val SafeGreen = Color(0xFF00E676)   // a11y-on: #112211
+private val SafeGreen = Color(0xFF00E676)   // a11y-on: #10294A
 private val SafeGreenGlow = Color(0x8000E676)   // a11y-ok: lines and glow, not text
-private val CrosshairColor = Color(0xFF00FF41)   // a11y-ok: lines and glow, not text
-private val GridLineColor = Color(0x3300FF41)   // a11y-ok: lines and glow, not text
-private val SweepTrailColor = Color(0x1A00FF41)   // a11y-ok: lines and glow, not text
-private val TextLabelColor = Color(0xBB00FF41)   // a11y-ok: lines and glow, not text
+private val CrosshairColor = Color(0xFF62E9FF)   // a11y-ok: lines and glow, not text
+private val GridLineColor = Color(0x3362E9FF)   // a11y-ok: lines and glow, not text
+private val SweepTrailColor = Color(0x1A62E9FF)   // a11y-ok: lines and glow, not text
+private val TextLabelColor = Color(0xBB62E9FF)   // a11y-ok: lines and glow, not text
 
 // ── Threat Level for Radar Blips ─────────────────────────────────────
 private enum class BlipThreatLevel { SAFE, SUSPICIOUS, THREAT }
@@ -168,7 +168,7 @@ private fun blipDistance(blip: RadarBlip): Float = blip.distanceM ?: rssiToDista
 private class DetailAction(val label: String, val icon: ImageVector, val color: Color, val onClick: () -> Unit)
 
 private fun buildReportText(b: RadarBlip): String = buildString {
-    appendLine("Vigil threat radar report")
+    appendLine("ShieldLark threat radar report")
     appendLine("Category: ${b.category.label}")
     appendLine("Name: ${b.name}")
     appendLine("Type: ${b.type}")
@@ -203,12 +203,8 @@ private fun RadarScreen(onBack: (() -> Unit)?) {
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
     ) { }
     LaunchedEffect(Unit) {
-        // RadarPermissions covers location + Bluetooth + Wi-Fi + notifications; cell tower reads also need READ_PHONE_STATE.
-        val missing = app.vigil.security.core.RadarPermissions.missing(context).toMutableList()
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
-            missing.add(Manifest.permission.READ_PHONE_STATE)
-        }
-        if (missing.isNotEmpty()) radarPermLauncher.launch(missing.toTypedArray())
+        val missing = app.vigil.security.core.RadarPermissions.missing(context)
+        if (missing.isNotEmpty()) radarPermLauncher.launch(missing)
     }
     val scope = rememberCoroutineScope()
 
@@ -315,10 +311,10 @@ private fun RadarScreen(onBack: (() -> Unit)?) {
                         distanceM = if (dist.isNaN()) null else dist.toFloat(),
                         members = same.map { it.mac },
                         reasons = listOfNotNull(
-                            ("Vigil hears ${same.size} signals that look like this. Phones, watches, earbuds and laptops often " +
+                            ("ShieldLark hears ${same.size} signals that look like this. Phones, watches, earbuds and laptops often " +
                                 "send more than one, so there may be fewer devices than signals.").takeIf { same.size > 1 },
                             BluetoothTracker.kindLine(device).takeIf { it.isNotBlank() },
-                            device.identity?.let { "How Vigil knows: ${it.how}" },
+                            device.identity?.let { "How ShieldLark knows: ${it.how}" },
                             device.reason.takeIf { it.isNotBlank() }
                         )
                     )
@@ -483,7 +479,7 @@ private fun RadarScreen(onBack: (() -> Unit)?) {
                             fontWeight = FontWeight.Bold,
                             letterSpacing = if (largeText()) 0.sp else 2.sp,
                             style = barTitleStyle(),
-                            color = RadarGreen,
+                            color = RadarCyan,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -492,7 +488,7 @@ private fun RadarScreen(onBack: (() -> Unit)?) {
                             Spacer(Modifier.width(12.dp))
                             CircularProgressIndicator(
                                 modifier = Modifier.size(16.dp),
-                                color = RadarGreen,
+                                color = RadarCyan,
                                 strokeWidth = 2.dp
                             )
                         }
@@ -503,7 +499,7 @@ private fun RadarScreen(onBack: (() -> Unit)?) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = RadarGreen
+                            tint = RadarCyan
                         )
                     }
                 },
@@ -518,7 +514,7 @@ private fun RadarScreen(onBack: (() -> Unit)?) {
                             Modifier.decorative(),   // the switch says it
                             fontSize = 12.sp,
                             fontFamily = FontFamily.Monospace,
-                            color = if (autoScanEnabled) RadarGreen else RadarGreenMuted
+                            color = if (autoScanEnabled) RadarCyan else RadarCyanMuted
                         )
                         Spacer(Modifier.width(4.dp))
                         Switch(
@@ -526,11 +522,11 @@ private fun RadarScreen(onBack: (() -> Unit)?) {
                             onCheckedChange = { autoScanEnabled = it },
                             modifier = Modifier.spoken("Scan again every minute"),
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = RadarGreen,
-                                checkedTrackColor = RadarGreenGhost,
-                                uncheckedThumbColor = RadarGreenMuted,
-                                uncheckedBorderColor = RadarGreenMuted,
-                                uncheckedTrackColor = RadarGreenGhost
+                                checkedThumbColor = RadarCyan,
+                                checkedTrackColor = RadarCyanGhost,
+                                uncheckedThumbColor = RadarCyanMuted,
+                                uncheckedBorderColor = RadarCyanMuted,
+                                uncheckedTrackColor = RadarCyanGhost
                             )
                         )
                     }
@@ -600,12 +596,12 @@ private fun RadarScreen(onBack: (() -> Unit)?) {
                 "Distance is estimated from Bluetooth signal strength (rough: bodies and walls distort it). " +
                     "Bluetooth does not reveal direction, so devices are spread around the ring.",
                 modifier = Modifier.padding(horizontal = 16.dp),
-                fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenDim
+                fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanDim
             )
             if (selectedCategory == ScanCategory.BLUETOOTH) OutlinedButton(
                 onClick = { app.vigil.security.ui.screens.TrackerMapFocus.mac.value = null; app.vigil.security.ui.EventNav.request.value = "tracker_map" },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
-            ) { Text("🗺 Live map: where each device is", fontFamily = FontFamily.Monospace, color = RadarGreen) }
+            ) { Text("🗺 Live map: where each device is", fontFamily = FontFamily.Monospace, color = RadarCyan) }
 
             // ── Scan Progress Bar ────────────────────────────────────
             if (isScanning) {
@@ -615,8 +611,8 @@ private fun RadarScreen(onBack: (() -> Unit)?) {
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .height(3.dp),
-                    color = RadarGreen,
-                    trackColor = RadarGreenGhost
+                    color = RadarCyan,
+                    trackColor = RadarCyanGhost
                 )
                 Spacer(Modifier.height(4.dp))
             }
@@ -649,7 +645,7 @@ private fun RadarScreen(onBack: (() -> Unit)?) {
                     else "Tracker watch ON, but there is no location fix, so following cannot be verified.",
                     modifier = Modifier.padding(horizontal = 16.dp),
                     fontFamily = FontFamily.Monospace, fontSize = 14.sp,
-                    color = if (locOn) RadarGreenDim else WarningYellow
+                    color = if (locOn) RadarCyanDim else WarningYellow
                 )
             }
             btError?.let {
@@ -707,7 +703,7 @@ private fun RadarScreen(onBack: (() -> Unit)?) {
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
                             letterSpacing = 1.sp,
-                            color = RadarGreen
+                            color = RadarCyan
                         )
                         group.forEach { blip -> BlipListItem(blip = blip, onClick = { selectedBlip = blip }) }
                     }
@@ -728,7 +724,7 @@ private fun RadarScreen(onBack: (() -> Unit)?) {
                     runCatching {
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "Vigil threat radar report")
+                            putExtra(Intent.EXTRA_SUBJECT, "ShieldLark threat radar report")
                             putExtra(Intent.EXTRA_TEXT, buildReportText(blip))
                         }
                         context.startActivity(Intent.createChooser(send, tr("Share report")))
@@ -863,8 +859,8 @@ private fun RadarCanvas(
             drawArc(
                 brush = Brush.sweepGradient(
                     0f to Color.Transparent,
-                    0.8f to SweepGreen.copy(alpha = 0.08f),
-                    1f to SweepGreen.copy(alpha = 0.25f),
+                    0.8f to SweepCyan.copy(alpha = 0.08f),
+                    1f to SweepCyan.copy(alpha = 0.25f),
                     center = center
                 ),
                 startAngle = 0f,
@@ -883,7 +879,7 @@ private fun RadarCanvas(
         )
         drawLine(
             brush = Brush.linearGradient(
-                colors = listOf(SweepGreen.copy(alpha = 0.9f), SweepGreen.copy(alpha = 0.1f)),
+                colors = listOf(SweepCyan.copy(alpha = 0.9f), SweepCyan.copy(alpha = 0.1f)),
                 start = center,
                 end = sweepEnd
             ),
@@ -959,14 +955,14 @@ private fun RadarCanvas(
 
         // ── Outer ring ──────────────────────────────────────────────
         drawCircle(
-            color = RadarGreen.copy(alpha = 0.6f),
+            color = RadarCyan.copy(alpha = 0.6f),
             radius = maxRadius,
             center = center,
             style = Stroke(width = 2f)
         )
         // Second outer ring for depth
         drawCircle(
-            color = RadarGreen.copy(alpha = 0.2f),
+            color = RadarCyan.copy(alpha = 0.2f),
             radius = maxRadius + 3f,
             center = center,
             style = Stroke(width = 1f)
@@ -997,7 +993,7 @@ private fun CompassLabels() {
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp,
-                color = RadarGreen
+                color = RadarCyan
             )
         }
     }
@@ -1012,7 +1008,7 @@ private fun ThreatStatusBar(totalThreats: Int, isScanning: Boolean, lastScan: St
     val statusColor = when {
         totalThreats > 3 -> ThreatRed
         totalThreats > 0 -> WarningYellow
-        !everScanned -> RadarGreenDim
+        !everScanned -> RadarCyanDim
         else -> SafeGreen
     }
     val statusText = when {
@@ -1054,7 +1050,7 @@ private fun ThreatStatusBar(totalThreats: Int, isScanning: Boolean, lastScan: St
             "Last: $lastScan",
             fontFamily = FontFamily.Monospace,
             fontSize = 12.sp,
-            color = RadarGreenDim
+            color = RadarCyanDim
         )
     }
 }
@@ -1079,14 +1075,14 @@ private fun QuickActionButtons(
             modifier = m,
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = RadarGreen.copy(alpha = 0.15f),
-                contentColor = RadarGreen,
-                disabledContainerColor = RadarGreenGhost,
-                disabledContentColor = RadarGreenFaint
+                containerColor = RadarCyan.copy(alpha = 0.15f),
+                contentColor = RadarCyan,
+                disabledContainerColor = RadarCyanGhost,
+                disabledContentColor = RadarCyanFaint
             ),
             shape = RoundedCornerShape(8.dp),
             border = androidx.compose.foundation.BorderStroke(
-                1.dp, if (isScanning) RadarGreenFaint else RadarGreen.copy(alpha = 0.4f)
+                1.dp, if (isScanning) RadarCyanFaint else RadarCyan.copy(alpha = 0.4f)
             )
         ) {
             Icon(Icons.Default.RadarOutlined, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1107,10 +1103,10 @@ private fun QuickActionButtons(
             enabled = !isScanning,
             modifier = m,
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarGreen),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarCyan),
             shape = RoundedCornerShape(8.dp),
             border = androidx.compose.foundation.BorderStroke(
-                1.dp, if (isScanning) RadarGreenFaint else RadarGreen.copy(alpha = 0.3f)
+                1.dp, if (isScanning) RadarCyanFaint else RadarCyan.copy(alpha = 0.3f)
             )
         ) {
             Icon(Icons.Default.Bluetooth, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -1125,10 +1121,10 @@ private fun QuickActionButtons(
             enabled = !isScanning,
             modifier = m,
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarGreen),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = RadarCyan),
             shape = RoundedCornerShape(8.dp),
             border = androidx.compose.foundation.BorderStroke(
-                1.dp, if (isScanning) RadarGreenFaint else RadarGreen.copy(alpha = 0.3f)
+                1.dp, if (isScanning) RadarCyanFaint else RadarCyan.copy(alpha = 0.3f)
             )
         ) {
             Icon(Icons.Default.Wifi, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -1184,15 +1180,15 @@ private fun ScanCategoryTabs(
                 },
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = RadarCardSurface,
-                    selectedContainerColor = RadarGreen.copy(alpha = 0.15f),
-                    labelColor = RadarGreenDim,
-                    selectedLabelColor = RadarGreen
+                    selectedContainerColor = RadarCyan.copy(alpha = 0.15f),
+                    labelColor = RadarCyanDim,
+                    selectedLabelColor = RadarCyan
                 ),
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
                     selected = isSelected,
-                    borderColor = if (hasThreats) ThreatRed.copy(alpha = 0.4f) else RadarGreenFaint,
-                    selectedBorderColor = RadarGreen.copy(alpha = 0.5f)
+                    borderColor = if (hasThreats) ThreatRed.copy(alpha = 0.4f) else RadarCyanFaint,
+                    selectedBorderColor = RadarCyan.copy(alpha = 0.5f)
                 )
             )
         }
@@ -1220,14 +1216,14 @@ private fun CategoryDetailPanel(
             .padding(horizontal = 16.dp, vertical = 4.dp),
         colors = CardDefaults.cardColors(containerColor = RadarCardSurface),
         shape = RoundedCornerShape(12.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, RadarGreenFaint)
+        border = androidx.compose.foundation.BorderStroke(1.dp, RadarCyanFaint)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     category.icon,
                     contentDescription = null,
-                    tint = RadarGreen,
+                    tint = RadarCyan,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.width(10.dp))
@@ -1239,20 +1235,20 @@ private fun CategoryDetailPanel(
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         letterSpacing = 1.sp,
-                        color = RadarGreen
+                        color = RadarCyan
                     )
                     Text(
                         category.description,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 14.sp,
-                        color = RadarGreenDim
+                        color = RadarCyanDim
                     )
                 }
             }
 
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 12.dp),
-                color = RadarGreenMuted
+                color = RadarCyanMuted
             )
 
             // Category-specific content
@@ -1320,13 +1316,13 @@ private fun BluetoothCategoryContent(blips: List<RadarBlip>, monitoring: Boolean
     if (!monitoring && !heard) {
         Text(
             "Not scanned. Tap BT WATCH (or run a full scan) to listen for trackers.",
-            fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenMuted
+            fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanMuted
         )
         Spacer(Modifier.height(6.dp))
     } else if (monitoring && !heard) {
         Text(
             "Listening... no Bluetooth advertisements received yet.",
-            fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenDim
+            fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanDim
         )
         Spacer(Modifier.height(6.dp))
     }
@@ -1340,13 +1336,13 @@ private fun BluetoothCategoryContent(blips: List<RadarBlip>, monitoring: Boolean
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, tint = RadarGreenDim, modifier = Modifier.size(14.dp))
+                Icon(icon, contentDescription = null, tint = RadarCyanDim, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(name, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarGreenDim)
+                Text(name, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarCyanDim)
             }
             val (txt, col) = when {
-                matching.isNotEmpty() -> "${matching.size} nearby" to (if (typeNames.any { it in tagTypes }) WarningYellow else RadarGreenDim)
-                !monitoring && !heard -> "Not scanned" to RadarGreenMuted
+                matching.isNotEmpty() -> "${matching.size} nearby" to (if (typeNames.any { it in tagTypes }) WarningYellow else RadarCyanDim)
+                !monitoring && !heard -> "Not scanned" to RadarCyanMuted
                 else -> "None seen" to SafeGreen
             }
             Text(txt, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = col)
@@ -1431,8 +1427,8 @@ private fun CameraCategoryContent() {
                 },
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = RadarCardSurface,
-                    selectedContainerColor = RadarGreen.copy(alpha = 0.15f),
-                    labelColor = RadarGreenDim, selectedLabelColor = RadarGreen
+                    selectedContainerColor = RadarCyan.copy(alpha = 0.15f),
+                    labelColor = RadarCyanDim, selectedLabelColor = RadarCyan
                 )
             )
         }
@@ -1440,7 +1436,7 @@ private fun CameraCategoryContent() {
     Spacer(Modifier.height(6.dp))
     val tips = if (mode == HiddenCameraDetector.ScanMode.IR) HiddenCameraDetector.irScanTips else HiddenCameraDetector.lensScanTips
     tips.forEach {
-        Text("• $it", fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenDim)
+        Text("• $it", fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanDim)
     }
     Spacer(Modifier.height(8.dp))
 
@@ -1451,7 +1447,7 @@ private fun CameraCategoryContent() {
             else wantScan = true
         },
         modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(containerColor = RadarGreen.copy(alpha = 0.15f), contentColor = RadarGreen),
+        colors = ButtonDefaults.buttonColors(containerColor = RadarCyan.copy(alpha = 0.15f), contentColor = RadarCyan),
         shape = RoundedCornerShape(8.dp)
     ) {
         Icon(if (wantScan) Icons.Default.Stop else Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1473,7 +1469,7 @@ private fun CameraCategoryContent() {
                 .fillMaxWidth()
                 .aspectRatio(cfg.uprightAspect)
                 .clip(RoundedCornerShape(8.dp))
-                .border(1.dp, RadarGreenFaint, RoundedCornerShape(8.dp))
+                .border(1.dp, RadarCyanFaint, RoundedCornerShape(8.dp))
         ) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -1503,12 +1499,12 @@ private fun CameraCategoryContent() {
         }
         Spacer(Modifier.height(4.dp))
         Text(status, fontFamily = FontFamily.Monospace, fontSize = 14.sp,
-            color = if (status.startsWith("Scene") || status.startsWith("Too many")) WarningYellow else RadarGreenDim)
+            color = if (status.startsWith("Scene") || status.startsWith("Too many")) WarningYellow else RadarCyanDim)
         val confirmed = result?.anomalies.orEmpty()
         Text(
             if (scanning) "Frames analysed: $frames  |  Candidates confirmed now: ${confirmed.size}" else "Starting...",
             fontFamily = FontFamily.Monospace, fontSize = 14.sp,
-            color = if (confirmed.isNotEmpty()) ThreatRed else RadarGreenDim
+            color = if (confirmed.isNotEmpty()) ThreatRed else RadarCyanDim
         )
     } else if (status.startsWith("Error") || status.startsWith("Camera permission")) {
         Spacer(Modifier.height(4.dp))
@@ -1522,11 +1518,11 @@ private fun CameraCategoryContent() {
         Text(
             if (history.isEmpty()) "No candidates confirmed this session" else "${history.size} candidate(s) confirmed this session",
             fontFamily = FontFamily.Monospace, fontSize = 14.sp,
-            color = if (history.isEmpty()) RadarGreenDim else ThreatRed
+            color = if (history.isEmpty()) RadarCyanDim else ThreatRed
         )
         if (history.isNotEmpty()) {
             TextButton(onClick = { HiddenCameraDetector.clearHistory() }) {
-                Text("CLEAR", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarGreen)
+                Text("CLEAR", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarCyan)
             }
         }
     }
@@ -1541,17 +1537,17 @@ private fun CameraCategoryContent() {
     Text(
         "A hit means \"inspect this spot\", not proof of a camera. Shiny screws and glass can glint like a lens. " +
             "An infrared hit only counts if you can't see that light with your own eyes: TV pictures, screens and keyboard lights are ignored.",
-        fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenMuted
+        fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanMuted
     )
 
     TextButton(onClick = { showSelfTest = !showSelfTest }) {
         Text(if (showSelfTest) "HIDE IR SELF-TEST" else "CAN THIS PHONE SEE INFRARED? (SELF-TEST)",
-            fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarGreen)
+            fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarCyan)
     }
     if (showSelfTest) {
-        Text(HiddenCameraDetector.irCapabilityNote, fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenDim)
+        Text(HiddenCameraDetector.irCapabilityNote, fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanDim)
         Spacer(Modifier.height(4.dp))
-        Text(HiddenCameraDetector.irSelfTestInstructions, fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenDim)
+        Text(HiddenCameraDetector.irSelfTestInstructions, fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanDim)
     }
 }
 
@@ -1579,11 +1575,11 @@ private fun CheckRow(title: String, desc: String, scanned: Boolean, hits: Int, c
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarGreenDim)
-            Text(desc, fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenMuted)
+            Text(title, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarCyanDim)
+            Text(desc, fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanMuted)
         }
         val (txt, col) = when {
-            !scanned -> "Not scanned" to RadarGreenMuted
+            !scanned -> "Not scanned" to RadarCyanMuted
             hits > 0 -> "Detected ($hits)" to ThreatRed
             else -> clearText to SafeGreen
         }
@@ -1618,7 +1614,7 @@ private fun SkimmerCategoryContent() {
             }
         },
         modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(containerColor = RadarGreen.copy(alpha = 0.15f), contentColor = RadarGreen),
+        colors = ButtonDefaults.buttonColors(containerColor = RadarCyan.copy(alpha = 0.15f), contentColor = RadarCyan),
         shape = RoundedCornerShape(8.dp)
     ) {
         Icon(if (active) Icons.Default.Stop else Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1629,7 +1625,7 @@ private fun SkimmerCategoryContent() {
     Spacer(Modifier.height(6.dp))
     if (active) {
         Text("Listening: $seen Bluetooth device(s) examined" + if (magActive) ", magnetic field ${mag.toInt()} µT" else "",
-            fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenDim)
+            fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanDim)
     }
     error?.let { Text(it, modifier = Modifier.announced(), fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = WarningYellow) }
     Spacer(Modifier.height(4.dp))
@@ -1643,10 +1639,10 @@ private fun SkimmerCategoryContent() {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(Modifier.weight(1f)) {
-            Text("NFC Anomaly", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarGreenDim)
-            Text("Android does not expose stray NFC fields to this app", fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenMuted)
+            Text("NFC Anomaly", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarCyanDim)
+            Text("Android does not expose stray NFC fields to this app", fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanMuted)
         }
-        Text("Not monitored", fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = RadarGreenMuted)
+        Text("Not monitored", fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = RadarCyanMuted)
     }
     CheckRow("Magnetometer", "Magnetic field abnormalities", magScanned, ind.count { it.type == SkimmerDetector.IndicatorType.MAGNETIC_ANOMALY }, "None seen")
 
@@ -1660,15 +1656,15 @@ private fun SkimmerCategoryContent() {
             runCatching {
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "Vigil skimmer detection report")
+                    putExtra(Intent.EXTRA_SUBJECT, "ShieldLark skimmer detection report")
                     putExtra(Intent.EXTRA_TEXT, SkimmerDetector.generateReport())
                 }
                 context.startActivity(Intent.createChooser(send, tr("Share report")))
             }
         }) {
-            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp), tint = RadarGreen)
+            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp), tint = RadarCyan)
             Spacer(Modifier.width(4.dp))
-            Text("SHARE REPORT", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarGreen)
+            Text("SHARE REPORT", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarCyan)
         }
     }
 }
@@ -1697,7 +1693,7 @@ private fun NetworkCategoryContent() {
         onClick = { netScope.launch { runNetworkCheck(ctx) } },
         enabled = !netScanning,
         modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(containerColor = RadarGreen.copy(alpha = 0.15f), contentColor = RadarGreen),
+        colors = ButtonDefaults.buttonColors(containerColor = RadarCyan.copy(alpha = 0.15f), contentColor = RadarCyan),
         shape = RoundedCornerShape(8.dp)
     ) {
         Text(if (netScanning) "CHECKING WI-FI & NETWORK..." else "CHECK WI-FI & NETWORK NOW",
@@ -1712,7 +1708,7 @@ private fun NetworkCategoryContent() {
         else -> "${th.size} issue${if (th.size == 1) "" else "s"} found on this network. Details below."
     }
     Text(summary, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-        color = if (scanned && th.isNotEmpty() && !netScanning) WarningYellow else RadarGreen)
+        color = if (scanned && th.isNotEmpty() && !netScanning) WarningYellow else RadarCyan)
     Spacer(Modifier.height(6.dp))
     CheckRow("Evil Twin AP", "Duplicate SSID detection", scanned && aps.isNotEmpty(), th.count { it.type == NetworkThreatDetector.ThreatType.EVIL_TWIN }, "None seen")
     CheckRow("Rogue AP", "Suspicious access points (${aps.size} networks seen)", scanned && aps.isNotEmpty(), th.count { it.type == NetworkThreatDetector.ThreatType.ROGUE_AP }, "None seen")
@@ -1721,7 +1717,7 @@ private fun NetworkCategoryContent() {
         th.count { it.type == NetworkThreatDetector.ThreatType.IMSI_CATCHER || it.type == NetworkThreatDetector.ThreatType.ENCRYPTION_DOWNGRADE }, "None seen")
     if (scanned) {
         Text("Learned ${NetworkThreatDetector.knownTowerCount()} cell towers so far. Tower alerts start once a baseline exists.",
-            fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenMuted)
+            fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanMuted)
     }
     notes.forEach {
         Text("Could not check: $it", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = WarningYellow)
@@ -1730,7 +1726,7 @@ private fun NetworkCategoryContent() {
         Spacer(Modifier.height(6.dp))
         Text(it.title, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             color = if (it.severity == NetworkThreatDetector.ThreatSeverity.CRITICAL) ThreatRed else WarningYellow)
-        Text(it.description, fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenDim)
+        Text(it.description, fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanDim)
     }
     if (th.isNotEmpty() && !netScanning) {
         val cell = th.any { it.type == NetworkThreatDetector.ThreatType.IMSI_CATCHER || it.type == NetworkThreatDetector.ThreatType.ENCRYPTION_DOWNGRADE }
@@ -1739,11 +1735,11 @@ private fun NetworkCategoryContent() {
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (wifi) OutlinedButton({ open(android.provider.Settings.ACTION_WIFI_SETTINGS) }, shape = RoundedCornerShape(8.dp)) {
-                Text("LEAVE THIS WI-FI", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarGreen) }
+                Text("LEAVE THIS WI-FI", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarCyan) }
             if (wifi) OutlinedButton({ app.vigil.security.ui.EventNav.request.value = "vpn" }, shape = RoundedCornerShape(8.dp)) {
-                Text("TURN ON VPN", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarGreen) }
+                Text("TURN ON VPN", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarCyan) }
             if (cell) OutlinedButton({ open(android.provider.Settings.ACTION_NETWORK_OPERATOR_SETTINGS, android.provider.Settings.ACTION_DATA_ROAMING_SETTINGS, android.provider.Settings.ACTION_WIRELESS_SETTINGS) }, shape = RoundedCornerShape(8.dp)) {
-                Text("TURN OFF 2G", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarGreen) }
+                Text("TURN OFF 2G", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = RadarCyan) }
         }
     }
 }
@@ -1761,7 +1757,7 @@ private fun StalkerwareCategoryContent(
         onClick = onScan,
         enabled = !scanning,
         modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(containerColor = RadarGreen.copy(alpha = 0.15f), contentColor = RadarGreen),
+        colors = ButtonDefaults.buttonColors(containerColor = RadarCyan.copy(alpha = 0.15f), contentColor = RadarCyan),
         shape = RoundedCornerShape(8.dp)
     ) {
         Text(if (scanning) "SCANNING APPS ${(progress * 100).toInt()}%" else "SCAN INSTALLED APPS",
@@ -1770,19 +1766,19 @@ private fun StalkerwareCategoryContent(
     Spacer(Modifier.height(8.dp))
     if (result == null) {
         Text("Not scanned. The scan checks visible apps’ permissions, accessibility services, device-admin status, and compares its ID and signing certificate with a public stalkerware list.",
-            fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenMuted)
+            fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanMuted)
         return
     }
     Text("Checked ${result.totalAppsScanned} apps ${formatTimestamp(result.timestampMs)} in ${result.scanDurationMs / 1000.0}s",
-        fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenDim)
+        fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanDim)
     result.integrityIssues.forEach {
         Text("• $it", fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = WarningYellow)
     }
     result.monitoringApps.forEach {
-        Text("• ${it.note}", fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenDim)
+        Text("• ${it.note}", fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanDim)
     }
     if (result.listDate.isNotEmpty()) Text("Spy app names: Echap stalkerware indicators, ${result.listDate}, CC BY 4.0",
-        fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarGreenMuted)
+        fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = RadarCyanMuted)
     Spacer(Modifier.height(6.dp))
     if (blips.isEmpty()) {
         Row(
@@ -1813,9 +1809,9 @@ private fun StalkerwareCategoryContent(
                     Text(raw(blip.name), fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                         color = if (blip.threatLevel == BlipThreatLevel.THREAT) ThreatRed else WarningYellow)
                     Text(blip.reasons.firstOrNull() ?: blip.type.lowercase().replace('_', ' '), fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-                        color = RadarGreenDim)
+                        color = RadarCyanDim)
                 }
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = RadarGreenMuted, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = RadarCyanMuted, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -1881,7 +1877,7 @@ private fun BlipListItem(blip: RadarBlip, onClick: () -> Unit) {
                     },
                     fontFamily = FontFamily.Monospace,
                     fontSize = 14.sp,
-                    color = RadarGreenDim
+                    color = RadarCyanDim
                 )
             }
 
@@ -1891,14 +1887,14 @@ private fun BlipListItem(blip: RadarBlip, onClick: () -> Unit) {
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = RadarGreen
+                    color = RadarCyan
                 )
                 if (!blip.onDevice) {
                     Text(
                         "${blip.rssi} dBm",
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
-                        color = RadarGreenDim
+                        color = RadarCyanDim
                     )
                 }
             }
@@ -1985,11 +1981,11 @@ private fun BlipDetailCard(
                         )
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = RadarGreenDim, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = RadarCyanDim, modifier = Modifier.size(18.dp))
                     }
                 }
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = RadarGreenMuted)
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = RadarCyanMuted)
 
                 // Device Info Grid
                 DetailRow("Device Name", blip.name)
@@ -1998,7 +1994,7 @@ private fun BlipDetailCard(
                 DetailRow("Category", blip.category.label)
 
                 Spacer(Modifier.height(8.dp))
-                HorizontalDivider(color = RadarGreenMuted)
+                HorizontalDivider(color = RadarCyanMuted)
                 Spacer(Modifier.height(8.dp))
 
                 // Signal Info (only for radio devices; on-device findings have no signal)
@@ -2086,7 +2082,7 @@ private fun DetailRow(label: String, value: String) {
             modifier = Modifier.weight(1f),
             fontFamily = FontFamily.Monospace,
             fontSize = 12.sp,
-            color = RadarGreenDim
+            color = RadarCyanDim
         )
         Text(
             value,

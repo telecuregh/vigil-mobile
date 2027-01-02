@@ -45,7 +45,7 @@ fun NeuralVoiceSettings() {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { quiet() }
 
     SectionCard("Natural voice") {
-        Text("A more human voice that runs on this phone, in US English and Spanish. What Vigil says is not sent anywhere. Without it, Vigil uses the phone's own voice.",
+        Text("A more human voice that runs on this phone, in US English and Spanish. What ShieldLark says is not sent anywhere. Without it, ShieldLark uses the phone's own voice.",
             style = MaterialTheme.typography.bodySmall)
         when (val s = state) {
             NeuralVoice.State.Unsupported -> Text("This phone does not have enough memory for the natural voice.")

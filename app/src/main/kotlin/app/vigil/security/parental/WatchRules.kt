@@ -10,17 +10,17 @@ import kotlinx.serialization.Serializable
 enum class ParentEvent(val local: String) {
     CONTROLS_ON("Parental controls were turned on"),
     CONTROLS_OFF("Parental controls were turned off"),
-    ACCESSIBILITY_OFF("Vigil's accessibility access was turned off, so apps can't be limited"),
-    USAGE_ACCESS_OFF("Vigil's usage access was turned off, so screen time can't be measured"),
-    DEVICE_ADMIN_OFF("Vigil's device admin was turned off"),
+    ACCESSIBILITY_OFF("ShieldLark's accessibility access was turned off, so apps can't be limited"),
+    USAGE_ACCESS_OFF("ShieldLark's usage access was turned off, so screen time can't be measured"),
+    DEVICE_ADMIN_OFF("ShieldLark's device admin was turned off"),
     WEB_FILTER_OFF("The web filter stopped covering the whole phone"),
-    SETTINGS_OPENED("Someone opened the Android settings that switch Vigil off"),
+    SETTINGS_OPENED("Someone opened the Android settings that switch ShieldLark off"),
     CLOCK_CHANGED("The phone's clock or time zone was changed by hand. Limits go on by the old time"),
     PIN_LOCKOUT("Someone entered a wrong parental PIN or code too many times"),
     PIN_RESET_STARTED("Someone started a slow parental PIN reset"),
     PIN_RESET("The parental PIN was reset"),
     PIN_REMOVED("The parental PIN was removed"),
-    NOTICE_HIDDEN("The \"controls are on\" notice was hidden on this phone, so Vigil stopped sending updates"),
+    NOTICE_HIDDEN("The \"controls are on\" notice was hidden on this phone, so ShieldLark stopped sending updates"),
 }
 
 /** What the phone looks like right now. */

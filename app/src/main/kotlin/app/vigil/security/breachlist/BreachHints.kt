@@ -118,7 +118,7 @@ data class Notice(val title: String, val text: String, val urgent: Boolean, val 
 
 object BreachNotices {
     /** On the lock screen, in place of the notice. */
-    const val PUBLIC_TITLE = "Vigil has a security notice"
+    const val PUBLIC_TITLE = "ShieldLark has a security notice"
     const val PUBLIC_TEXT = "Unlock your phone to read it."
 
     /**

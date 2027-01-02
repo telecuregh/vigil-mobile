@@ -40,7 +40,7 @@ class GateRulesTest {
         fun names(on: Boolean?, sdk: Int, access: Boolean, store: Boolean) = AdvancedRules.affected(on, sdk, access, store).map { it.name }
         assertTrue(names(false, 37, false, false).isEmpty()); assertTrue(names(null, 37, false, false).isEmpty())
         assertTrue("Android 16 leaves accessibility alone", names(true, 36, false, true).isEmpty())
-        assertEquals(listOf("Vigil's own updates"), names(true, 36, true, false))
+        assertEquals(listOf("ShieldLark's own updates"), names(true, 36, true, false))
         assertTrue(names(true, 37, false, true).containsAll(listOf("Overlay Guard", "Bank pause", "App lock")))
         assertTrue("still has access, so nothing stopped", names(true, 37, true, true).isEmpty())
     }
@@ -68,7 +68,12 @@ class GateRulesTest {
         assertTrue("if (on) set() else owner.run(" in apps); assertTrue("weakerRelock(timeout, s)) owner.run(" in apps)
         val main = java.io.File(ui, "MainActivity.kt").readText()
         assertTrue("SettingsGate { AppLockScreen(nav) }" in main); assertTrue("SettingsGate { BehavioralAuthScreen(" in main)
-        assertEquals("both exports of the vault", 1, Regex("owner\\.run\\(\"Save a vault backup").findAll(java.io.File(ui, "screens/MoreScreen.kt").readText()).count())
-        assertEquals(1, Regex("owner\\.run\\(\"Save a vault backup").findAll(java.io.File(ui, "screens/VaultScreen.kt").readText()).count())
+        assertEquals("settings export requires the owner", 1, Regex("owner\\.run\\(\"Save a vault backup").findAll(java.io.File(ui, "screens/MoreScreen.kt").readText()).count())
+        val vault = java.io.File(ui, "screens/VaultScreen.kt").readText()
+        assertEquals("normal and offline recovery exports require the owner", 2,
+            Regex("owner\\.run\\(\"Save a vault backup").findAll(vault).count())
+        val recovery = vault.substringAfter("internal fun VaultRecovery()")
+        assertTrue("VaultUnlockScreen()" in recovery && "canAccessVault == false" in recovery)
+        assertTrue("owner.run(" in recovery && "readOnly = true" in recovery)
     }
 }

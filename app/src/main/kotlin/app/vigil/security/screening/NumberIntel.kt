@@ -23,6 +23,8 @@ data class NumberVerdict(
     val isAlphaSender: Boolean = false,
     /** Something worth knowing before calling back, for the caller card. Never a reason to alert. */
     val note: String? = null,
+    val warning: CallerWarning? = null,
+    val callReport: CallReport? = null,
 )
 
 /**
@@ -51,7 +53,7 @@ object NumberIntel {
     private val seedPrefixes = LinkedHashMap<String, String>()
     private val seedExact = HashSet<String>()
     private var blocklistLoaded = false
-    private var seedsLoaded = false
+    @Volatile private var seedsLoaded = false
     private const val PREFS = "vigil_number_intel"
     private const val KEY_BLOCK = "blocklist"
 
@@ -60,7 +62,7 @@ object NumberIntel {
     /** Load built-in spam seeds from assets (once). */
     fun loadSeeds(ctx: Context) {
         if (seedsLoaded) return
-        synchronized(this) {
+        synchronized(seedPrefixes) {
             if (seedsLoaded) return
             runCatching {
                 ctx.assets.open("spam_seed_numbers.tsv").bufferedReader().useLines { lines ->
@@ -92,8 +94,6 @@ object NumberIntel {
         val sp = prefs() ?: return
         userBlocklist += sp.getStringSet(KEY_BLOCK, emptySet()) ?: emptySet()
         blocklistLoaded = true
-        // Best-effort seed load if Application is up
-        runCatching { loadSeeds(app.vigil.security.VigilApp.instance) }
     }
 
     @Synchronized private fun persist() {
@@ -180,6 +180,8 @@ object NumberIntel {
 
     /** On the person's own block list or the organization's. These calls are always rejected. */
     fun isBlocked(number: String?): Boolean {
+        if (number.isNullOrBlank()) return false
+        if (number.any(Char::isLetter)) return app.vigil.security.enterprise.EnterpriseClient.isBlockedSender(number)
         ensureLoaded()
         val n = normalize(number); if (n.isBlank()) return false
         return onUserList(n, number) || app.vigil.security.enterprise.EnterpriseClient.isBlockedSender(n)
@@ -198,10 +200,27 @@ object NumberIntel {
     }
 
     fun assess(ctx: Context, rawNumber: String?, isHidden: Boolean = false): NumberVerdict {
+        val v = assessLocal(ctx, rawNumber, isHidden)
+        if (isHidden || v.isAlphaSender || rawNumber.orEmpty().any(Char::isLetter)) return v
+        val alert = CallerWarnings.match(ctx, v.number) ?: return v
+        return CallerWarnings.apply(v, alert)
+    }
+
+    /** Keep voice complaints out of the SMS classifier. */
+    fun assessCall(ctx: Context, rawNumber: String?, isHidden: Boolean = false): NumberVerdict {
+        val v = assess(ctx,rawNumber,isHidden)
+        if (isHidden || v.inContacts || v.warning != null || v.severity >= Severity.HIGH ||
+            rawNumber.orEmpty().any { it !in "+0123456789 ().-" }) return v
+        val report = CallReports.forNumber(ctx,v.number) ?: return v
+        return CallReports.apply(v,report)
+    }
+
+    private fun assessLocal(ctx: Context, rawNumber: String?, isHidden: Boolean): NumberVerdict {
         ensureLoaded()
+        loadSeeds(ctx)
         val trimmed = rawNumber?.trim().orEmpty()
         // "AMAZON", "HSBC-ALERT" ... alphanumeric sender IDs carry letters and no phone number at all
-        val alphaSender = trimmed.isNotEmpty() && trimmed.any { it.isLetter() } && trimmed.count { it.isDigit() } < 3
+        val alphaSender = trimmed.any { it.isLetter() }
         val number = if (alphaSender) trimmed.uppercase() else normalize(rawNumber)
         val reasons = ArrayList<String>()
         var risk = 0f
@@ -216,7 +235,7 @@ object NumberIntel {
             else runCatching { app.vigil.security.threatintel.ThreatIntelEngine.checkPhone(number) }.getOrNull()
         val contact = !alphaSender && inContacts(ctx, number)
         if (contact) return familiar(number, true, listed)
-        val userBlocked = number.isNotBlank() && onUserList(number, rawNumber)
+        val userBlocked = !alphaSender && number.isNotBlank() && onUserList(number, rawNumber)
         // Someone you have called, or talked with for more than half a minute, is not a stranger.
         if (!userBlocked && !alphaSender && !isHidden && talkedBefore(ctx, number))
             return familiar(number, false, listed)
@@ -226,7 +245,7 @@ object NumberIntel {
         // Built-in spam seed: an exact number counts against the caller. A country or premium prefix is only a note on the
         // caller card, unless the bait itself is there too (see PhoneNumbers.prefixRisk).
         val seedExactHit = number in seedExact
-        if (seedExactHit) { reasons += "Number is on Vigil's built-in high-risk spam seed list"; risk += 0.55f }
+        if (seedExactHit) { reasons += "Number is on ShieldLark's built-in high-risk spam seed list"; risk += 0.55f }
         val (cnt, short) = if (alphaSender) 0 to 0 else recentCalls(ctx, number)
         val prefixNote = if (alphaSender || seedExactHit) null
             else seedPrefixes.entries.filter { number.startsWith(it.key) }.maxByOrNull { it.key.length }
@@ -284,11 +303,15 @@ object NumberIntel {
             score > 0.1f -> Severity.LOW
             else -> Severity.INFO
         }
+        // Peer reports add context only. They cannot raise severity or reject a call.
+        if (app.vigil.security.enterprise.EnterpriseClient.reportedSender(number))
+            reasons += "Recently flagged on multiple phones in your organization. Verify the caller independently."
         if (reasons.isEmpty()) reasons += "Unknown number, no local red flags"
         return NumberVerdict(number, sev, reasons.distinct(), false, score, shortCode, alphaSender, prefixNote?.text)
     }
 
     fun block(number: String) {
+        if (!PhoneNumbers.canBlock(number)) return
         ensureLoaded()
         val n = normalize(number)
         if (n.isBlank()) return

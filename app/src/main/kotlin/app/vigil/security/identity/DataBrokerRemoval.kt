@@ -3,11 +3,12 @@ package app.vigil.security.identity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.ExistingWorkPolicy
+import androidx.work.workDataOf
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.vigil.security.core.EventKind
@@ -145,23 +146,9 @@ I am writing to request the immediate removal of all personal information associ
 Full Name: $userName
 Email: $userEmail
 
-Under applicable privacy laws, including but not limited to:
-- The California Consumer Privacy Act (CCPA / CPRA)
-- The Virginia Consumer Data Protection Act (VCDPA)
-- The Colorado Privacy Act (CPA)
-- The General Data Protection Regulation (GDPR), if applicable
+Please stop selling or sharing my personal data, suppress future publication where possible and forward this request to any providers who maintain my listing.
 
-I hereby exercise my right to:
-1. Request deletion of all personal data you hold about me
-2. Opt out of the sale or sharing of my personal information
-3. Opt out of targeted advertising using my data
-4. Request that you direct any service providers or third parties with whom you've shared my data to also delete it
-
-Please confirm the completion of this request within 45 days as required by law. If you require additional verification of my identity, please let me know what is needed.
-
-If you are unable to comply with this request, please provide a written explanation of the legal basis for your refusal.
-
-Thank you for your prompt attention to this matter.
+Please confirm what you removed and tell me which information, if any, you must retain. If verification is needed, please provide a secure method through your official website.
 
 Sincerely,
 $userName
@@ -170,12 +157,28 @@ $userName
 
     // ── Schedule broker re-check ────────────────────────────────────────
 
-    fun scheduleMonthlyRecheck(ctx: Context) {
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
+    fun due(record: BrokerRemovalRecord?, now: Long): Boolean {
+        if (record == null) return false
+        val (since, days) = when (record.status) {
+            BrokerRemovalStatus.REQUESTED -> record.requestedAt to 30L
+            BrokerRemovalStatus.CONFIRMED -> record.confirmedAt to 90L
+            BrokerRemovalStatus.FAILED, BrokerRemovalStatus.REAPPEARED, BrokerRemovalStatus.PENDING -> return true
+            else -> return false
+        }
+        return since > 0 && now >= since && now - since >= TimeUnit.DAYS.toMillis(days)
+    }
+
+    /** No broker, URL or profile data goes into Android's work queue. */
+    internal fun scheduleFollowUp(ctx: Context, dueAt: Long) {
+        val work = OneTimeWorkRequestBuilder<BrokerRecheckWorker>()
+            .setInputData(workDataOf("dueAt" to dueAt))
+            .setInitialDelay((dueAt - System.currentTimeMillis()).coerceAtLeast(0L), TimeUnit.MILLISECONDS)
             .build()
+        WorkManager.getInstance(ctx).enqueueUniqueWork("vigil_removal_$dueAt", ExistingWorkPolicy.KEEP, work)
+    }
+
+    fun scheduleMonthlyRecheck(ctx: Context) {
         val work = PeriodicWorkRequestBuilder<BrokerRecheckWorker>(30, TimeUnit.DAYS)
-            .setConstraints(constraints)
             .setInitialDelay(30, TimeUnit.DAYS)
             .build()
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(
@@ -282,37 +285,37 @@ $userName
 // ── WorkManager Worker for monthly broker re-check ──────────────────────────
 
 class BrokerRecheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
-    /**
-     * Vigil cannot look inside broker sites, so this does NOT claim to detect re-listings. It is a reminder: any
-     * removal you verified more than 90 days ago is moved back to "Waiting on broker" so it shows up for a manual
-     * re-check (brokers routinely re-list people), and you are told how many are due.
-     */
+    /** Local reminders never change a status that the person recorded. */
     override suspend fun doWork(): Result {
-        if (!app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.IDENTITY)) return Result.success()
         return try {
-            val removals = IdentityStore.brokerRemovals.value
-            var due = 0
-            removals.filter { it.value.status == BrokerRemovalStatus.CONFIRMED }.forEach { (id, record) ->
-                val daysSinceConfirmed = (System.currentTimeMillis() - record.confirmedAt) / (24 * 60 * 60 * 1000)
-                if (daysSinceConfirmed > 90) {
-                    IdentityStore.updateBrokerStatus(id, BrokerRemovalStatus.PENDING, "Re-verify manually: confirmed ${daysSinceConfirmed} days ago")
-                    due++
-                }
+            val now = System.currentTimeMillis()
+            val dueAt = inputData.getLong("dueAt", 0)
+            val listings = ListingEvidence.read(ListingEvidence.file(applicationContext))
+            if (dueAt != 0L) {
+                // Ignore jobs for deleted or resolved listings and superseded follow-ups.
+                if (listings.none { it.followUpAt == dueAt }) return Result.success()
+                if (now < dueAt) return Result.retry()
+                Notifier.alert(applicationContext, "Removal follow-up", "Check for a reply and review your listing.",
+                    VigilApp.CH_IDENTITY, route = "broker_tracker")
+                return Result.success()
             }
+            val removals = IdentityStore.brokerRemovals.value
+            val due = DataBrokerRemoval.ALL_BROKERS.count { DataBrokerRemoval.due(removals[it.id],now) } +
+                listings.count { it.reviewDue(now) && (it.followUpAt ?: 0L) <= now - Listing.DAY }
             IdentityStore.updateLastBrokerScan()
             if (due > 0) {
                 runCatching {
                     Notifier.alert(
                         VigilApp.instance, "Data broker re-check due",
-                        "$due removal(s) were verified over 90 days ago. Search for yourself on those sites again and re-submit if you were re-listed.",
-                        VigilApp.CH_IDENTITY, route = "identity"
+                        "$due requests or listings need a manual check. Review your removal list.",
+                        VigilApp.CH_IDENTITY, route = "broker_tracker"
                     )
                 }
                 EventLog.add(EventKind.IDENTITY, Severity.INFO, "Broker re-check reminder", "$due removal(s) due for manual verification")
             }
             Result.success()
         } catch (e: Exception) {
-            EventLog.add(EventKind.IDENTITY, Severity.LOW, "Broker re-check failed", e.message ?: "")
+            EventLog.add(EventKind.IDENTITY, Severity.LOW, "Broker re-check failed", "Could not read local records")
             Result.retry()
         }
     }

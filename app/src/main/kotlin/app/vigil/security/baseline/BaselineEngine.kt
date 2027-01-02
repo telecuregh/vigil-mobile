@@ -70,7 +70,7 @@ class BaselineEngine(private val own: String, private val timeText: (Long) -> St
             val read = (reading as Reading.Ok)
             var items = clean(read.items)
             if (items.size > Limits.MAX_ITEMS_PER_FACET) {
-                facets[facet.key] = prev.copy(available = false, unavailableReason = "There are too many items here for Vigil to track.")
+                facets[facet.key] = prev.copy(available = false, unavailableReason = "There are too many items here for ShieldLark to track.")
                 continue
             }
             val note = read.note.take(Limits.MAX_ATTR_VALUE)
@@ -93,7 +93,7 @@ class BaselineEngine(private val own: String, private val timeText: (Long) -> St
                 continue
             }
             if (items.isEmpty() && prev.items.size > Policy.EMPTY_GUARD) {
-                facets[facet.key] = prev.copy(available = false, unavailableReason = "The last read came back empty, so Vigil kept what it already knew.")
+                facets[facet.key] = prev.copy(available = false, unavailableReason = "The last read came back empty, so ShieldLark kept what it already knew.")
                 continue
             }
             // Single-value items that were not read this time keep their last known value.

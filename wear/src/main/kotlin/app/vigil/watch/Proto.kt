@@ -27,10 +27,14 @@ data class WatchState(
     val alertTitle: String,
     val alertTime: Long,
     val updated: Long,
+    val missing: String = "",
+    val sosIssue: String = "",
 ) {
+    fun minimized() = copy(alertTitle = if (premium && alertTitle.isNotBlank()) "Recent security warning" else "")
+    fun fresh(now: Long) = updated > 0 && now - updated in 0L..1_800_000L
     /** Same bands as the phone's security score. */
     val label: String get() = when {
-        score >= 80 -> "Protected"
+        score >= 80 && missing.isBlank() -> "Protected"
         score >= 50 -> "Needs attention"
         else -> "At risk"
     }
@@ -45,6 +49,8 @@ data class WatchState(
                 alertTitle = o.optString("alertTitle", "").take(120),
                 alertTime = o.optLong("alertTime", 0L),
                 updated = o.optLong("updated", 0L),
+                missing = o.optString("missing", "").take(400),
+                sosIssue = o.optString("sosIssue", "").take(150),
             )
         }.getOrNull()
     }
@@ -61,7 +67,9 @@ data class CallWarning(val number: String, val headline: String, val reason: Str
 }
 
 /** The phone's answer to SOS, ring or decline. */
-data class Reply(val ok: Boolean, val text: String, val state: String = "") {
+data class Reply(val ok: Boolean, val text: String, val state: String = "", val request: String = "") {
+    fun matches(expected: String?, source: String, target: String?) =
+        request.isNotBlank() && request == expected && source == target && state in setOf("waiting", "sent", "failed")
     /**
      * The title of an SOS answer. "SOS sent" only when the phone says that a text left. A phone with an older Vigil sends no [state], and its
      * "ok" could be wrong, so its answer is shown without a verdict.
@@ -75,15 +83,24 @@ data class Reply(val ok: Boolean, val text: String, val state: String = "") {
     }
 
     companion object {
+        // Older phones append a fixed national number to failure and retry messages.
+        private val legacyAdvice = Regex("""Call someone, or call [0-9]{3} if you are in danger\.$""")
+
+        fun parseSos(bytes: ByteArray, localAdvice: String): Reply {
+            val reply = parse(bytes)
+            return reply.copy(text = legacyAdvice.replace(reply.text) { localAdvice })
+        }
+
         fun parse(bytes: ByteArray): Reply = runCatching {
             val o = JSONObject(String(bytes, Charsets.UTF_8))
-            Reply(o.optBoolean("ok", false), o.optString("text", "").take(200), o.optString("state", ""))
+            Reply(o.optBoolean("ok", false), o.optString("text", "").take(200), o.optString("state", ""), o.optString("request", ""))
         }.getOrElse { Reply(false, "") }
     }
 }
 
 /** When to buzz "your phone isn't with you". Kept apart from Android so it can be tested. */
 object LeftBehindRule {
+    fun confirmed(since: Long, now: Long) = since > 0 && now - since >= 45_000L
     fun shouldAlert(
         enabled: Boolean,
         premium: Boolean,

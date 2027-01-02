@@ -83,7 +83,7 @@ internal fun docScanGate(unlocked: Boolean): ScanSession? {
     }
     // Android ends apps it needs the memory of. The pages were only in memory, so all that is left is to say so.
     var open by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if (open && DocScan.session == null && DocScan.note == null) DocScan.note = DocScan.Note("Scan not saved", "Android closed Vigil while you were scanning. The pages were only in memory, so they are gone. Please scan again.") }
+    LaunchedEffect(Unit) { if (open && DocScan.session == null && DocScan.note == null) DocScan.note = DocScan.Note("Scan not saved", "Android closed ShieldLark while you were scanning. The pages were only in memory, so they are gone. Please scan again.") }
     LaunchedEffect(scan) { open = scan != null }
     DisposableEffect(owner, unlocked) {
         val me = Any()
@@ -170,7 +170,7 @@ private fun ColumnScope.CameraStep(s: ScanSession) {
     val ask = rememberPermissionAsk { granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED }
     if (!granted) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionCard("Vigil needs the camera for this") {
+            SectionCard("ShieldLark needs the camera for this") {
                 Text("It takes a picture of your document and puts it straight into the encrypted vault. The picture never goes to your gallery or to another app. If vault sync is on, your own phones get an encrypted copy.")
                 Button({ ask.ask(Manifest.permission.CAMERA) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Allow the camera") }
                 if (ask.blocked) PermissionBlocked("Camera")
@@ -209,7 +209,7 @@ private fun ColumnScope.CameraStep(s: ScanSession) {
 
     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         val c = choice
-        if (missing) Text("Vigil could not find a camera on the back of this phone.", Modifier.padding(24.dp).announced())
+        if (missing) Text("ShieldLark could not find a camera on the back of this phone.", Modifier.padding(24.dp).announced())
         else if (c != null) {
             // The whole picture is on the screen, so nothing lands in the photo unseen.
             Box(Modifier.aspectRatio(c.aspect(degrees), matchHeightConstraintsFirst = c.aspect(degrees) < 1f)) {
@@ -277,7 +277,7 @@ private fun CornersStep(s: ScanSession) = Column(Modifier.fillMaxSize()) {
         }
     }
     Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (s.guessed) "Vigil guessed the edges. Drag near a corner to move it." else "Vigil did not find clear edges. Drag near a corner to move it, or use the whole picture.", Modifier.announced(), style = MaterialTheme.typography.bodyMedium)
+        Text(if (s.guessed) "ShieldLark guessed the edges. Drag near a corner to move it." else "ShieldLark did not find clear edges. Drag near a corner to move it, or use the whole picture.", Modifier.announced(), style = MaterialTheme.typography.bodyMedium)
         Button({ DocScan.straighten(s) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = s.busy == null) { Text("Straighten") }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ s.corners = Corners.WHOLE; DocScan.straighten(s, Corners.WHOLE) }, enabled = s.busy == null) { Text("Use the whole picture") }
@@ -340,7 +340,7 @@ private fun DetailsStep(s: ScanSession) {
             }
         }
         if (into == null) SectionCard("Document") {
-            read?.kind?.let { Text("Vigil thinks this is: ${it.label}. Please choose.", Modifier.announced(), style = MaterialTheme.typography.bodySmall) }
+            read?.kind?.let { Text("ShieldLark thinks this is: ${it.label}. Please choose.", Modifier.announced(), style = MaterialTheme.typography.bodySmall) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { DocKind.entries.filter { it != DocKind.CARD }.forEach { k -> FilterChip(s.kind == k, { s.kind = k }, { Text(k.label) }) } }
             OutlinedTextField(s.title, { s.title = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, placeholder = { Text((s.kind ?: DocKind.OTHER).label) }, singleLine = true)
         }
@@ -351,7 +351,7 @@ private fun DetailsStep(s: ScanSession) {
                 s.unread -> Text("The phone could not read the print on this document. You can type the details.", style = MaterialTheme.typography.bodySmall)
                 else -> Text("The phone found no details it is sure about. You can type them, or save without them.", style = MaterialTheme.typography.bodySmall)
             }
-            if (read?.expired == true) Text("The expiry date Vigil read is in the past.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            if (read?.expired == true) Text("The expiry date ShieldLark read is in the past.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             form.forEach { (field, label) ->
                 val now = s.fields[field] ?: into?.fields?.get(field).orEmpty()
                 if (field == DocItems.EXPIRY && into?.type != ItemType.CARD) ExpiryField(now, label) { s.fields[field] = it }

@@ -44,6 +44,32 @@ class BriefingWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             }
         }
 
+        /** Only counts are ever sent to Android. The action opens an existing screen. */
+        internal data class Note(val title: String, val text: String, val route: String)
+        internal fun brief(lost: Int, warnings: Int, gaps: Int, today: Int, soon: Int, pending: Int): Note? {
+            if (lost > 0) return Note("Protection changed", "Review interrupted checks · $lost", "protect")
+            val safety = listOfNotNull(
+                if (warnings > 0) "New warnings · $warnings" else null,
+                if (gaps > 0) "Settings to review · $gaps" else null
+            )
+            val bills = when {
+                today > 0 -> "Subscription dates today · $today"
+                soon > 0 -> "Subscription dates this week · $soon"
+                pending > 0 -> "Notices to review · $pending"
+                else -> null
+            }
+            if (safety.isEmpty() && bills == null) return null
+            // A date today always has room in the two-line summary.
+            val lines = listOfNotNull(safety.firstOrNull(), bills ?: safety.getOrNull(1))
+            val route = when {
+                bills != null && safety.isNotEmpty() -> "home"
+                bills != null -> "subscriptions"
+                warnings > 0 -> "log"
+                else -> "protect"
+            }
+            return Note("Daily review", lines.joinToString("\n"), route)
+        }
+
         internal fun lost(previous: Set<String>, items: List<FeatureHealth.Item>) =
             items.filter { it.id in previous && it.state in PersonalAi.gaps }.map { it.id }.toSet()
     }
@@ -63,20 +89,31 @@ class BriefingWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             val changes = prefs.edit().putStringSet("active", active)
             if (!enabled(ctx) || isStopped) return Result.success()
             if (daily || lost.isNotEmpty()) {
-                val warnings = PersonalAi.recent(EventLog.current(), now).size
-                val text = if (lost.isNotEmpty()) "${lost.size} previously active protections need attention. Tap to review."
-                    else "$warnings alerts in the last 24 hours. ${PersonalAi.priority(items).size} protection settings need attention."
-                val dates = runCatching {
-                    val rows = Subscriptions.load(ctx)
-                    val due = Subscriptions.due(rows, local.toLocalDate())
-                    val pending = rows.count { !it.confirmed && it.days(local.toLocalDate()) >= 0 }
-                    buildString {
-                        if (due.isNotEmpty()) append(" Subscription dates · ${due.size} within 7 days, ${due.count { it.date == local.toLocalDate().toString() }} today.")
-                        if (pending > 0) append(" Subscription notices to review · $pending.")
-                    }
-                }.getOrDefault("")
-                Notifier.alert(ctx, "Vigil Personal AI", text + dates, CHANNEL, Severity.LOW, "assistant", ID)
-                if (daily) changes.putString("date", local.toLocalDate().toString())
+                val since = prefs.getLong("lastReview", 0L).takeIf { it in 1..now } ?: 0L
+                val warnings = PersonalAi.recent(EventLog.current(), now).count { it.ts > since }
+                val gaps = PersonalAi.priority(items).map { it.id }.toSet()
+                val newGaps = gaps - prefs.getStringSet("gaps", emptySet()).orEmpty()
+                var today = 0
+                var soon = 0
+                var pending = 0
+                if (daily && lost.isEmpty()) {
+                    val date = local.toLocalDate()
+                    runCatching {
+                        val rows = Subscriptions.load(ctx)
+                        val due = Subscriptions.due(rows, date)
+                        val waiting = rows.count { !it.confirmed && it.days(date) >= 0 }
+                        today = due.count { it.days(date) == 0L }
+                        // Mention the first upcoming date, changes in count, tomorrow and the due day.
+                        if (due.size > prefs.getInt("due", 0) || due.any { it.days(date) in setOf(1L, 7L) }) soon = due.size
+                        if (waiting > prefs.getInt("pending", 0)) pending = waiting
+                        changes.putInt("due", due.size).putInt("pending", waiting)
+                    }.onFailure { if (it is CancellationException) throw it }
+                    changes.putStringSet("gaps", gaps).putLong("lastReview", now).putString("date", date.toString())
+                }
+                val note = brief(lost.size, warnings, newGaps.size, today, soon, pending)
+                if (!enabled(ctx) || isStopped) return Result.success()
+                if (note != null) Notifier.alert(ctx, note.title, note.text, CHANNEL, Severity.LOW,
+                    note.route, ID, routine = lost.isEmpty())
             }
             changes.apply()
             Result.success()

@@ -139,7 +139,7 @@ internal fun PasskeyFrame(title: String, onCancel: (() -> Unit)?, content: @Comp
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
-                Text("Vigil", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text("ShieldLark", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             }
             Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             content()
@@ -269,7 +269,7 @@ internal fun VerifyPanel(reason: String, onVerified: () -> Unit) {
     if (screenLock) {
         Button(onClick = { ask() }, modifier = Modifier.fillMaxWidth()) { Text("Confirm it's you") }
     } else {
-        Text("This phone has no screen lock, so Vigil asks for your master password instead.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("This phone has no screen lock, so ShieldLark asks for your master password instead.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         MasterPasswordBox(
             button = "Confirm",
             check = { pw -> if (VaultStore.verifyPassword(pw)) null else "Wrong password" },

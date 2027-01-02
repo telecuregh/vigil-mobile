@@ -26,9 +26,11 @@ import app.vigil.security.i18n.tr
 import app.vigil.security.ui.announced
 import app.vigil.security.ui.asHeading
 import app.vigil.security.ui.choiceRow
+import app.vigil.security.ui.expands
 import app.vigil.security.ui.toggleRow
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,25 +48,31 @@ private fun rememberItems(): List<Item>? {
 /** Home screen card. */
 @Composable
 fun MoneyCard(onOpen: () -> Unit) {
-    val ctx = LocalContext.current
-    val items = rememberItems()
+    val items = rememberItems()?.filterNot { it.status == Status.IGNORED }.orEmpty()
+    if (items.isEmpty()) return
     Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Subscriptions & bills", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            if (items.isNullOrEmpty()) Text(if (Subscriptions.enabled(ctx)) "Nothing found yet." else "Finding is off. Tap to turn it on.")
-            else {
-                val totals = MoneyHub.totals(items)
-                totals.byCurrency.forEach { Text("About ${MoneyText.format(it.monthly, it.currency)} a month") }
-                if (totals.unknown > 0) Text("Not counted, price or cycle unknown: ${totals.unknown}", style = MaterialTheme.typography.bodySmall)
-                items.firstOrNull { it.next != null && it.status != Status.IGNORED }?.let { Text("Next: ${it.name} · ${it.next!!.date}") }
-                MoneyHub.suggestions(items, LocalDate.now()).firstOrNull()?.let { Text(it.title, color = MaterialTheme.colorScheme.primary) }
-            }
+            val totals = MoneyHub.totals(items)
+            totals.byCurrency.forEach { Text("About ${MoneyText.format(it.monthly, it.currency)} a month") }
+            if (totals.unknown > 0) Text("Not counted, price or cycle unknown: ${totals.unknown}", style = MaterialTheme.typography.bodySmall)
+            items.firstOrNull { it.next != null && it.status != Status.IGNORED }?.let { Text("Next: ${it.name} · ${it.next!!.date}") }
+            MoneyHub.suggestions(items, LocalDate.now()).firstOrNull()?.let { Text(it.title, color = MaterialTheme.colorScheme.primary) }
         }
     }
 }
 
-private fun open(ctx: Context, uri: String, email: Boolean): Boolean = runCatching {
-    ctx.startActivity(Intent(if (email) Intent.ACTION_SENDTO else Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+/** Avoid routing the account or mailing-list link back to Vigil when it is the default browser. */
+internal fun openSubscriptionRoute(ctx: Context, uri: String, email: Boolean): Boolean = runCatching {
+    if (email) require(uri.startsWith("mailto:", true)) else require(Unsubscriber.fit(uri))
+    val intent = Intent(if (email) Intent.ACTION_SENDTO else Intent.ACTION_VIEW, Uri.parse(uri))
+    val target = if (!email && intent.resolveActivity(ctx.packageManager)?.packageName == ctx.packageName) {
+        Intent.createChooser(intent, tr("Choose a browser")).apply {
+            putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(
+                android.content.ComponentName(ctx, app.vigil.security.ui.MainActivity::class.java)))
+        }
+    } else intent
+    ctx.startActivity(target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }.isSuccess
 
 @Composable
@@ -82,6 +90,7 @@ fun MoneyScreen(onBack: () -> Unit = {}) {
     var forgetting by remember { mutableStateOf<Item?>(null) }
     var idle by remember { mutableStateOf(emptyMap<String, Int>()) }
     var leaving by remember { mutableStateOf("") }
+    var unsafeLists by remember { mutableStateOf(emptySet<String>()) }
     var told by remember { mutableStateOf(emptyMap<String, String>()) }
     /** The email a list asks for, waiting for the person to read it and tap Send. */
     var sending by remember { mutableStateOf<Pair<MailList, Unsubscriber.Letter>?>(null) }
@@ -91,6 +100,31 @@ fun MoneyScreen(onBack: () -> Unit = {}) {
             error = if (withContext(Dispatchers.IO) { runCatching(block) }.isSuccess) "" else "Could not save. Check storage and try again."
         }
     }
+    fun unsubscribe(list: MailList, approved: Unsubscriber.Letter? = null, manual: Unsubscriber.Result.Finish? = null) {
+        if (leaving.isNotEmpty()) return
+        leaving = list.listKey
+        told = told - list.listKey
+        scope.launch {
+            try {
+                val result = if (manual != null) Unsubscriber.manual(list, manual) else Unsubscriber.run(app, list, approved)
+                unsafeLists = if (result is Unsubscriber.Result.Unsafe) unsafeLists + list.listKey else unsafeLists - list.listKey
+                if (result is Unsubscriber.Result.Review) {
+                    sending = list to result.letter
+                } else {
+                    val message = if (result is Unsubscriber.Result.Finish &&
+                        !Unsubscriber.handoff(app, list, result) { uri, mail -> openSubscriptionRoute(ctx, uri, mail) }) {
+                        if (result.email) tr("No email app opened. Try the unsubscribe page or your inbox.")
+                        else tr("No browser opened. Try the email option or your inbox.")
+                    } else Unsubscriber.say(list, result)
+                    told = told + (list.listKey to message)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                told = told + (list.listKey to tr("Couldn’t verify the request. Check with the sender before retrying."))
+            } finally { leaving = "" }
+        }
+    }
+
     LaunchedEffect(Unit) {
         work { Money.load(app); Subscriptions.load(app) }
         MoneyWorker.sync(app)
@@ -98,114 +132,169 @@ fun MoneyScreen(onBack: () -> Unit = {}) {
     }
     LaunchedEffect(items) { if (items != null) idle = withContext(Dispatchers.IO) { Usage.idleDays(app, items) } }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(vertical = 16.dp)) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Subscriptions & bills", Modifier.asHeading(), style = MaterialTheme.typography.titleLarge)
-                Row(Modifier.fillMaxWidth().toggleRow(detect) { on ->
-                    Subscriptions.enable(app, on); detect = on; MoneyWorker.sync(app); if (on) MoneyWorker.scanNow(app)
-                }, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Find them automatically", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                    Switch(checked = detect, onCheckedChange = null)
-                }
-                Text("Reads your connected email, texts where allowed, payment notifications and Google Play's subscription page when you open it. It stays on this phone. Vigil never pays or moves money.", style = MaterialTheme.typography.bodySmall)
-                if (state.scanNote.isNotEmpty()) Text("Could not read: ${state.scanNote}", color = MaterialTheme.colorScheme.error)
-                if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button({ addNew = true }) { Text("Add manually") }
-                    OutlinedButton({ open(ctx, CancelRoutes.PLAY, false) }) { Text("Google Play subscriptions") }
-                }
+    var section by remember { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Text("Subscriptions & bills", Modifier.padding(vertical = 12.dp).asHeading(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        ScrollableTabRow(selectedTabIndex = section, edgePadding = 0.dp) {
+            listOf("Overview", "Review", "Mailing lists", "Settings").forEachIndexed { index, label ->
+                Tab(section == index, { section = index }, text = { Text(label) })
             }
         }
-        if (items != null) {
-            item {
-                val totals = MoneyHub.totals(items)
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        if (totals.byCurrency.isEmpty()) Text("No total yet. A total needs a price and how often it is charged.")
-                        totals.byCurrency.forEach {
-                            Text("${MoneyText.format(it.monthly, it.currency)} a month · ${MoneyText.format(it.yearly, it.currency)} a year", fontWeight = FontWeight.Bold)
-                            if (it.unchecked > 0) Text("Includes items you have not checked: ${it.unchecked}", style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (totals.unknown > 0) Text("Not counted, price or cycle unknown: ${totals.unknown}", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-            val tips = MoneyHub.suggestions(items, today, idle)
-            if (tips.isNotEmpty()) item { Text("Good to know", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium) }
-            items(tips.take(10)) { tip ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(tip.title, fontWeight = FontWeight.SemiBold)
-                        Text(tip.evidence, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-            if (items.isEmpty()) item { Text("Nothing found yet. Connect email in Vigil, or add one yourself.") }
-            items(items, key = { it.key }) { item ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(raw(item.name), fontWeight = FontWeight.Bold)
-                        Text((item.price?.let { MoneyText.format(it, item.currency) } ?: "price unknown") + " · " + item.cycle.label)
-                        if (item.priceSource.isNotEmpty()) Text("Price from: ${item.priceSource}", style = MaterialTheme.typography.bodySmall)
-                        if (item.cycleSource.isNotEmpty()) Text("Cycle from: ${item.cycleSource}", style = MaterialTheme.typography.bodySmall)
-                        item.rows.filter { it.source == "Connected email" }.distinctBy { it.sender to it.mailbox }.forEach { notice ->
-                            Text(raw("From: " + notice.sender.ifBlank { "Sender unavailable" }), style = MaterialTheme.typography.bodySmall)
-                            Text(raw("Received in: " + notice.mailbox.ifBlank { "Mailbox unavailable" }), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        }
-                        val next = item.next
-                        if (next == null) Text("Next date: unknown")
-                        else {
-                            Text(next.kind.label + " " + next.date + if (next.estimated) " (estimated)" else "")
-                            Text("Date from: ${next.source}", style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (item.statusNote.isNotEmpty()) Text(item.statusNote)
-                        if (item.status == Status.NOT_CONFIRMED) Text("Not confirmed", color = MaterialTheme.colorScheme.error)
-                        if (item.status == Status.CANCELLED) Text("Cancelled", fontWeight = FontWeight.SemiBold)
-                        item.rows.lastOrNull { it.quote.isNotEmpty() }?.let { Text(raw("“${it.quote}”"), style = MaterialTheme.typography.bodySmall) }
-                        FlowRow {
-                            if (item.status != Status.CANCELLED) TextButton({ cancelling = item }) { Text("Cancel it") }
-                            TextButton({ editing = item }) { Text(if (item.checked) "Edit" else "Check") }
-                            if (item.status == Status.IGNORED) TextButton({ work { Money.mark(app, item.key) { it.copy(ignored = false) } } }) { Text("Show again") }
-                            else TextButton({ work { Money.mark(app, item.key) { it.copy(ignored = true) } } }) { Text("Hide") }
-                            TextButton({ forgetting = item }) { Text("Remove") }
-                        }
-                    }
-                }
-            }
-        }
-        if (state.lists.isNotEmpty()) {
-            item {
-                Text("Mailing lists", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
-                Text("Newsletters and promotions, not paid subscriptions. Mail that failed the scam check is left out.", style = MaterialTheme.typography.bodySmall)
-            }
-            state.lists.groupBy { it.inbox }.forEach { (account, lists) ->
+        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+        if (state.scanNote.isNotEmpty()) Text("Could not read: ${state.scanNote}", color = MaterialTheme.colorScheme.error)
+        key(section) {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(vertical = 16.dp)) {
                 item {
-                    Text(raw("$account · ${lists.size}"), Modifier.asHeading(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (section == 3) {
+                            Row(Modifier.fillMaxWidth().toggleRow(detect) { on ->
+                                Subscriptions.enable(app, on); detect = on; MoneyWorker.sync(app); if (on) MoneyWorker.scanNow(app)
+                            }, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Find them automatically", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                Switch(checked = detect, onCheckedChange = null)
+                            }
+                            Text("Reads your connected email, texts where allowed, payment notifications and Google Play's subscription page when you open it. It stays on this phone. ShieldLark never pays or moves money.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (section != 2) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button({ addNew = true }) { Text("Add manually") }
+                            OutlinedButton({ if (!openSubscriptionRoute(ctx, CancelRoutes.PLAY, false)) error = "No browser opened. Open Google Play and choose Subscriptions." }) { Text("Google Play subscriptions") }
+                        }
+                    }
                 }
-                items(lists, key = { "list:" + it.listKey }) { list ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(raw(list.name), fontWeight = FontWeight.SemiBold)
-                            Text(raw("From: ${list.address}"), style = MaterialTheme.typography.bodyMedium)
-                            Text(raw("Received in: ${list.inbox}"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                            val still = Unsubscriber.ignored(list)
-                            if (list.done.isNotEmpty()) Text(if (still) "Request sent on ${list.done}, and it still sends. Mark its mail as spam." else "Request sent on ${list.done}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-                            else if (list.asked.isNotEmpty()) Text("Opened on ${list.asked}. Did you finish it there?", style = MaterialTheme.typography.bodySmall)
-                            told[list.listKey]?.let { Text(raw(it), Modifier.announced(), style = MaterialTheme.typography.bodyMedium) }
-                            FlowRow {
-                                // The person's tap is the go-ahead: Vigil does it here, and opens a page only when the sender leaves no other way.
-                                if (list.done.isEmpty() || still) Button({
-                                    leaving = list.listKey
-                                    scope.launch {
-                                        val r = runCatching { Unsubscriber.run(app, list) }.getOrDefault(Unsubscriber.Result.None)
-                                        if (r is Unsubscriber.Result.Review) sending = list to r.letter
-                                        else told = told + (list.listKey to if (r is Unsubscriber.Result.Finish && !open(ctx, r.uri, r.email)) tr("No app on this phone could open that.") else Unsubscriber.say(list, r))
-                                        leaving = ""
+                if (items != null && section < 2) {
+                    val review = items.filter { it.status != Status.CANCELLED && it.status != Status.IGNORED &&
+                        (!it.checked || it.next == null || it.next.estimated || it.price == null) }
+                    if (section == 0) {
+                        if (review.isNotEmpty()) item { TextButton({ section = 1 }) { Text("Review items") } }
+                        item {
+                            val totals = MoneyHub.totals(items)
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp)) {
+                                    if (totals.byCurrency.isEmpty()) Text("Add a price and billing cycle to see totals.")
+                                    totals.byCurrency.forEach {
+                                        Text("${MoneyText.format(it.monthly, it.currency)} a month · ${MoneyText.format(it.yearly, it.currency)} a year", fontWeight = FontWeight.Bold)
+                                        if (it.unchecked > 0) Text("Includes items you have not checked: ${it.unchecked}", style = MaterialTheme.typography.bodySmall)
                                     }
-                                }, enabled = leaving.isEmpty()) { Text(if (leaving == list.listKey) "Unsubscribing..." else "Unsubscribe") }
-                                if (list.done.isEmpty() && list.asked.isNotEmpty()) TextButton({ work { Money.update(app) { s -> s.copy(lists = s.lists.map { if (it.listKey == list.listKey) it.copy(done = today.toString(), asked = "") else it }) } } }) { Text("Yes, I finished") }
+                                    if (totals.unknown > 0) Text("Not counted, price or cycle unknown: ${totals.unknown}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                        val tips = MoneyHub.suggestions(items, today, idle)
+                        if (tips.isNotEmpty()) item { Text("Good to know", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium) }
+                        items(tips.take(2)) { tip ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(tip.title, fontWeight = FontWeight.SemiBold)
+                                    Text(tip.evidence, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                        if (tips.size > 2) item { TextButton({ section = 1 }) { Text("More insights") } }
+                        if (items.isEmpty()) item { Text("Connect email or add a subscription.") }
+                    } else {
+                        val more = MoneyHub.suggestions(items, today, idle).drop(2)
+                        items(more) { tip ->
+                            Text(tip.title, fontWeight = FontWeight.SemiBold)
+                            Text(tip.evidence, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (review.isEmpty() && more.isEmpty()) item { Text("Nothing to review.") }
+                    }
+                    items(if (section == 0) items else review, key = { it.key }) { item ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(raw(item.name), fontWeight = FontWeight.Bold)
+                                Text((item.price?.let { MoneyText.format(it, item.currency) } ?: "price unknown") + " · " + item.cycle.label)
+                                val next = item.next
+                                if (next != null) {
+                                    Text(next.kind.label + " " + next.date + if (next.estimated) " (estimated)" else "")
+                                }
+                                if (item.statusNote.isNotEmpty()) Text(item.statusNote)
+                                if (item.status == Status.NOT_CONFIRMED) Text("Not confirmed", color = MaterialTheme.colorScheme.error)
+                                if (item.status == Status.CANCELLED) Text("Cancelled", fontWeight = FontWeight.SemiBold)
+                                var expanded by remember(item.key) { mutableStateOf(false) }
+                                FlowRow {
+                                    TextButton({ editing = item }) { Text(if (next == null && item.status != Status.CANCELLED) "Add date" else if (item.checked) "Edit" else "Check") }
+                                    if (item.status != Status.CANCELLED) TextButton({ cancelling = item }) { Text("Manage cancellation") }
+                                    TextButton({ expanded = !expanded }, Modifier.expands(expanded)) {
+                                        Text(if (expanded) "Hide details" else "Details")
+                                    }
+                                }
+                                if (expanded) {
+                                    if (next != null) Text("Date from: ${next.source}", style = MaterialTheme.typography.bodySmall)
+                                    if (item.priceSource.isNotEmpty()) Text("Price from: ${item.priceSource}", style = MaterialTheme.typography.bodySmall)
+                                    if (item.cycleSource.isNotEmpty()) Text("Cycle from: ${item.cycleSource}", style = MaterialTheme.typography.bodySmall)
+                                    item.rows.filter { it.source == "Connected email" }.distinctBy { it.sender to it.mailbox }.forEach { notice ->
+                                        Text(raw("From: " + notice.sender.ifBlank { "Sender unavailable" }), style = MaterialTheme.typography.bodySmall)
+                                        Text(raw("Received in: " + notice.mailbox.ifBlank { "Mailbox unavailable" }), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                    item.rows.lastOrNull { it.quote.isNotEmpty() }?.let { Text(raw("“${it.quote}”"), style = MaterialTheme.typography.bodySmall) }
+                                    FlowRow {
+                                        if (item.status == Status.IGNORED) TextButton({ work { Money.mark(app, item.key) { it.copy(ignored = false) } } }) { Text("Show again") }
+                                        else TextButton({ work { Money.mark(app, item.key) { it.copy(ignored = true) } } }) { Text("Hide") }
+                                        TextButton({ forgetting = item }) { Text("Remove") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (section == 2 && state.lists.isEmpty()) item { Text("No mailing lists found.") }
+                if (section == 2 && state.lists.isNotEmpty()) {
+                    item {
+                        Text("Mailing lists", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
+                        Text("Newsletters and promotions, not paid subscriptions. Mail that failed the scam check is left out.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    state.lists.groupBy { it.inbox }.forEach { (account, lists) ->
+                        item {
+                            Text(raw("$account · ${lists.size}"), Modifier.asHeading(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                        items(lists, key = { "list:" + it.listKey }) { list ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(raw(list.name), fontWeight = FontWeight.SemiBold)
+                                    Text(raw("From: ${list.address}"), style = MaterialTheme.typography.bodyMedium)
+                                    Text(raw("Received in: ${list.inbox}"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                    val still = Unsubscriber.ignored(list)
+                                    val lastRequest = maxOf(list.done, list.userFinished)
+                                    val opened = list.asked.isNotBlank() && list.asked >= lastRequest
+                                    val page = Unsubscriber.web(list)
+                                    val draft = Unsubscriber.draft(list)
+                                    val idleMail = leaving.isEmpty()
+                                    val notice = told[list.listKey]
+                                    if (notice != null) Text(raw(notice), Modifier.announced(), style = MaterialTheme.typography.bodyMedium)
+                                    else if (opened) Text("Finish with the sender, then confirm here.")
+                                    else if (still) Text("Mail is still arriving. Try another option.")
+                                    else if (lastRequest.isNotEmpty()) {
+                                        Text(raw(tr(if (list.userFinished > list.done) "You reported completion" else "Request sent") + " · " + lastRequest))
+                                    }
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        if (lastRequest.isEmpty() || still) Button({ unsubscribe(list) }, enabled = idleMail) {
+                                            Text(if (leaving == list.listKey) "Unsubscribing..." else "Unsubscribe")
+                                        }
+                                        if (opened) TextButton({
+                                            work {
+                                                Money.update(app) { state ->
+                                                    state.copy(lists = state.lists.map {
+                                                        if (it.listKey == list.listKey && it.asked == list.asked)
+                                                            it.copy(userFinished = today.toString(), asked = "") else it
+                                                    })
+                                                }
+                                            }
+                                            told = told - list.listKey
+                                        }, enabled = idleMail) { Text("I finished with the sender") }
+                                    }
+                                    if (list.listKey !in unsafeLists && (opened || notice != null || lastRequest.isNotBlank())) {
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            if (page != null) TextButton({ unsubscribe(list, manual = page) }, enabled = idleMail) {
+                                                Text("Open unsubscribe page")
+                                            }
+                                            if (draft != null) TextButton({ unsubscribe(list, manual = draft) }, enabled = idleMail) {
+                                                Text("Open email draft")
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -218,33 +307,52 @@ fun MoneyScreen(onBack: () -> Unit = {}) {
     sending?.let { (list, letter) ->
         AlertDialog(onDismissRequest = { sending = null }, title = { Text("Send this email?") }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("This sender only takes an email to stop its mail. The sender wrote the text below. Send it only if it asks for nothing but to unsubscribe.")
+                Text("Review this email from the sender. Send only an unsubscribe request.")
                 Text(raw(Unsubscriber.shown(letter)), style = MaterialTheme.typography.bodyMedium)
             }
         }, confirmButton = {
             TextButton({
-                sending = null; leaving = list.listKey
-                scope.launch {
-                    val r = runCatching { Unsubscriber.run(app, list, letter) }.getOrDefault(Unsubscriber.Result.None)
-                    if (r is Unsubscriber.Result.Review) sending = list to r.letter   // it changed since it was shown: ask again
-                    else told = told + (list.listKey to if (r is Unsubscriber.Result.Finish && !open(ctx, r.uri, r.email)) tr("No app on this phone could open that.") else Unsubscriber.say(list, r))
-                    leaving = ""
-                }
+                sending = null
+                unsubscribe(list, approved = letter)
             }) { Text("Send") }
         }, dismissButton = { TextButton({ sending = null }) { Text("Do not send") } })
     }
 
     cancelling?.let { item ->
-        fun asked() = work { Money.mark(app, item.key) { it.copy(cancelAsked = today.toString(), sawConfirmation = "") } }
+        val routes = remember(item) { CancelRoutes.forItem(item) }
+        var byEmail by remember(item.key) { mutableStateOf(false) }
+        var recipient by remember(item.key) { mutableStateOf(routes.firstOrNull { it.email }?.recipient.orEmpty()) }
+        var message by remember(item.key) { mutableStateOf("") }
+        fun launch(uri: String, email: Boolean) {
+            if (!openSubscriptionRoute(ctx, uri, email)) {
+                message = if (email) "No email app opened. Try the billing provider instead."
+                    else "No browser opened. Use the provider’s app or choose another option."
+                return
+            }
+            message = if (email) "Draft opened. Review and send it, then wait for confirmation."
+                else "Finish with your billing provider. Check for a confirmation."
+            work { Money.mark(app, item.key) { it.copy(cancelAsked = today.toString()) } }
+        }
         AlertDialog(onDismissRequest = { cancelling = null }, title = { Text(raw(item.name)) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Pick a way. You do the last step yourself. It stays \"not confirmed\" until a confirmation arrives or you say you saw one.")
-                CancelRoutes.forItem(item).forEach { route ->
-                    OutlinedButton({ if (open(ctx, route.uri, route.email)) asked() else error = "No app on this phone could open that." }) { Text(route.label) }
+                Text("Choose who bills you. Finish cancellation there.")
+                if (message.isNotEmpty()) Text(message, Modifier.announced(), fontWeight = FontWeight.SemiBold)
+                routes.filterNot { it.email }.forEach { route ->
+                    OutlinedButton({ launch(route.uri, false) }, Modifier.fillMaxWidth()) { Text(route.label) }
+                }
+                TextButton({ byEmail = !byEmail }) { Text("Request by email") }
+                if (byEmail) {
+                    OutlinedTextField(recipient, { recipient = it.take(254) }, label = { Text("Provider email") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("Check the address against your bill. A draft still needs to be sent.", style = MaterialTheme.typography.bodySmall)
+                    Button({ launch(CancelRoutes.draft(item.name, recipient.trim()), true) },
+                        enabled = CancelRoutes.validRecipient(recipient.trim())) { Text("Open email draft") }
                 }
                 if (MoneyAgent.ready(app)) {
-                    Button({ asked(); MoneyAgent.start(app, CancelRoutes.task(item.name)); cancelling = null }) { Text("Let the assistant take me there") }
-                    Text(raw(CancelRoutes.task(item.name)), style = MaterialTheme.typography.bodySmall)
+                    TextButton({
+                        MoneyAgent.start(app, CancelRoutes.task(item.name))
+                        message = "Check the assistant notification. You make the final choice."
+                    }) { Text("Let the assistant take me there") }
                 }
                 TextButton({ work { Money.mark(app, item.key) { it.copy(sawConfirmation = today.toString()) } }; cancelling = null }) { Text("I saw the cancellation confirmation") }
             }
@@ -252,7 +360,7 @@ fun MoneyScreen(onBack: () -> Unit = {}) {
     }
     forgetting?.let { item ->
         AlertDialog(onDismissRequest = { forgetting = null }, title = { Text("Remove this record?") },
-            text = { Text("This removes it from Vigil only. It does not cancel anything.") },
+            text = { Text("This removes it from ShieldLark only. It does not cancel anything.") },
             confirmButton = { TextButton({ work { Money.forget(app, item) }; forgetting = null }) { Text("Remove") } },
             dismissButton = { TextButton({ forgetting = null }) { Text("Keep") } })
     }

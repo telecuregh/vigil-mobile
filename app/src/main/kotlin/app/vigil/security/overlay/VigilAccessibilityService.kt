@@ -41,7 +41,7 @@ class VigilAccessibilityService : AccessibilityService() {
         runCatching { app.vigil.security.guardian.CallWatch.start(this) { instance?.let { app.vigil.security.guardian.BankPause.front(it) } } }
         runCatching { app.vigil.security.guardian.Guardian.checkSoon(this) }
     }
-    override fun onDestroy() { main.removeCallbacks(screenCheck); main.removeCallbacks(lockCheck); runCatching { app.vigil.security.agent.ControlDriver.onServiceGone(this) }; runCatching { app.vigil.security.guardian.CallWatch.stop(this) }; instance = null; connected.value = false; super.onDestroy() }
+    override fun onDestroy() { main.removeCallbacks(switchCheck); app.vigil.security.identity.PrivacySwitches.clear(); main.removeCallbacks(screenCheck); main.removeCallbacks(lockCheck); runCatching { app.vigil.security.agent.ControlDriver.onServiceGone(this) }; runCatching { app.vigil.security.guardian.CallWatch.stop(this) }; instance = null; connected.value = false; super.onDestroy() }
     /** The system unbinds when the person turns Vigil's accessibility service off: tell the parent if controls are on. */
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         runCatching { app.vigil.security.parental.ParentalPin.onAccessibilityDisabled() }
@@ -62,7 +62,13 @@ class VigilAccessibilityService : AccessibilityService() {
         app.vigil.security.core.CrashReporter.guard("Accessibility.event") { handle(event) }
     }
 
+    private val switchCheck = Runnable {
+        background("privacy controls") { app.vigil.security.identity.PrivacySwitches.inspect(this) }
+    }
     private fun handle(event: AccessibilityEvent) {
+        if (app.vigil.security.edition.Edition.FULL && app.vigil.security.identity.PrivacySwitches.active(event.packageName?.toString().orEmpty()) &&
+            !main.hasCallbacks(switchCheck)) main.postDelayed(switchCheck,350)
+
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             val pkg = event.packageName?.toString() ?: return
             if (pkg != packageName && ScreenWatch.watched(pkg)) queueScreenCheck()
@@ -209,7 +215,7 @@ class VigilAccessibilityService : AccessibilityService() {
         EventLog.add(EventKind.OVERLAY, Severity.CRITICAL, "Overlay detected over ${appLabel(fg)}",
             "$who drew a window over ${pct}% of ${appLabel(fg)} using \"draw over other apps\". ${if (suspects.any { it.typing }) "It also took the keyboard. " else ""}This is how screen-overlay malware captures PINs and passwords.", pkgs.first(), 1f, pkgs)
         val home = Prefs.overlayGuard && runCatching { performGlobalAction(GLOBAL_ACTION_HOME) }.getOrDefault(false)
-        val action = if (home) "Vigil requested the home screen." else "Leave this screen before entering sensitive information."
+        val action = if (home) "ShieldLark requested the home screen." else "Leave this screen before entering sensitive information."
         Notifier.alert(this, "Overlay detected", "$who drew a window over ${appLabel(fg)}. $action Review it in the Privacy dashboard.", Severity.CRITICAL, route = "privacy")
     }
 

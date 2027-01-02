@@ -46,20 +46,28 @@ fun RiskCardView(c: CaseFile, showActionScore: Boolean = true) {
             Icon(icon, contentDescription = null, tint = tone, modifier = Modifier.size(32.dp))
             Text(word, Modifier.weight(1f).asHeading().announced(k.decision >= Decision.VERIFY), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = tone)
         }
-        if (showActionScore) {
-            val said = tr("Risk") + " ${k.score} " + tr("of 100")
+        if (k.decision == Decision.ALLOW) Text("This does not guarantee safety.", style = MaterialTheme.typography.bodySmall)
+        else {
+            Part(c.basis?.let { tr(it.label) } ?: "Main reason", k.saw)
+        }
+        Part("Safe next step", k.next, strong = true)
+        var details by remember(c) { mutableStateOf(false) }
+        if (showActionScore || k.decision != Decision.ALLOW) TextButton({ details = !details }) {
+            Text(if (details) "Hide assessment" else "How ShieldLark assessed this")
+        }
+        if (details && showActionScore) {
+            Text("A higher score calls for more caution.", style = MaterialTheme.typography.bodySmall)
+            val said = tr("Risk score") + " ${k.score} " + tr("of 100")
             Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = said }) {
                 Text(raw(said), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 LinearProgressIndicator({ k.score / 100f }, Modifier.fillMaxWidth().padding(top = 6.dp).height(8.dp), color = tone, trackColor = MaterialTheme.colorScheme.outlineVariant, drawStopIndicator = {})
             }
         }
-        if (k.decision == Decision.ALLOW) Text("That is not proof that it is safe.", style = MaterialTheme.typography.bodySmall)
-        else {
-            Part("What Vigil saw", k.saw)
+        if (details && k.decision != Decision.ALLOW) {
+            c.basis?.takeIf { it.guidance != k.next }?.let { Part("What this means", tr(it.guidance)) }
             if (k.why.isNotBlank()) Part("Why it is risky", k.why)
-            Part("What they want", k.wants)
+            if (k.wants.isNotBlank()) Part("Possible request", k.wants)
         }
-        Part("Safe next step", k.next, strong = true)
     }
 }
 

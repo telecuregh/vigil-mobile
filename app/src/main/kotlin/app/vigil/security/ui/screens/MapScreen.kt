@@ -135,7 +135,7 @@ fun MapScreen() {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FilterChip(satellite, { satellite = true; mapView.setTileSource(MapSetup.SATELLITE); mapView.invalidate() }, { Text("Satellite") })
                 FilterChip(!satellite, { satellite = false; mapView.setTileSource(TileSourceFactory.MAPNIK); mapView.invalidate() }, { Text("Street") })
-                OutlinedButton({ lastKnownPoint(ctx)?.let { pin(it, "You are here") } ?: run { note = "Vigil does not have your location yet." } }) { Text("Where I am") }
+                OutlinedButton({ lastKnownPoint(ctx)?.let { pin(it, "You are here") } ?: run { note = "ShieldLark does not have your location yet." } }) { Text("Where I am") }
             }
             saving?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) }
             note?.let { Text(it, modifier = Modifier.announced(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

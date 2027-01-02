@@ -58,7 +58,7 @@ class SafetyAndParserTest {
         assertNotNull(AgentSafety.refusal(AgentStep.Tap(1), screen(n(1, "Continue"), pkg = "com.chase.sig.android", app = "Chase")))
         assertNotNull(AgentSafety.refusal(AgentStep.Back, screen(sensitive = true)))
         assertNotNull(AgentSafety.refusal(AgentStep.Tap(1), screen(n(1, "Turn off"), n(2, "Device admin apps", false), pkg = "com.android.settings", app = "Settings")))
-        assertNotNull(AgentSafety.refusal(AgentStep.Tap(1), screen(n(1, "OK"), pkg = "app.vigil.security", app = "Vigil")))
+        assertNotNull(AgentSafety.refusal(AgentStep.Tap(1), screen(n(1, "OK"), pkg = "app.vigil.security", app = "ShieldLark")))
         assertNotNull(AgentSafety.refusal(AgentStep.Tap(9), plain))
     }
 

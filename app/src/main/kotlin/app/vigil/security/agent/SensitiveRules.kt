@@ -90,14 +90,14 @@ object SensitiveRules {
         if (s.pkg in SETTINGS_LIKE) {
             if (heads.any { SECURITY_HEADING.containsMatchIn(it) }) return Why.SECURITY_PAGE
             // Vigil's own app-info, permission or uninstall page: stopping it there would turn its protections off.
-            if (s.nodes.any { it.label.trim().equals("vigil", ignoreCase = true) }) return Why.SECURITY_PAGE
+            if (s.nodes.any { it.label.trim().let { label -> label.equals("ShieldLark", true) || label.equals("Vigil", true) } }) return Why.SECURITY_PAGE
         }
         return null
     }
 
     fun message(why: Why) = when (why) {
-        Why.MONEY_OR_SECRET_APP -> "This is a banking, payment or password screen. Vigil does not read it or act there."
-        Why.SECRET_FIELD -> "This screen asks for a password, code or card number. Vigil does not read it or act there."
+        Why.MONEY_OR_SECRET_APP -> "This is a banking, payment or password screen. ShieldLark does not read it or act there."
+        Why.SECRET_FIELD -> "This screen asks for a password, code or card number. ShieldLark does not read it or act there."
         Why.SECURITY_PAGE -> "This page guards your phone's security. Only you can change it."
     }
 

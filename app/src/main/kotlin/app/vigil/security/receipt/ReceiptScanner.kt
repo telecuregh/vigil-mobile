@@ -59,6 +59,12 @@ object ReceiptScanner {
 
     // ── Public scanning APIs ────────────────────────────────────────────────
 
+    /** Manual paste. Only the transient result contains extracted fields. */
+    fun scanTextResult(text: String): Result<ReceiptVerifier.ReceiptVerdict> = runCatching {
+        require(text.isNotBlank() && text.length <= 12_000) { "Enter payment text up to 12,000 characters." }
+        ReceiptVerifier.verifyText(text).also { record(it, "text") }
+    }
+
     /**
      * Scan a receipt image from a share intent or manual selection.
      * Returns the verdict synchronously (call from a background thread).
@@ -148,7 +154,7 @@ object ReceiptScanner {
                 }
 
                 val title = when (verdict.authenticity) {
-                    ReceiptVerifier.Authenticity.FORGED -> "Forged receipt detected"
+                    ReceiptVerifier.Authenticity.FORGED -> "Strong signs of receipt tampering"
                     ReceiptVerifier.Authenticity.LIKELY_FORGED -> "Receipt may be forged"
                     ReceiptVerifier.Authenticity.SUSPICIOUS -> "Suspicious receipt"
                     else -> "Receipt scanned"
@@ -185,8 +191,7 @@ object ReceiptScanner {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Long>?) = size > 100
     }
     private val EMAIL_ADDR = Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}""")
-    private val PAY_WORDS = Regex("""(?i)\b(receipt|payment|paid|transfer(?:red)?|deposit(?:ed)?|remittance|invoice|refund|zelle|venmo|cash ?app|paypal|wire|ach|confirmation)\b""")
-    private val AMOUNT_RX = Regex("""[\$€£]\s?(\d[\d,]*(?:\.\d{1,2})?)""")
+    private val PAY_WORDS = Regex("""(?i)\b(receipt|payment|paid|transfer(?:red)?|deposit(?:ed)?|remittance|invoice|refund|received|credited|sent|overpaid|mistake|momo|wallet|mobile money|m[- ]?pesa|reversal|zelle|venmo|cash ?app|paypal|wire|ach|confirmation)\b""")
     private val PHONE_RX = Regex("""(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}""")
     private val CALL_RX = Regex("""(?i)\b(call|contact|dial|text)\b.{0,40}(support|us|number|immediately|now|to (?:cancel|dispute|refund))""")
     private val URGENT_RX = Regex("""(?i)(did(?:n't| not) (?:authorize|make|order)|unauthori[sz]ed|charged|will be charged|auto-?renew|cancel (?:within|now|today)|suspicious (?:charge|activity)|dispute)""")
@@ -195,29 +200,41 @@ object ReceiptScanner {
     private val LINK_RX = Regex("""(?i)https?://\S+|\bwww\.\S+""")
     private val SENT_RX = Regex("""(?i)(i (?:have )?(?:sent|paid|transferred)|payment (?:sent|made|done)|see (?:the )?(?:screenshot|receipt|proof)|proof of payment)""")
 
+    /** Use exactly the same untruncated body, channel and conversation as MessageScreener.report. */
+    internal fun firstNotice(kind: String, appName: String, sender: String, text: String, scope: String): Boolean =
+        app.vigil.security.core.AlertDedup.firstMessage(if (kind == "Message") "$appName message" else kind,
+            sender, text, if (kind == "SMS") "" else scope)
+
     /**
      * Scans the text of an incoming SMS, chat message or email notification for fake-receipt and
      * fake-invoice scams (the "I paid you" proof, the "your $499 renewal went through, call us" email).
      * On-device only. Email attachments cannot be read from a notification, so the alert says so.
      */
-    fun scanMessageText(context: Context, text: String, sender: String, appName: String, kind: String) {
+    fun scanMessageText(context: Context, text: String, sender: String, appName: String, kind: String, scope: String = "") {
         if (!Prefs.receiptAutoScan || text.length < 20) return
         val ctx = context.applicationContext
         exec.execute {
             try {
-                val h = text.hashCode()
+                val h = listOf(scope, kind, appName, sender, text).hashCode()
                 synchronized(recentTexts) {
                     val last = recentTexts[h]
                     if (last != null && System.currentTimeMillis() - last < 600_000) return@execute
                     recentTexts[h] = System.currentTimeMillis()
                 }
-                val pay = PAY_WORDS.containsMatchIn(text)
-                val amounts = AMOUNT_RX.findAll(text).mapNotNull { it.groupValues[1].replace(",", "").toDoubleOrNull() }.toList()
-                val brandName = BRAND_RX.find(text)?.value
-                if (!pay || (amounts.isEmpty() && brandName == null)) return@execute
-
-                // ---- Investigate before alerting. Wording ("charged", "invoice", a brand name) is never enough. ----
-                // 1. Who sent it? A saved contact, or an email from the company's own domain, is not a fake receipt.
+                val sample = text.take(12_000)
+                // A saved name or a copied transaction ID does not validate a refund request.
+                val requests = ReceiptVerifier.paymentWarnings(sample, walletOnly = true)
+                if (requests.isNotEmpty()) {
+                    if (!firstNotice(kind, appName, sender, text, scope)) return@execute
+                    val title = "Check this payment request"
+                    val advice = requests.joinToString(" ") + " " + ReceiptVerifier.VERIFY_PAYMENT
+                    EventLog.add(EventKind.MESSAGE, Severity.HIGH, title, advice, sender, 0.8f, listOf("receipt", "payment_request"))
+                    Notifier.alert(ctx, title, advice, VigilApp.CH_ALERTS, Severity.HIGH, route = "receipt")
+                    return@execute
+                }
+                if (!PAY_WORDS.containsMatchIn(sample)) return@execute
+                val brandName = BRAND_RX.find(sample)?.value
+                if (brandName == null && ReceiptSignals.amountIn(sample) == null) return@execute
                 if (kind == "SMS" && runCatching { app.vigil.security.screening.NumberIntel.assess(ctx, sender).inContacts }.getOrDefault(false)) return@execute
                 val senderDom = EMAIL_ADDR.find(sender)?.value?.substringAfter('@')?.lowercase()
                     ?.let { app.vigil.security.ml.UrlFeaturizer.registeredDomain(it) }
@@ -231,19 +248,14 @@ object ReceiptScanner {
                 // Claims to be a brand, but every link goes somewhere that is not that brand or any well-known company.
                 if (brandName != null && v.urls.isNotEmpty() && v.urls.all { it.reputationTier == "UNKNOWN" && it.severity >= Severity.MEDIUM })
                     why += "Says it is from ${brandName.trim()} but its links go to ${v.urls.first().displayHost}"
-                // "I sent you the money, see the receipt": the receipt text itself does not match the real app's format.
-                if (SENT_RX.containsMatchIn(text) &&
-                    runCatching { ReceiptVerifier.verifyText(text).authenticity == ReceiptVerifier.Authenticity.FORGED }.getOrDefault(false))
-                    why += "The payment confirmation does not match the real ${brandName?.trim() ?: "payment app"} format"
-                if (why.isEmpty()) {
-                    EventLog.add(EventKind.MESSAGE, Severity.INFO, "Receipt/invoice checked: no proof of a scam", "Source: $appName ($kind)", sender, 0.05f, listOf("receipt", "clean"))
-                    return@execute
-                }
-                if (!app.vigil.security.core.AlertDedup.first(text)) return@execute
+                if (SENT_RX.containsMatchIn(sample) && ReceiptSignals.simulated(sample))
+                    why += "The text identifies a simulated or fabricated payment"
+                if (why.isEmpty()) return@execute
+                if (!firstNotice(kind, appName, sender, text, scope)) return@execute
                 val sev = if (why.size >= 2) Severity.CRITICAL else Severity.HIGH
                 val title = if (kind == "Email") "Possible fake invoice or receipt email" else "Possible fake receipt or payment scam"
                 val advice = (if (kind == "Email")
-                    "This email from $sender looks like a billing scam. Do not call the number or open links. Vigil cannot read email attachments automatically: share the attachment to Vigil to check it. "
+                    "This email from $sender looks like a billing scam. Do not call the number or open links. ShieldLark cannot read email attachments automatically: share the attachment to ShieldLark to check it. "
                 else
                     "This message from $sender looks like a fake receipt or payment scam. Do NOT send goods or money and do not call numbers in it. Check your bank or payment app directly. ") +
                     "Why: " + why.joinToString(", ") + "."
@@ -291,12 +303,12 @@ object ReceiptScanner {
             confidence = verdict.confidence,
             findingCount = verdict.findings.size,
             source = source,
-            topFinding = verdict.findings.maxByOrNull { it.severity }?.description ?: "",
-            recommendation = verdict.recommendation,
+            topFinding = verdict.findings.maxByOrNull { it.severity }?.layer.orEmpty(),
+            recommendation = ReceiptVerifier.VERIFY_PAYMENT,
             layers = verdict.verificationResult?.layers?.map { l ->
-                LayerSummary(l.name, l.evaluated, l.passed, l.confidence, (l.findings.firstOrNull() ?: l.note))
+                LayerSummary(l.name, l.evaluated, l.passed, l.confidence, "")
             } ?: emptyList(),
-            fields = verdict.fields,
+            fields = emptyMap(),
         )
         addToHistory(rec)
         updateStats(verdict)
@@ -304,7 +316,7 @@ object ReceiptScanner {
             runCatching {
                 EventLog.add(EventKind.MESSAGE,
                     when (verdict.authenticity) { ReceiptVerifier.Authenticity.FORGED -> Severity.CRITICAL; ReceiptVerifier.Authenticity.LIKELY_FORGED -> Severity.HIGH; ReceiptVerifier.Authenticity.SUSPICIOUS -> Severity.MEDIUM; else -> Severity.INFO },
-                    "Receipt checked: ${verdict.authenticity.name.lowercase().replace('_', ' ')}", verdict.findings.joinToString("\n") { it.description },
+                    "Receipt checked: ${verdict.authenticity.name.lowercase().replace('_', ' ')}", ReceiptVerifier.VERIFY_PAYMENT,
                     "", verdict.confidence, listOf("receipt"))
             }
         }

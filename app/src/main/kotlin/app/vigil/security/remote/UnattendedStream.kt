@@ -75,7 +75,7 @@ object UnattendedStream {
         // End the session so the other phone isn't left waiting, and leave a record the owner will see.
         Thread { runCatching { kotlinx.coroutines.runBlocking { RemoteHelp.stop(id) } } }.start()
         EventLog.add(EventKind.SECURITY, Severity.HIGH, "Blocked a remote connection to this phone", "$helper tried to connect without anyone here. $why", source = helper, tags = listOf("remote", "remote:blocked"))
-        Notifier.alert(app, "Vigil blocked a connection from $helper", why, Severity.HIGH, route = "remotehelp")
+        Notifier.alert(app, "ShieldLark blocked a connection from $helper", why, Severity.HIGH, route = "remotehelp")
     }
 
     /**
@@ -90,7 +90,7 @@ object UnattendedStream {
         if (!supported()) {
             // Can't stream: end the session so the other phone isn't left waiting.
             Thread { runCatching { kotlinx.coroutines.runBlocking { RemoteHelp.stop(id) } } }.start()
-            Notifier.alert(app, "$helper tried to connect", "Unattended access needs Android 11+ and \"Vigil Remote Help\" switched on in Accessibility.", Severity.MEDIUM, route = "remotehelp")
+            Notifier.alert(app, "$helper tried to connect", "Unattended access needs Android 11+ and \"ShieldLark Remote Help\" switched on in Accessibility.", Severity.MEDIUM, route = "remotehelp")
             return
         }
         sessionId = id; stopFlag.set(false); active.value = true
@@ -200,10 +200,10 @@ object UnattendedStream {
                 Notifier.alert(app, "Remote access ended", "No one is connected to this phone now.", Severity.LOW, route = "remotehelp", id = NoticeIds.REMOTE_ENDED)
             } else {
                 // Vigil cut the connection itself. Say so, and why, where the owner will read it.
-                EventLog.add(EventKind.SECURITY, Severity.MEDIUM, "Vigil ended the connection from $helper",
+                EventLog.add(EventKind.SECURITY, Severity.MEDIUM, "ShieldLark ended the connection from $helper",
                     "$why No one is connected to this phone now. If you did not remove the notice or change the notification settings yourself, open Remote help and switch unattended access off for $helper.",
                     source = helper, tags = listOf("remote", "remote:ended", "remote:notice"))
-                Notifier.alert(app, "Vigil ended the connection from $helper", why, Severity.MEDIUM, route = "remotehelp", id = NoticeIds.REMOTE_ENDED)
+                Notifier.alert(app, "ShieldLark ended the connection from $helper", why, Severity.MEDIUM, route = "remotehelp", id = NoticeIds.REMOTE_ENDED)
             }
         }
     }

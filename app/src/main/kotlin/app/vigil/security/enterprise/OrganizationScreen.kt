@@ -91,10 +91,10 @@ fun OrganizationScreen() {
 
         if (!enrolled) {
             SectionCard("Join with an enrollment code") {
-                Text("Your administrator gives you a console address and a one-time code. Enrolling lets them see protection status and event counts (never message content), push policy, locate or message this phone, and lock or erase the Vigil vault. If you activate device admin, they can also lock or erase the whole phone.", style = MaterialTheme.typography.bodySmall)
+                Text("Your administrator gives you a console address and a one-time code. Enrolling lets them see protection status and event counts (never message content), push policy, locate or message this phone, and lock or erase the ShieldLark vault. If you activate device admin, they can also lock or erase the whole phone.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(url, { url = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Console URL (https://…)") }, singleLine = true, shape = RoundedCornerShape(14.dp), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                 if (!app.vigil.security.core.ServerTrust.isOfficial(url)) {
-                    Text("This is not Vigil's own console (${app.vigil.security.core.ServerTrust.host(url).ifBlank { "no address" }}). Enroll only if your employer or administrator gave you this address: whoever runs it can see this phone's status and location and send it commands.",
+                    Text("This is not ShieldLark's own console (${app.vigil.security.core.ServerTrust.host(url).ifBlank { "no address" }}). Enroll only if your employer or administrator gave you this address: whoever runs it can see this phone's status and location and send it commands.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     Row(modifier = Modifier.toggleRow(trustOther, role = Role.Checkbox) { trustOther = it }, verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = trustOther, onCheckedChange = null, modifier = Modifier.padding(14.dp))
@@ -126,13 +126,13 @@ fun OrganizationScreen() {
             }
         } else {
             if (control == Enrollment.UNCONFIRMED) SectionCard("Does an organization manage this phone?") {
-                Text("This phone was registered as \"${Prefs.orgName.ifBlank { "unnamed" }}\" before Vigil kept a record of who may control it. Until you answer, nobody can lock, erase, locate or message it from the console.", style = MaterialTheme.typography.bodySmall)
+                Text("This phone was registered as \"${Prefs.orgName.ifBlank { "unnamed" }}\" before ShieldLark kept a record of who may control it. Until you answer, nobody can lock, erase, locate or message it from the console.", style = MaterialTheme.typography.bodySmall)
                 Text("Say yes only if your work or school gave you an enrollment code and you typed it here.", style = MaterialTheme.typography.bodySmall)
                 Button({ FleetCommandVerifier.setEnrollment(ctx, Enrollment.ORGANIZATION); msg = "Confirmed. Your administrator can manage this phone." }, shape = RoundedCornerShape(14.dp)) { Text("Yes, my organization manages it") }
                 OutlinedButton({ FleetCommandVerifier.setEnrollment(ctx, Enrollment.PERSONAL); msg = "This is a personal phone. Nobody can control it from the console." }, shape = RoundedCornerShape(14.dp)) { Text("No, it is my own phone") }
             }
             if (control == Enrollment.PERSONAL) SectionCard("This is a personal phone") {
-                Text("It is registered with Vigil for your plan only. Nobody can lock, erase, locate, ring or message it from the console. This phone itself refuses such commands.", style = MaterialTheme.typography.bodySmall)
+                Text("It is registered with ShieldLark for your plan only. Nobody can lock, erase, locate, ring or message it from the console. This phone itself refuses such commands.", style = MaterialTheme.typography.bodySmall)
             }
             SectionCard(Prefs.orgName.ifBlank { "Enrolled" }) {
                 Text("Console: ${EnterpriseClient.baseUrl()}", style = MaterialTheme.typography.bodySmall)
@@ -150,7 +150,7 @@ fun OrganizationScreen() {
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button({ EnterpriseClient.syncNow(ctx); msg = "Sync queued — it runs as soon as you are online" }, shape = RoundedCornerShape(14.dp)) { Text("Sync now") }
-                    OutlinedButton({ lock.run("disconnect this phone from Vigil's server") { confirmLeave = true } }, enabled = !busy, shape = RoundedCornerShape(14.dp)) { Text("Leave") }
+                    OutlinedButton({ lock.run("disconnect this phone from ShieldLark's server") { confirmLeave = true } }, enabled = !busy, shape = RoundedCornerShape(14.dp)) { Text("Leave") }
                 }
             }
             SectionCard("Policy from your administrator") {
@@ -160,7 +160,7 @@ fun OrganizationScreen() {
                 Bullet(if (policy.allowUserDisable) "You may turn forced protections off" else "Forced protections are locked")
                 Bullet("Telemetry every ${policy.telemetryIntervalMin} min")
                 Bullet(if (policy.shareIndicators) "Hashed sender / host indicators of high-risk events are shared" else "No indicators are shared")
-                if (policy.minVersionCode > BuildConfig.VERSION_CODE) Bullet("Requires a newer Vigil (version code ${policy.minVersionCode}, installed ${BuildConfig.VERSION_CODE})", MaterialTheme.colorScheme.error)
+                if (policy.minVersionCode > BuildConfig.VERSION_CODE) Bullet("Requires a newer ShieldLark (version code ${policy.minVersionCode}, installed ${BuildConfig.VERSION_CODE})", MaterialTheme.colorScheme.error)
             }
             SectionCard("What your administrator sees") {
                 val accessibility = remember(tick) { runCatching { OverlayGuard.isAccessibilityEnabled(ctx) }.getOrDefault(false) }

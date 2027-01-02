@@ -52,7 +52,7 @@ class VigilVpnService : VpnService() {
 
     companion object {
         /** The profile EnterpriseClient.getVigilVpn() saves: the only one that runs through Vigil's own VPN server. */
-        private const val VIGIL_PROFILE = "Vigil VPN"
+        private const val VIGIL_PROFILE = "ShieldLark VPN"
         private const val CHANNEL_ID = "vigil_vpn"
         private const val NOTIF_ID = app.vigil.security.core.NoticeIds.VPN
         private const val ACTION_DISCONNECT = "app.vigil.security.vpn.DISCONNECT"
@@ -134,7 +134,7 @@ class VigilVpnService : VpnService() {
         promoteToForeground(if (intent?.action == ACTION_DISCONNECT) "Disconnecting..." else "Connecting...")
         if (intent?.action == ACTION_DISCONNECT) {
             // From an older notice, made before a parent switched controls on: the screen asks for the PIN instead.
-            if (active.get() && app.vigil.security.parental.ParentalLock.active()) { updateNotification("Ask a parent to disconnect. Tap to open Vigil"); return START_NOT_STICKY }
+            if (active.get() && app.vigil.security.parental.ParentalLock.active()) { updateNotification("Ask a parent to disconnect. Tap to open ShieldLark"); return START_NOT_STICKY }
             disconnect(null)
             return START_NOT_STICKY
         }
@@ -160,7 +160,7 @@ class VigilVpnService : VpnService() {
 
     private fun connect() {
         if (!app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.VPN_GUARD)) {
-            cleaned.set(false); disconnect("Vigil VPN is part of the Privacy plan and up."); return
+            cleaned.set(false); disconnect("ShieldLark VPN is part of the Privacy plan and up."); return
         }
         val server = VpnConfigStore.getActiveServer()
         if (server == null) {
@@ -172,7 +172,7 @@ class VigilVpnService : VpnService() {
         }
 
         if (server.name == VIGIL_PROFILE && !app.vigil.security.core.ServiceFlags.vigilVpn.value) {
-            cleaned.set(false); disconnect("Vigil VPN is turned off right now."); return
+            cleaned.set(false); disconnect("ShieldLark VPN is turned off right now."); return
         }
 
         cleaned.set(false)
@@ -241,7 +241,7 @@ class VigilVpnService : VpnService() {
             if (!active.get()) return
             // Vigil's own VPN: the server may have been rebuilt (new server key) or lost this phone's peer.
             // Ask the console for a fresh profile once and try again before giving up.
-            if (server.name == "Vigil VPN" && !refreshedOnce) {
+            if (server.name == "ShieldLark VPN" && !refreshedOnce) {
                 refreshedOnce = true
                 val fresh = runCatching { kotlinx.coroutines.runBlocking { app.vigil.security.enterprise.EnterpriseClient.getVigilVpn(this@VigilVpnService) } }.getOrNull()?.getOrNull()
                     ?.let { id -> VpnConfigStore.getServers().firstOrNull { it.id == id } }
@@ -251,8 +251,8 @@ class VigilVpnService : VpnService() {
                 }
             }
             EventLog.add(EventKind.SYSTEM, Severity.MEDIUM, "VPN handshake failed", "${server.name} (${server.endpoint})")
-            disconnect(if (server.name == "Vigil VPN")
-                "The Vigil VPN server didn't answer (${server.endpoint}). It may be down or its UDP port blocked. Your internet still works without the VPN; try again later."
+            disconnect(if (server.name == "ShieldLark VPN")
+                "The ShieldLark VPN server didn't answer (${server.endpoint}). It may be down or its UDP port blocked. Your internet still works without the VPN; try again later."
                 else "No handshake reply from ${server.endpoint}. Check that the endpoint/port is reachable over UDP and the keys match the server.")
             return
         }
@@ -361,7 +361,7 @@ class VigilVpnService : VpnService() {
     private fun buildVpnInterface(server: ServerProfile): ParcelFileDescriptor? {
         val builder = Builder()
             .setMtu(if (server.mtu in 576..1500) server.mtu else DEFAULT_MTU)
-            .setSession("Vigil VPN - ${server.name}")
+            .setSession("ShieldLark VPN - ${server.name}")
             .setBlocking(true)
 
         var addressCount = 0
@@ -466,6 +466,7 @@ class VigilVpnService : VpnService() {
                 if (EncryptedDnsPolicy.isEncryptedDns(buf, len, screenedDns)) continue
                 val enc = wg.encryptTransport(buf, len) ?: continue     // no session (reconnecting): drop = kill switch
                 sendDatagram(enc)
+                app.vigil.security.traffic.TrafficWatch.forwarded(this, buf, len)
             } catch (e: Exception) {
                 if (!tunnelUp.get()) break
             }
@@ -482,11 +483,14 @@ class VigilVpnService : VpnService() {
         if (len < 28 || buf[0] != 0x45.toByte() || buf[9] != 17.toByte() || buf[22] != 0.toByte() || buf[23] != 53.toByte()) return false
         val pkt = Ipv4UdpPacket.parse(buf, len) ?: return false
         val name = DnsQuery.extractQuestionName(pkt.payload) ?: return false
-        val answer = if (DnsBlocker.check(name) != null) {
+        val reason = DnsBlocker.check(name)
+        app.vigil.security.traffic.TrafficWatch.dns(name, reason?.label, this, pkt)
+        val answer = if (reason != null) {
             DnsQuery.buildNxdomain(pkt.payload)?.also { dnsQueriesBlocked.value = DnsBlocker.blockedToday.get() }
         } else SafeSearchDns.answer(pkt.payload)
         answer ?: return false
         writeToTun(Ipv4UdpPacket.buildResponse(pkt, answer))
+        runCatching { app.vigil.security.traffic.TrafficWatch.blockedLookup(this, reason, name, pkt) }
         return true
     }
 
@@ -566,8 +570,8 @@ class VigilVpnService : VpnService() {
             val off = r.exceptionOrNull() as? app.vigil.security.enterprise.EnterpriseClient.VpnServiceOff
             if (off != null && active.get()) {
                 // Vigil switched the VPN off: back to the normal connection, with Network Guard's blocking.
-                EventLog.add(EventKind.SYSTEM, Severity.INFO, "Vigil VPN turned off", off.message ?: "")
-                app.vigil.security.core.Notifier.alert(this, "Vigil VPN is off", "Vigil turned its VPN off for now. Network Guard takes over the blocking you turned on.", Severity.LOW, route = "vpn")
+                EventLog.add(EventKind.SYSTEM, Severity.INFO, "ShieldLark VPN turned off", off.message ?: "")
+                app.vigil.security.core.Notifier.alert(this, "ShieldLark VPN is off", "ShieldLark turned its VPN off for now. Network Guard takes over the blocking you turned on.", Severity.LOW, route = "vpn")
                 disconnect(off.message)
                 runCatching { androidx.core.content.ContextCompat.startForegroundService(applicationContext, Intent(applicationContext, LocalVpnService::class.java)) }
                 return@thread
@@ -575,14 +579,14 @@ class VigilVpnService : VpnService() {
             val u = r.getOrNull() ?: return@thread
             val sp = getSharedPreferences("vigil_vpn", MODE_PRIVATE)
             if (u.capped && active.get()) {
-                val msg = u.message ?: "This month's Vigil VPN data is used up."
-                EventLog.add(EventKind.SYSTEM, Severity.INFO, "Vigil VPN data used up", msg)
-                app.vigil.security.core.Notifier.alert(this, "Vigil VPN data used up", "$msg Network Guard takes over the blocking you turned on.", Severity.MEDIUM, route = "vpn")
+                val msg = u.message ?: "This month's ShieldLark VPN data is used up."
+                EventLog.add(EventKind.SYSTEM, Severity.INFO, "ShieldLark VPN data used up", msg)
+                app.vigil.security.core.Notifier.alert(this, "ShieldLark VPN data used up", "$msg Network Guard takes over the blocking you turned on.", Severity.MEDIUM, route = "vpn")
                 disconnect(msg)
                 runCatching { androidx.core.content.ContextCompat.startForegroundService(applicationContext, Intent(applicationContext, LocalVpnService::class.java)) }
             } else if (u.capBytes != null && u.usedBytes >= u.capBytes * 9 / 10 && sp.getString("warned", "") != u.resetsOn) {
                 sp.edit().putString("warned", u.resetsOn).apply()
-                app.vigil.security.core.Notifier.alert(this, "Vigil VPN data almost used", "You've used ${app.vigil.security.enterprise.EnterpriseClient.VpnUsage.gb(u.usedBytes)} of this month's ${app.vigil.security.enterprise.EnterpriseClient.VpnUsage.gb(u.capBytes)}. It starts over on ${u.resetsLabel}.", Severity.LOW, route = "vpn")
+                app.vigil.security.core.Notifier.alert(this, "ShieldLark VPN data almost used", "You've used ${app.vigil.security.enterprise.EnterpriseClient.VpnUsage.gb(u.usedBytes)} of this month's ${app.vigil.security.enterprise.EnterpriseClient.VpnUsage.gb(u.capBytes)}. It starts over on ${u.resetsLabel}.", Severity.LOW, route = "vpn")
             }
         }
     }
@@ -794,7 +798,7 @@ class VigilVpnService : VpnService() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, tr("Vigil VPN"), NotificationManager.IMPORTANCE_LOW).apply {
+            val channel = NotificationChannel(CHANNEL_ID, tr("ShieldLark VPN"), NotificationManager.IMPORTANCE_LOW).apply {
                 description = tr("VPN connection status")
                 setShowBadge(false)
             }
@@ -835,7 +839,7 @@ class VigilVpnService : VpnService() {
         }
 
         return builder
-            .setContentTitle(tr("Vigil VPN"))
+            .setContentTitle(tr("ShieldLark VPN"))
             .setContentText(tr(text))
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentIntent(contentIntent)

@@ -25,13 +25,13 @@ internal fun AsksCard() {
             Column(Modifier.weight(1f)) { Text(title); Text(about, style = MaterialTheme.typography.bodySmall) }
             Switch(checked = on, onCheckedChange = null)
         }
-    SectionCard("What Vigil asks me first") {
-        Text("Turn one off and Vigil does it as soon as you say so.", style = MaterialTheme.typography.bodySmall)
+    SectionCard("What ShieldLark asks me first") {
+        Text("Turn one off and ShieldLark does it as soon as you say so.", style = MaterialTheme.typography.bodySmall)
         row("Sending and posting", "Texts, emails, chats and posts.", a.send) { set(a.copy(send = it)) }
         row("Calls", "Calling someone you named.", a.call) { set(a.copy(call = it)) }
-        row("Deleting, archiving, unsubscribing", "When you ask for many at once, Vigil still asks the first time.", a.delete) { set(a.copy(delete = it)) }
-        row("Everyday buttons and typing", "Save, apply, next, update and text Vigil writes for you.", a.everyday) { set(a.copy(everyday = it)) }
-        Text("Vigil always asks before paying or buying, giving permissions, installing, signing in, and what cannot be undone. A scam message or web page could otherwise trick it into those.",
+        row("Deleting, archiving, unsubscribing", "When you ask for many at once, ShieldLark still asks the first time.", a.delete) { set(a.copy(delete = it)) }
+        row("Everyday buttons and typing", "Save, apply, next, update and text ShieldLark writes for you.", a.everyday) { set(a.copy(everyday = it)) }
+        Text("ShieldLark always asks before paying or buying, giving permissions, installing, signing in, and what cannot be undone. A scam message or web page could otherwise trick it into those.",
             style = MaterialTheme.typography.bodySmall)
     }
 }

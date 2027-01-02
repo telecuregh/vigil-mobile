@@ -48,10 +48,10 @@ fun OutboxScreen(onBack: () -> Unit) {
 @Composable
 internal fun OutboxList(all: List<Sending>, onBack: () -> Unit, cancel: (Long) -> Unit, clear: () -> Unit) {
     val date = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
-    Scaffold(topBar = { TopAppBar(title = { Text("Texts Vigil sent", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold) },
+    Scaffold(topBar = { TopAppBar(colors = app.vigil.security.ui.securityBarColors(), title = { Text("Texts ShieldLark sent", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") } }) }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text("Without signal, a text you approved waits up to two hours, then goes once. If they write to you first, Vigil asks you again.", style = MaterialTheme.typography.bodyMedium) }
+            item { Text("Without signal, a text you approved waits up to two hours, then goes once. If they write to you first, ShieldLark asks you again.", style = MaterialTheme.typography.bodyMedium) }
             if (all.isEmpty()) item { Text("Nothing here yet.") }
             items(all.sortedByDescending { it.approvedAt }, key = { it.id }) { s ->
                 SectionCard {

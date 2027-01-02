@@ -15,7 +15,7 @@ internal object ReviewOrder {
         val proof = signs.any { it.proof }
         val reason = when {
             privateReview -> "This case includes a sensitive app access warning."
-            files -> "Vigil detected changes to its decoy files."
+            files -> "ShieldLark detected changes to its decoy files."
             severity >= 4 -> "This includes a critical alert."
             match != null -> "Separate events fit a known attack pattern."
             proof -> "A detector flagged this for closer review."

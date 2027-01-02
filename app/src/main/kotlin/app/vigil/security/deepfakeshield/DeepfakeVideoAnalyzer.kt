@@ -56,6 +56,9 @@ object DeepfakeVideoAnalyzer {
         val lipSync: AvOutcome = AvOutcome.NotInstalled,
         /** Synthetic-voice model result on the sound track (NotInstalled until the person adds a model). */
         val audioCheck: AvOutcome = AvOutcome.NotInstalled,
+        val frameSignals: List<AvWindow> = emptyList(),
+        val wordsChecked: Boolean = false,
+        val requestReason: String? = null,
     ) {
         fun shotsWith(g: Glitch) = shots.filter { g in it.tags }
     }
@@ -123,12 +126,14 @@ object DeepfakeVideoAnalyzer {
     }
 
     suspend fun analyzeVideo(ctx: Context, uri: Uri): AnalysisResult = withContext(Dispatchers.Default) {
+        _lastResult.value = null
         _analyzing.value = true
         val start = System.currentTimeMillis()
         try {
             var frames = 0
             var faceFrames = 0
-            val modelScores = ArrayList<Float>()
+            val frameSignals = ArrayList<AvWindow>()
+            val distinct = HashSet<Int>()
             val faceRatios = ArrayList<Double>()
             val neckGaps = ArrayList<Double>()
             val recs = ArrayList<Rec>()
@@ -152,14 +157,17 @@ object DeepfakeVideoAnalyzer {
                     ensureActive()
                     val tUs = if (durMs <= 0) 0L else ((i + 0.5) * durMs / n * 1000).toLong()
                     val timeMs = if (durMs <= 0) 0L else ((i + 0.5) * durMs / n).toLong()
-                    val bmp = runCatching { mmr.getScaledFrameAtTime(tUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, FRAME_PX, FRAME_PX) }.getOrNull() ?: continue
+                    val bmp = runCatching { mmr.getScaledFrameAtTime(tUs, MediaMetadataRetriever.OPTION_CLOSEST, FRAME_PX, FRAME_PX) }.getOrNull() ?: continue
                     try {
                         frames++
+                        // Decoders can return the same keyframe for many timestamps.
+                        val px = IntArray(bmp.width * bmp.height)
+                        bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                        if (!distinct.add(px.contentHashCode())) continue
                         val box = faceBox(bmp)
                         if (box != null) {
                             faceFrames++
                             runCatching {
-                                val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
                                 val ratio = FaceConsistency.ratio(FaceConsistency.luma(px), bmp.width, bmp.height, box)
                                 val gap = FaceConsistency.neckColorGap(px, bmp.width, bmp.height, box)
                                 ratio?.let { faceRatios += it }
@@ -167,7 +175,7 @@ object DeepfakeVideoAnalyzer {
                                 recs += Rec(timeMs, ratio, gap, FaceSeam.inspect(px, bmp.width, bmp.height, box), faceCrop(bmp, box))
                             }
                         }
-                        DeepfakeModel.score(ctx, bmp)?.let { modelScores += it }
+                        DeepfakeModel.score(ctx, bmp)?.takeIf { it in 0f..1f }?.let { frameSignals += AvWindow(timeMs, it) }
                     } finally { bmp.recycle() }
                 }
 
@@ -211,20 +219,18 @@ object DeepfakeVideoAnalyzer {
 
             val prov0 = if (frames > 0) MediaProvenance.scan(ctx, uri, isVideo = true) else MediaProvenance.Report(MediaProvenance.Origin.UNKNOWN, emptyList())
             var prov = if (frames > 0) withContainerHints(prov0, vw, vh, durationMs, hasAudio, hasDate) else prov0
+            val modelScores = frameSignals.map { it.fakeProb }
             val modelScore = if (modelScores.isEmpty()) null else modelScores.average().toFloat()
 
             // Lip-sync and sound-track models: run only when the person has installed one
             val lip = if (frames > 0 && faceFrames > 0) LipSyncModel.check(ctx, uri, durationMs, hasAudio) else AvOutcome.NoFace
-            val aud = if (frames > 0) AudioSpoofModel.check(ctx, uri, hasAudio) else AvOutcome.Failed("Video frames could not be read.")
+            val voice = if (frames > 0) AudioSpoofModel.review(ctx, uri, hasAudio)
+                else VoiceEvidence(AvOutcome.Failed("Video frames could not be read."))
+            val aud = voice.audio
 
             if (frames > 0) {
                 val extra = ArrayList<String>()
-                if (modelScore != null) {
-                    val fake = modelScores.count { it >= 0.5f }
-                    extra += "On-device AI model: ${(modelScore * 100).toInt()}% average synthetic image score ($fake of ${modelScores.size} frames above the midpoint). This score cannot establish authenticity."
-                }
-                (lip as? AvOutcome.Done)?.let { extra += "Lip-sync model: ${(it.mean * 100).toInt()}% average chance the mouth and the sound don't belong together (${it.windows.count { w -> w.fakeProb >= 0.5f }} of ${it.windows.size} moments rated likely fake). This score cannot establish authenticity." }
-                (aud as? AvOutcome.Done)?.let { extra += "Voice model: ${(it.mean * 100).toInt()}% average synthetic speech score (${it.windows.count { w -> w.fakeProb >= 0.5f }} of ${it.windows.size} stretches above the midpoint). This score cannot establish authenticity." }
+                if (modelScores.isNotEmpty()) extra += "Image model checked ${modelScores.size} distinct frames."
                 FaceConsistency.hint(faceRatios)?.let { extra += it }
                 FaceConsistency.colorHint(neckGaps)?.let { extra += it }
                 val checks = recs.mapNotNull { it.seam }
@@ -232,20 +238,13 @@ object DeepfakeVideoAnalyzer {
                 FaceSeam.regionHint(checks)?.let { extra += it }
                 if (extra.isNotEmpty()) prov = prov.copy(facts = extra + prov.facts)
             }
-            val result = AnalysisResult(prov, frames, faceFrames > 0, System.currentTimeMillis() - start, modelScore, suspect, shots, reencode, lip, aud)
+            val result = AnalysisResult(prov, frames, faceFrames > 0, System.currentTimeMillis() - start, modelScore,
+                suspect, shots, reencode, lip, aud, frameSignals, voice.wordsChecked, voice.request)
             _lastResult.value = result
-            if (prov.origin == MediaProvenance.Origin.AI_LABELED) {
-                EventLog.add(EventKind.DEEPFAKE, Severity.MEDIUM, "A video you checked is labeled as AI-made", prov.facts.joinToString(" "))
-            }
-            else if (modelScore != null && modelScore >= 0.85f) {
-                EventLog.add(EventKind.DEEPFAKE, Severity.MEDIUM, "A video you checked looks AI-made or face-swapped to Vigil's model", prov.facts.joinToString(" "))
-            }
-            else if (((lip as? AvOutcome.Done)?.mean ?: 0f) >= 0.85f) {
-                EventLog.add(EventKind.DEEPFAKE, Severity.MEDIUM, "A video you checked has a mouth that doesn't match its sound, according to Vigil's model", prov.facts.joinToString(" "))
-            }
-            if (((aud as? AvOutcome.Done)?.mean ?: 0f) >= 0.90f) {
-                EventLog.add(EventKind.DEEPFAKE, Severity.MEDIUM, "Possible synthetic speech in video",
-                    "Verify the speaker independently.", tags = listOf("ai", "voice"))
+            val review = ImpersonationReview.video(result)
+            if (review.level == ImpersonationReview.Level.REQUEST || review.level == ImpersonationReview.Level.ALTERATION) {
+                EventLog.add(EventKind.DEEPFAKE, if (voice.request != null) Severity.HIGH else Severity.MEDIUM,
+                    review.title, review.summary(), tags = listOf("ai", "video"))
             }
             result
         } finally {

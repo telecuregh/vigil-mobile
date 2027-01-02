@@ -1,6 +1,7 @@
 package app.vigil.security.ml
 
 import android.content.Context
+import app.vigil.security.email.MailIntent
 import app.vigil.security.core.Severity
 import java.util.Locale
 
@@ -28,6 +29,7 @@ data class TextVerdict(
     val lookTwice: Boolean = false,
     /** The text was so long that part of it was not read. */
     val unread: Boolean = false,
+    val intent: IntentCue = IntentCue.UNCLEAR,
 ) {
     val isScam get() = severity >= Severity.MEDIUM
 }
@@ -142,6 +144,8 @@ object ScamAnalyzer {
         around: Boolean = false,
         senderName: String = "",
         contact: Boolean = false,
+        currentMessage: String? = null,
+        confirmedPlainMail: Boolean = false,
     ): TextVerdict {
         // Bound the work: scam messages are short; this keeps regex scans linear even for pasted books.
         val text = if (rawText.length > MAX_TEXT_CHARS) rawText.substring(0, MAX_TEXT_CHARS) else rawText
@@ -150,6 +154,10 @@ object ScamAnalyzer {
         Models.spanish(ctx)   // read once, for the Spanish checks below
         // The language model where it can read the text; the older word-counting model for other languages.
         val reading = if (forDocument || wordingAt > 1f) null else MessageModel.read(ctx, asRead ?: text)
+        val message = currentMessage ?: asRead ?: rawText
+        val sms = asRead == null && senderDomain == null
+        val intent = if (forDocument) null else MessageIntentModel.read(ctx, message, sms)
+        val cue = intent?.cue ?: IntentCue.UNCLEAR
         val read = reading?.score
         val unread = rawText.length > MAX_TEXT_CHARS || reading?.whole == false
         val base = if (read != null) read.coerceIn(0.02f, 0.98f) else if (model != null) model.scoreSparse(TextFeaturizer.features(text)) else 0.2f
@@ -380,6 +388,32 @@ object ScamAnalyzer {
                 else Household.ease(found, text, contact, stranger, reach).also { eased = it.size < found.size }
             }
             .let { found -> if (reading?.passage == null || forDocument) found else drawn(found, read ?: 0f) }
+            .let { found ->
+                if (asRead != null || forDocument || senderDomain != null || hasStructuralIssues || around || unread) found
+                else separateSiteEvidence(found, urls, text)
+            }
+            .let { found ->
+                val claim = if (around) null else PrizeRequests.proof(message)
+                if (claim == null) found else {
+                    // The same fee or code can also match an older, less specific rule.
+                    val overlap = if (claim.id == "prizecharge") setOf("prizefee", "advancefee", "never-fee", "fee")
+                        else setOf("never-gift")
+                    // Keep the established reason used by mixed invoice and payment reviews.
+                    val primary = if (claim.id == "prizecharge")
+                        found.firstOrNull { it.id == "advancefee" && it.strong } ?: claim
+                    else claim
+                    listOf(primary) + found.filterNot { it.id in overlap }
+                }
+            }
+            .let { found ->
+                // A request bound to the current paragraph is not evidence of sender identity.
+                // Never count it as a second strong finding for the same disclosure.
+                val directed = if (forDocument || around || found.any { it.strong && it.id != WORDING }) null
+                    else DirectedRequest.evidence(message, urls)
+                if (directed == null || directed.id == DirectedRequest.SECRET &&
+                    asRead == null && senderDomain == null && !stranger && !reach && !hasStructuralIssues &&
+                    Household.bareStreamingPassword(text)) found else found + directed
+            }
         // This exception is only for tone. Keep every independent check, including sender and link evidence.
         val promotion = !forDocument && !around && !hasStructuralIssues && riskyUrls.isEmpty() &&
             PromotionContext.wordingOnly(candidates) && PromotionContext.ordinary(rawText)
@@ -393,10 +427,38 @@ object ScamAnalyzer {
             candidates.any { it.id == WORDING } &&
             candidates.all { it.id == WORDING || (urls.isEmpty() && (it.id == "sign-who" || it.id == "sign-want")) } &&
             InformationalMail.matches(rawText, urls, candidates.any { it.id == "sign-want" })
-        val routineNotice = discussion || informational || !forDocument && !around && !hasStructuralIssues && urls.isEmpty() &&
+        // Only a complete, corroborated status notice can discount language alone.
+        // No URL, contact route, money instruction, pressure, authentication or file finding qualifies.
+        val status = !around && wordingAt <= 1f && cue == IntentCue.STATEMENT && !unread && !hasStructuralIssues && !reach &&
+            urls.isEmpty() && (sms || confirmedPlainMail) && candidates.isNotEmpty() &&
+            candidates.all { it.id == WORDING || it.id == "sign-who" } &&
+            statusWords.containsMatchIn(message) && !ScamJudge.requestCue(message) &&
+            !QuietRequest.demands(message) && !MailIntent.consequential(message) &&
+            MailIntent.read(message, sms = sms).let {
+                it.action == MailIntent.NO_REQUEST && it.pressure.isEmpty() && it.verify.isEmpty()
+            }
+        val routineNotice = status || discussion || informational || !forDocument && !around && !hasStructuralIssues && urls.isEmpty() &&
             ((PromotionContext.wordingOnly(candidates) && RoutineNotice.matches(rawText)) ||
                 (candidates.all { it.id == WORDING || it.id == "asks" } && RoutineNotice.onsiteOnly(rawText)))
-        val proofs = if (promotion || expired || routineNotice) emptyList() else candidates
+        val proofs = when {
+            promotion || expired || routineNotice -> emptyList()
+            // SMS weights are not calibrated for email. The mail pipeline uses them for local
+            // second-read selection only. Email evidence comes from sender, headers, links and requests.
+            forDocument || asRead != null || senderDomain != null ||
+                QuietRequest.lesson(text, reach) || QuietRequest.surprise(text, reach) -> candidates
+            else -> {
+                val supplemented = app.vigil.security.ai.VigilAutoReview.supplement(text, candidates)
+                // The SMS model sees the presence of a URL, but cannot recognize its owner.
+                // Discount only that extra signal when every destination is established and clean.
+                val knownLinks = urls.isNotEmpty() && urls.all { it.safe && it.openHost == it.displayHost &&
+                    (it.reputationTier == "TRUSTED" || it.reputationTier == "KNOWN") }
+                // A phone number is common in genuine notices. Without a link, require agreement
+                // from the message reader or another detector before listing a number-based concern.
+                val numberOnly = urls.isEmpty() && (read == null || read < 0.5f)
+                if (knownLinks || numberOnly) supplemented.filterNot { it.id == "smspriority" }
+                else supplemented
+            }
+        }
         val evidence = proofs.map { it.text }
         // "This is my new number, save it" alone is what friends and offices send. It is listed as a finding but is not proof
         // by itself; with a money request the strong "family" proof fires instead.
@@ -415,6 +477,7 @@ object ScamAnalyzer {
             else -> rawScore.coerceIn(0.5f, 0.74f)                        // weaker proof: Suspicious, not an alarm
         }
         verdictStage = when {
+            status -> "intent-status"
             promotion -> PromotionContext.STAGE
             trustedClean -> "trusted-sender-clean"
             decisive.isEmpty() && !hasStructuralIssues -> if (rawScore > 0.45f) "no-evidence-capped" else verdictStage
@@ -436,22 +499,31 @@ object ScamAnalyzer {
         }
 
         // Nothing could be proven, and the model that read it is all but sure. That is no reason for an alarm and no reason to say "normal".
-        val lookTwice = !routineNotice && !expired && !promotion && !forDocument && severity < Severity.MEDIUM && read != null && read >= MessageModel.SCAM && !trustedClean && !hasStructuralIssues &&
+        // A learned SMS pattern can suggest a quiet second look at an observed request.
+        // It cannot become independent proof, authenticate a sender or raise the alert severity.
+        val reviewRequest = sms && !around && wordingAt <= 1f && !contact && !unread && cue == IntentCue.REQUEST &&
+            (intent?.sms ?: 0f) >= .98f && reach && MailIntent.consequential(MailIntent.activeText(message))
+        // Corroborate an observable request. No independent vote on severity or sender trust.
+        val requestPattern = !around && !forDocument && !unread && !contact && !trustedClean && !knownClean &&
+            severity < Severity.MEDIUM && reach && wordingAt <= 1f && cue != IntentCue.STATEMENT &&
+            MailIntent.consequential(MailIntent.activeText(message)) && ThreatSignals.request(ctx, message)
+        val lookTwice = !routineNotice && !expired && !promotion && !forDocument && severity < Severity.MEDIUM && (reviewRequest || requestPattern || read != null && read >= MessageModel.SCAM) && !trustedClean && !hasStructuralIssues &&
             // Only sites of known companies: how it reads is no sign there.
             (urls.isEmpty() || urls.any { !it.safe || it.reputationTier != "TRUSTED" && it.reputationTier != "KNOWN" }) &&
             !QuietRequest.lesson(text, reach) && !QuietRequest.aboutScams(text) && !QuietRequest.everyday(text, reach) && !QuietRequest.ownWay(text, reach) &&
             !NOTHING_TO_DO.containsMatchIn(text) && !(eased && !Household.hijacked(text))
         val summary = (if (discussion) "This looks like mailing list content. Check the sender before acting on it."
-            else if (informational) "This looks like a status update. Check unfamiliar activity in the official app."
+            else if (informational || status) "This looks like a status update. Check unfamiliar activity in the official app."
             else if (promotion) PromotionContext.SUMMARY else if (severity < Severity.MEDIUM && evidence.isEmpty() && urls.isEmpty() &&
             !hasStructuralIssues && MessageContext.familiar(text))
             "This reads like a routine notice. Check any activity you don't recognize in the official app."
+            else if (lookTwice && requestPattern) "This request resembles reported scams. Check with the sender another way."
             else if (lookTwice) LOOK_TWICE
             else if (unread && severity < Severity.MEDIUM) UNREAD
             else buildSummary(severity, matched, urls, senderTier, confidence)) +
             if (model == null) " (text model unavailable: pattern checks only)" else ""
 
-        val verdict = TextVerdict(score, severity, matched, urls, summary, confidence, verdictStage, evidence, proofs.map { it.id }.filterNot { it.startsWith("sign-") }, absolute, proofs, lookTwice, unread)
+        val verdict = TextVerdict(score, severity, matched, urls, summary, confidence, verdictStage, evidence, proofs.map { it.id }.filterNot { it.startsWith("sign-") }, absolute, proofs, lookTwice, unread, cue)
         if (ctx == null || forDocument || around || hasStructuralIssues || unread || trustedClean ||
             app.vigil.security.core.Feedback.count.value < 10) return verdict
         return runCatching { app.vigil.security.core.Feedback.personalModel().apply(rawText, verdict) }.getOrDefault(verdict)
@@ -461,8 +533,8 @@ object ScamAnalyzer {
     const val TAG_TWICE = "look-twice"
     const val TAG_PART = "read-in-part"
     private const val PASSAGE_AT = 1_200
-    const val LOOK_TWICE = "Look twice: it reads very much like known scams, but Vigil could not prove it. Check with the sender another way before you do what it asks"
-    const val UNREAD = "This message is too long for Vigil to read all of it. No signs of a scam in the parts it read"
+    const val LOOK_TWICE = "Look twice: it reads very much like known scams, but ShieldLark could not prove it. Check with the sender another way before you do what it asks"
+    const val UNREAD = "This message is too long for ShieldLark to read all of it. No signs of a scam in the parts it read"
 
     private val unchangedBank = Regex("""\b(?:have not|haven't|has not|hasn't|never|did not|didn't) changed (?:our|my) bank (?:details|account|information)\b""")
     private val verifyChange = Regex("""\b(?:new|updated|changed|different) (?:bank|payment) details\?\s*(?:please )?(?:verify|check|confirm) (?:first|independently)\b""")
@@ -508,6 +580,8 @@ object ScamAnalyzer {
     private val SEED_PHRASE = Regex("""(seed phrase|recovery phrase|secret recovery|(12|24)[- ]word|private key|mnemonic)""")
     private val SEED_ASK = Regex("""\b(send|share|enter|provide|verify|confirm|type|submit|reply|paste|sync|validate|upload|disclose|reveal)\b""")
     private val localSigning = Regex("""\bsign (?:it|the (?:file|document|message|release)) (?:using|with) your private key(?=[.!?](?:\s|$)|$)""")
+    // Publishing a signature or contacting a key's owner does not disclose the key.
+    private val signatureReference = Regex("""\b(?:signature of (?:the|your|that|this) key|(?:the|your|that|this) key(?:'s owner| server))\b""")
     private val secretDisclosure = Regex("""\b(?:send|share|enter|provide|submit|reply|paste|upload|disclose|reveal|forward|email|give)\b[^.!?]{0,36}\b(?:it|(?:the|your|that|this) key(?! (?:info|id|size|type|fingerprint)\b)|secret|phrase)\b""")
     private val OVERPAY = Regex("""(overpaid|over-paid|overpayment|sent (you )?too much|paid (you )?too much|extra [$]?\d)[^\n]{0,120}(refund|send back|return|difference|wire|zelle|cash ?app|venmo|gift ?card)|(refund|send back|return|wire)[^\n]{0,40}(the )?(difference|excess|extra)""")
     private val INCOME_BRAG = Regex("""\b(i|we|my (team|mentor|uncle|aunt|friend|teacher|analyst))( just)? (make|made|earn|earned|get|got|profit|profited|turned)$GAP{0,30}\d+ ?%$GAP{0,25}(daily|weekly|monthly|a week|per week|a day|per day|a month|per month|every week|every day)""")
@@ -550,6 +624,20 @@ object ScamAnalyzer {
      * ([vague]) are only worth a look with nothing beside them; the AI on the phone reads such a message next, and what it finds is a second sign. Sounding like a scam is the vaguest proof, so it needs two others. In a
      * text message, which is short and has no sender to check, one is enough when it reads very closely like one.
      */
+    // The wording proof and Genuine.ASKS use the same model score. With a lone
+    // plain host, no risky URL and no independent request or pressure, counting
+    // them twice turned an ordinary mention into a critical scam verdict.
+    private val plainSite = Regex("""(?i)[a-z]+\.[a-z]{2,}""")
+    internal fun separateSiteEvidence(found: List<Proof>, urls: List<UrlVerdict>, text: String): List<Proof> {
+        if (found.none { it.id == "asks" && it.text == Genuine.ASKS } || found.none { it.id == WORDING } ||
+            found.any { it.id != "asks" && it.id != WORDING && it.id != "sign-link" }) return found
+        val site = urls.singleOrNull() ?: return found
+        if (!site.safe || site.reputationTier != "UNKNOWN" || !plainSite.matches(site.url) ||
+            site.openHost != site.displayHost || text.any(Char::isDigit) || QuietRequest.demands(text) ||
+            Household.hijacked(text) || ScamJudge.neverAsked(text)) return found
+        return listOf(Proof("sitecheck", "The message mentions an unfamiliar site. Check the address before opening it.", false))
+    }
+
     private val LINK_PROOF = setOf("link", "riskylink", "brandlink")
     private const val VERY_CLOSE = 0.97f
     /** How a text reads, and in a long text a charge and a phone number somewhere: shops and newsletters have both. */
@@ -602,13 +690,17 @@ object ScamAnalyzer {
         val rules = found.filter { !it.id.startsWith("sign-") && it.id != "newnumber" && it.id != "asks" }
         if (read >= CALM || rules.size != 1 || rules[0].id in ScamReasoner.OVERRIDES_SENDER || rules[0].id in LINKS) return found
         val only = rules[0]
+        // A named wallet, an amount and a demand to ship immediately or pay to
+        // withdraw earnings are independent of a routine-looking credit prefix.
+        if (only.strong && (only.id == "walletgoods" || only.id == "walletfee")) return found
         return found.mapNotNull { if (it !== only) it else if (it.strong) it.copy(strong = false) else null }
     }
 
+    private val statusWords = Regex("""(?i)\b(?:as (?:per )?(?:you |your )?request(?:ed)?|has been|have been|was completed|was delivered|is scheduled|is confirmed|appointment|extension|ext\.?\s*\d{2,5}|received (?:your|a) message)\b""")
     /**
      * A text, chat or call can be a scam without a link or a number in it: "read me the code you just got". Since 2.36.0 the reading
      * model is trained on pairs of messages about the same thing, where only the request differs, so a very sure reading counts by
-     * itself as worth a look. It is an alarm only when a rule found something too. An email has its own way (EmailScanner).
+     * itself as worth a second read. Listing an actual request needs supporting evidence. Email uses EmailScanner.
      */
     private fun asked(found: List<Proof>, read: Float, text: String, urls: List<UrlVerdict>, reach: Boolean): List<Proof> {
         val rule = found.any { it.id != WORDING && it.id != "newnumber" && it.id != "asks" && !it.id.startsWith("sign-") }
@@ -616,6 +708,12 @@ object ScamAnalyzer {
         // Only links of known companies, or a text that warns about scams: how it reads is no proof there.
         if (urls.isNotEmpty() && urls.all { it.safe || it.reputationTier == "TRUSTED" || it.reputationTier == "KNOWN" }) return found
         if (QuietRequest.aboutScams(text) || QuietRequest.everyday(text, reach) || QuietRequest.ownWay(text, reach)) return found
+        // A high model score does not establish that the writer asked the recipient
+        // to do anything. Keep the quiet second read below and any separate proof.
+        if (!reach && found.isEmpty() && text.length <= 220 && statusWords.containsMatchIn(text) &&
+            !ScamJudge.requestCue(text) && !ScamJudge.worthAsking(text) &&
+            !QuietRequest.demands(text) && !Household.hijacked(text) &&
+            Signs.read(text, urls, mail = false).isEmpty()) return found
         return found.filterNot { it.id == WORDING } + Proof(WORDING, "It asks for what scams ask for", rule)
     }
     /**
@@ -656,6 +754,7 @@ object ScamAnalyzer {
         "docusign.net", "wetransfer.com", "onedrive.com", "live.com", "office.com", "forms.gle", "t.me", "wa.me", "telegram.me", "whatsapp.com", "blogspot.com", "wordpress.com", "medium.com",
         "facebook.com", "instagram.com", "youtube.com", "linkedin.com", "vercel.app", "netlify.app", "pages.dev", "web.app", "firebaseapp.com", "amazonaws.com", "windows.net", "cloudfront.net", "sendgrid.net", "adobe.com", "typeform.com", "jotform.com", "airtable.com")
 
+    private val chequeMention = Regex("""\b(?:checks?|cheques?)\b""")
     /** The message as written and as normalized, read by the classic checks and by [ScamReasoner]; strongest proof of each kind kept. */
     internal fun investigateAll(text: String, canon: String, urls: List<UrlVerdict>, ctx: ReasonContext): List<Proof> {
         val plain = Canon.plain(text)
@@ -665,6 +764,13 @@ object ScamAnalyzer {
             ScamWorld.reason(plain, urls, ctx) + ScamSpanish.reason(plain, urls, ctx)
         val best = LinkedHashMap<String, Proof>()
         for (p in all) { val cur = best[p.id]; if (cur == null || (!cur.strong && p.strong)) best[p.id] = p }
+        // One wallet refund request can match older overpayment and cheque
+        // patterns. Do not invent a cheque or count that request three times.
+        if ("overpay" in best && "reversal" in best && !chequeMention.containsMatchIn(plain) &&
+            ScamWorld.walletReturn(plain) != null) {
+            best.remove("fakecheck")
+            best.remove("overpay")
+        }
         return best.values.sortedByDescending { it.strong }
     }
 
@@ -705,7 +811,9 @@ object ScamAnalyzer {
         if (REMOTE_REQUEST.containsMatchIn(low)) add("remote", "Asks you to install a remote-access app or share your screen", true)
         if (REVERSAL.containsMatchIn(low)) add("reversal", "Says money was \"sent by mistake\" and asks you to send it back", true)
         if (EXTORTION.containsMatchIn(low) && EXTORTION_DEMAND.containsMatchIn(low)) add("blackmail", "Blackmail: threatens to share something unless you pay", true)
-        if (FAMILY_STORY.containsMatchIn(low) && MONEY_ASK.containsMatchIn(low)) add("family", "\"New number / emergency\" story asking for money", true)
+        val familyRequest = app.vigil.security.deepfake.FamilyPressure.reason(asks)
+        if (familyRequest != null) add("family", familyRequest, true)
+        else if (FAMILY_STORY.containsMatchIn(low) && MONEY_ASK.containsMatchIn(asks)) add("family", "\"New number / emergency\" story asking for money", true)
         if (TASK_SCAM.containsMatchIn(low)) add("task", "Promises guaranteed profits or paid tasks for a crypto deposit", true)
         if (BANK_CHANGE.containsMatchIn(low) && BANK_CHANGE.containsMatchIn(verifyChange.replace(unchangedBank.replace(low, " "), " "))) add("bankchange", "Says bank or payment details have changed", true)
         if (GOLD_LURE.containsMatchIn(low) && (MONEY_ASK.containsMatchIn(low) || FEE.containsMatchIn(low))) add("gold", "Gold, inheritance or consignment story asking for money", true)
@@ -715,7 +823,7 @@ object ScamAnalyzer {
             ?.let { (u, b) -> add("brandlink", "Link ${u.displayHost} imitates $b but isn't $b's real website", true) }
         if (BANK_CALL.containsMatchIn(low) && BANK_ALERT.containsMatchIn(low) && !onlyOfficialNumbers(low)) add("bankcall", "Fake bank alert telling you to call a number about a charge or locked account", true)
         if (SEED_PHRASE.containsMatchIn(low) && SEED_ASK.containsMatchIn(low) &&
-            (SEED_PHRASE.containsMatchIn(localSigning.replace(low, " ")) || secretDisclosure.containsMatchIn(low)))
+            (SEED_PHRASE.containsMatchIn(localSigning.replace(low, " ")) || secretDisclosure.containsMatchIn(signatureReference.replace(low, " "))))
             add("seed", "Asks for your wallet seed phrase or private key", true)
         if (OVERPAY.containsMatchIn(low)) add("overpay", "Overpayment story asking you to send the difference back", true)
         if (INCOME_BRAG.containsMatchIn(low)) add("incomebrag", "Brags about huge weekly or daily returns (investment-scam opener)", true)
@@ -789,11 +897,11 @@ object ScamAnalyzer {
         confidence: Float,
     ): String = buildString {
         append(when (severity) {
-            Severity.CRITICAL -> "Almost certainly a scam"
-            Severity.HIGH -> "Likely a scam"
+            Severity.CRITICAL -> "High risk · pause before acting"
+            Severity.HIGH -> "Strong warning signs"
             Severity.MEDIUM -> "Suspicious"
-            Severity.LOW -> "Looks normal: no signs of a scam found"
-            Severity.INFO -> "Looks legitimate"
+            Severity.LOW -> "No clear scam signs found"
+            Severity.INFO -> "No warning signs found"
         })
         if (confidence < 0.5f && severity >= Severity.MEDIUM) {
             append(" (low confidence)")
@@ -829,9 +937,9 @@ object ScamAnalyzer {
     )
     private val LEGIT_OTP = Regex("(do not|don't|dont|never) (share|give|tell|disclose)|no lo compartas|ne le partagez|nicht weiter|nunca compartilhe|niemand|साझा न करें|请勿泄露|教えないで|알려주지|никому|لا تشاركه|jangan berikan|huwag ibahagi|không chia sẻ|usimpe|paylaşmayın|we will never (ask|call)|even if they say")
     private val ASKS_FOR_CODE = Regex("(send|share|give|reply|read|text|forward)( me| us| back)? (the|this|that|your|ur) (code|otp|pin)|reply with (the|this|your) code|code (we|i) (just )?sent")
-    private const val TLD_ALL = "com|net|org|xyz|top|ru|cn|info|link|click|site|online|shop|app|io|co|me|ly|gl|tk|ml|ga|cf|gq|buzz|club|icu|live|vip|work|cam|rest|zip|mov|uk|de|fr|es|it|nl|br|in|au|ca|ng|ke|za|ph|id|my|sg|jp|kr|mx|ar|tr|vn|pk|bd|eg|sa|ae|support|help|store|biz|cc|pw|today|fun|world|tech|services|center|cloud|bid|win|loan|date|review|download|monster|sbs|ink|pro|digital|network|email|finance|money|bank|city|page|one|xin|nu|eu|be|se|no|pt|gr|cz|ro|hu|dk|fi|ch|at|il|qa|kw|gh|tz|ug|th|hk|tw|cfd|cyou|bond|lat|lol|quest|beauty|mom|help|cash|ltd|su|cm|la|nz|ie|lk|np|et|zm|zw|rw|ma"
+    private const val TLD_ALL = "com|net|org|gov|xyz|top|ru|cn|info|link|click|site|online|shop|app|io|co|me|ly|gl|tk|ml|ga|cf|gq|buzz|club|icu|live|vip|work|cam|rest|zip|mov|uk|de|fr|es|it|nl|br|in|au|ca|ng|ke|za|ph|id|my|sg|jp|kr|mx|ar|tr|vn|pk|bd|eg|sa|ae|support|help|store|biz|cc|pw|today|fun|world|tech|services|center|cloud|bid|win|loan|date|review|download|monster|sbs|ink|pro|digital|network|email|finance|money|bank|city|page|one|xin|nu|eu|be|se|no|pt|gr|cz|ro|hu|dk|fi|ch|at|il|qa|kw|gh|tz|ug|th|hk|tw|cfd|cyou|bond|lat|lol|quest|beauty|mom|help|cash|ltd|su|cm|la|nz|ie|lk|np|et|zm|zw|rw|ma"
     // Two-part bare names ("netflix-billing-update.com") use only endings scammers favour, so ordinary words with a stray dot don't count.
-    private const val TLD_BARE = "com|net|org|xyz|top|info|link|click|site|online|shop|app|support|help|store|biz|cc|pw|today|fun|world|tech|services|center|cloud|bid|win|loan|date|review|download|monster|sbs|vip|live|club|icu|buzz|work|cam|rest|ly|gl|tk|ml|ga|cf|gq|ru|cn|finance|money|bank|email|page"
+    private const val TLD_BARE = "com|net|org|gov|xyz|top|info|link|click|site|online|shop|app|support|help|store|biz|cc|pw|today|fun|world|tech|services|center|cloud|bid|win|loan|date|review|download|monster|sbs|vip|live|club|icu|buzz|work|cam|rest|ly|gl|tk|ml|ga|cf|gq|ru|cn|finance|money|bank|email|page"
     private val URL_FIND = Regex("""((https?://|www\.)[^\s<>"']+|(?<![@\w.-])\b[a-z0-9-]+(\.[a-z0-9-]+)+\.($TLD_ALL)(?![\w@-])(/[^\s<>"']*)?|(?<![@\w.-])\b[a-z0-9-]{2,}\.($TLD_BARE)(?![\w@.-]|\.\w)(/[^\s<>"']*)?|(?<![@\w.-])\b[a-z0-9]{2,}(?:-[a-z0-9]+)+\.($TLD_ALL)(?![\w@.-]|\.\w)(/[^\s<>"']*)?|(?<![@\w.-])\b[a-z0-9-]{3,}\.($TLD_ALL)/[^\s<>"']+)""", RegexOption.IGNORE_CASE)
     /** Where a link in running text ends although no space follows: East Asian punctuation, "…", or a comma before the next link. */
     private val LINK_END = Regex("[，！？、；：（）「」『』【】《》“”‘’…]|。(?![a-z0-9])|,(?=https?://)", RegexOption.IGNORE_CASE)

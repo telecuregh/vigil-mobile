@@ -24,16 +24,16 @@ import app.vigil.security.core.Severity
 // ---- Palette ----
 // Accents are bright, so on the light theme each has a deeper twin: at least 4.5:1 as text on every surface, and on a
 // faint wash of itself (see Contrast.kt; checked by ContrastTest and tools/audit-accessibility.py).
-private val MintOnDark = Color(0xFF5AF4CB)
-private val MintOnLight = Color(0xFF0A5F41)
+private val MintOnDark = Color(0xFF65E3C5)
+private val MintOnLight = Color(0xFF006052)
 val Mint: Color @Composable @ReadOnlyComposable get() = if (isVigilDark()) MintOnDark else MintOnLight
 val MintDark = Color(0xFF28CBA2)
-val MintGlow = Color(0xFF5AF4CB)    // used for glows / accents
-val Ink = Color(0xFF0A0E11)         // deeper black for premium feel
-val Slate = Color(0xFF151B20)       // slightly darker surface
-val Slate2 = Color(0xFF20272D)      // card / elevated surface
-val Slate3 = Color(0xFF283238)      // tertiary surface for depth
-val Fog = Color(0xFFB7C4CE)
+val MintGlow = Color(0xFF65E3C5)    // used for glows / accents
+val Ink = Color(0xFF061329)         // deeper black for premium feel
+val Slate = Color(0xFF0D203D)       // slightly darker surface
+val Slate2 = Color(0xFF142845)      // card / elevated surface
+val Slate3 = Color(0xFF1C3150)      // tertiary surface for depth
+val Fog = Color(0xFFBFCEE4)
 val FogLight = Color(0xFFD4DCE8)
 private val AmberOnDark = Color(0xFFFFBC4B)
 private val AmberOnLight = Color(0xFF754600)
@@ -50,7 +50,7 @@ val Sky: Color @Composable @ReadOnlyComposable get() = if (isVigilDark()) SkyOnD
 val SkyDeep = Color(0xFF3B8FE0)
 
 private val Dark = darkColorScheme(
-    primary = MintOnDark,
+    primary = Color(0xFF85C3FF),
     onPrimary = Ink,
     secondary = SkyOnDark,
     onSecondary = Ink,
@@ -64,8 +64,8 @@ private val Dark = darkColorScheme(
     surfaceContainer = Slate2,
     surfaceContainerHigh = Slate3,
     surfaceContainerHighest = Slate3,
-    primaryContainer = Color(0xFF103E39),
-    onPrimaryContainer = MintOnDark,
+    primaryContainer = Color(0xFF103765),
+    onPrimaryContainer = Color(0xFFB6DCFF),
     secondaryContainer = Color(0xFF163341),
     onSecondaryContainer = SkyOnDark,
     tertiaryContainer = Color(0xFF412C12),
@@ -78,14 +78,14 @@ private val Dark = darkColorScheme(
     errorContainer = Color(0xFF3D1616),
     onErrorContainer = CoralOnDark,
     outline = Color(0xFF7D8B97),          // field and button borders: 3:1 or more; decoration uses outlineVariant
-    outlineVariant = Color(0xFF354048),
+    outlineVariant = Color(0xFF304052),
 )
 
 private val Light = lightColorScheme(
-    primary = MintOnLight,
+    primary = Color(0xFF124DC9),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD5F5E6),
-    onPrimaryContainer = Color(0xFF00391F),
+    primaryContainer = Color(0xFFDFECFF),
+    onPrimaryContainer = Color(0xFF062B65),
     secondary = SkyOnLight,
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFDCEBFC),
@@ -94,23 +94,23 @@ private val Light = lightColorScheme(
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFFFE9C7),
     onTertiaryContainer = Color(0xFF3D2400),
-    background = Color(0xFFF4F6FA),
-    onBackground = Color(0xFF111821),
+    background = Color(0xFFF3F7FD),
+    onBackground = Color(0xFF0B1E3B),
     surface = Color.White,
-    onSurface = Color(0xFF111821),
-    surfaceVariant = Color(0xFFE6EBF1),
-    onSurfaceVariant = Color(0xFF4A5666),
+    onSurface = Color(0xFF0B1E3B),
+    surfaceVariant = Color(0xFFE5EDF8),
+    onSurfaceVariant = Color(0xFF465B78),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color(0xFFF8FAFC),
     surfaceContainer = Color(0xFFF1F4F8),
     surfaceContainerHigh = Color(0xFFEAEEF3),
-    surfaceContainerHighest = Color(0xFFE2E7EE),
+    surfaceContainerHighest = Color(0xFFDFEAF7),
     error = CrimsonOnLight,
     onError = Color.White,
     errorContainer = Color(0xFFFDE3E3),
     onErrorContainer = Color(0xFF8C1D1D),
     outline = Color(0xFF6B7785),
-    outlineVariant = Color(0xFFDCE2EA),
+    outlineVariant = Color(0xFFD8E4F4),
 )
 
 /** Light, dark, or follow the phone. Chosen in Settings → General → Appearance. */
@@ -142,25 +142,25 @@ private val AppTypography = Typography(
     displaySmall = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, lineHeight = 38.sp),
     headlineLarge = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, lineHeight = 34.sp),
     headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, lineHeight = 30.sp),
-    headlineSmall = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, lineHeight = 26.sp),
-    titleLarge = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.15).sp, lineHeight = 24.sp),
-    titleMedium = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp, lineHeight = 22.sp),
+    headlineSmall = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, lineHeight = 28.sp),
+    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.15).sp, lineHeight = 26.sp),
+    titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp, lineHeight = 22.sp),
     titleSmall = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.sp, lineHeight = 20.sp),
     bodyLarge = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.15.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.15.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.15.sp, lineHeight = 20.sp),
+    bodyMedium = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.05.sp, lineHeight = 22.sp),
+    bodySmall = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.05.sp, lineHeight = 20.sp),
     labelLarge = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp, lineHeight = 20.sp),
-    labelMedium = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.3.sp, lineHeight = 16.sp),
-    labelSmall = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.3.sp, lineHeight = 16.sp),
+    labelMedium = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.12.sp, lineHeight = 18.sp),
+    labelSmall = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.12.sp, lineHeight = 18.sp),
 )
 
 // ---- Shapes ----
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(13.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
 @Composable
@@ -183,7 +183,7 @@ fun AlwaysDark(content: @Composable () -> Unit) {
 
 /** Every surface text can sit on, per theme. */
 private val DarkSurfaces = listOf(Ink, Slate, Slate2, Slate3).map { it.toArgb() }
-private val LightSurfaces = listOf(0xFFFFFFFF, 0xFFF4F6FA, 0xFFE6EBF1, 0xFFE2E7EE).map { it.toInt() }
+private val LightSurfaces = listOf(0xFFFFFFFF, 0xFFF3F7FD, 0xFFE5EDF8, 0xFFDFEAF7).map { it.toInt() }
 private val readableCache = java.util.concurrent.ConcurrentHashMap<Long, Int>()
 
 /**

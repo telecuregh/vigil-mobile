@@ -72,7 +72,7 @@ fun AppLockScreen(nav: NavHostController) {
         }
         SectionCard {
             Bullet("Locked apps need your fingerprint or face, or your phone's screen lock if you have none set up, even when the phone is unlocked.")
-            Bullet("Vigil has no way to see what's inside the app; it only gates the Android window from appearing.")
+            Bullet("ShieldLark has no way to see what's inside the app; it only gates the Android window from appearing.")
             Text("Re-lock after:", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(0 to "Every time", 30 to "30s", 120 to "2m", 300 to "5m").forEach { (s, l) ->

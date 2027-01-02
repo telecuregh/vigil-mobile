@@ -101,7 +101,7 @@ class LocalIntelStore(
         val early = all()
         val base = try { b.read(BASE)?.let { json.decodeFromString<Base>(it) } } catch (t: Throwable) {
             canSave = false
-            problem = "Vigil could not open the threat details saved on this phone."
+            problem = "ShieldLark could not open the threat details saved on this phone."
             return false
         }
         byKind.forEach { it.clear() }
@@ -312,6 +312,6 @@ class LocalIntelStore(
         const val LEGACY_SEED = "local-seed"
         private const val MAX_SOURCES = 8
         private const val MAX_NOTE = 200
-        private const val SAVE_PROBLEM = "Vigil could not save threat details on this phone. They are kept until the app closes and saving is tried again at the next change."
+        private const val SAVE_PROBLEM = "ShieldLark could not save threat details on this phone. They are kept until the app closes and saving is tried again at the next change."
     }
 }

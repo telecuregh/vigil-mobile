@@ -8,7 +8,7 @@ internal object Learned {
     /** Kept out of what a later question carries anywhere, like [Companion.MEMORY]. */
     const val SOURCE = "Learned files"
     const val NOT_THERE = "I did not find that in the files I learned from."
-    const val NONE = "You have not given me a file to learn from yet. Open Train Vigil and choose one."
+    const val NONE = "You have not given me a file to learn from yet. Open Train ShieldLark and choose one."
 
     private const val THING = "(?:files?|documents?|docs?|pdfs?|spreadsheets?|handbook|manual|uploads?|training files?|archivos?|documentos?|manual)"
     private val ABOUT = Regex("(?i)\\b(?:in|from|according to|does|do|says?|about|inside|check|per|en|seg[uú]n|dice)\\b[^.?!\\n]{0,30}\\b(?:my|the|these|those|this|that|your|mis?|los|el|tus?)\\s(?:[\\p{L}\\p{N}-]+\\s){0,3}$THING\\b|" +

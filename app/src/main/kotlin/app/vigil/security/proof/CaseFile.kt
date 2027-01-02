@@ -45,6 +45,7 @@ enum class Fit { FITS, DIFFERS, OPEN }
     val about: String = "", val steps: List<Step> = emptyList(), val way: String = "",
     val verification: List<Row> = emptyList(),
     val smsContext: List<Row> = emptyList(),
+    val basis: app.vigil.security.core.WarningBasis? = null,
 ) {
     /** Clues in the order their numbers have on the screen: strong ones first. */
     val numbered: List<Clue> get() = clues.sortedByDescending { it.strong }

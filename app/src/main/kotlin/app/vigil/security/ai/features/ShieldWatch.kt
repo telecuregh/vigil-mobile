@@ -4,6 +4,9 @@ import android.Manifest
 import android.content.Context
 import android.net.VpnService
 import app.vigil.security.ai.PersonalAi
+import app.vigil.security.traffic.TrafficWatch
+import app.vigil.security.traffic.Bytes
+import app.vigil.security.traffic.byteLabel
 import app.vigil.security.ai.features.ShieldKit.count
 import app.vigil.security.ai.features.ShieldKit.hand
 import app.vigil.security.ai.features.ShieldKit.has
@@ -94,7 +97,7 @@ internal object ShieldWatch {
     private val proof: FeatureLink = FeatureLink("proof", listOf("proof", "reasons for the warning"),
         facts = {
             val m = EventLog.current().filter { it.severity >= Severity.HIGH && it.kind in setOf(app.vigil.security.core.EventKind.SMS, app.vigil.security.core.EventKind.MESSAGE, app.vigil.security.core.EventKind.EMAIL) }
-            listOf(count("Messages Vigil warned about", m.size), last("Latest warning about a message", m.maxOfOrNull { it.ts } ?: 0L, "Vigil has not warned about a message yet."))
+            listOf(count("Messages ShieldLark warned about", m.size), last("Latest warning about a message", m.maxOfOrNull { it.ts } ?: 0L, "ShieldLark has not warned about a message yet."))
         })
     private fun exactly(s: Severity): Int { val now = System.currentTimeMillis(); return EventLog.current().count { it.isThreat && it.severity == s && ShieldKit.week(it.ts, now) } }
 
@@ -106,14 +109,31 @@ internal object ShieldWatch {
         if (!has(Feature.VPN_GUARD)) return noPlan(Feature.VPN_GUARD)
         if (!vpnFree()) return Outcome.Cannot("Disconnect the VPN first: it already screens site lookups while connected.", "vpn")
         val ask = runCatching { VpnService.prepare(ctx) }.getOrElse { return Outcome.Cannot("Android did not allow a VPN on this phone.", "vpn") }
-        if (ask != null) return you("Android asks before Vigil may filter site lookups. Turn Network Guard on there and tap OK.", "vpn")
+        if (ask != null) return you("Android asks before ShieldLark may filter site lookups. Turn Network Guard on there and tap OK.", "vpn")
         if (!VpnDisclosure.agreed(ctx, VpnDisclosure.Kind.GUARD)) return you("Read what Network Guard sees and turn it on there yourself.", "vpn")
         val before = Prefs.vpnGuardEnabled
         // Android refuses this when Vigil is not on the screen.
-        runCatching { LocalVpnService.start(ctx) }.onFailure { Prefs.vpnGuardEnabled = before; return you("Android only starts Network Guard while Vigil is open. Turn it on there.", "vpn") }
+        runCatching { LocalVpnService.start(ctx) }.onFailure { Prefs.vpnGuardEnabled = before; return you("Android only starts Network Guard while ShieldLark is open. Turn it on there.", "vpn") }
         val up = ShieldKit.settle { LocalVpnService.status.value.on }
         return if (up) Outcome.Done("Network Guard is on. It is checking that site lookups pass through it.") else you("Network Guard was asked to start. Look there to see that it is running.", "vpn")
     }
+
+    private val traffic = FeatureLink("live_traffic", listOf("live traffic", "network traffic", "traffic monitor"),
+        facts = {
+            val reading = TrafficWatch.current.value
+            listOf(Fact(if (reading.remaining > 0) "A timed phone traffic watch is running."
+                else "Open Live traffic to compare phone and ShieldLark rates. Domain display is optional."))
+        },
+        actions = listOf(FeatureAction("rates", "Measure live traffic", listOf("check network traffic",
+            "check live traffic", "check my network traffic", "check my data usage", "what is shieldlark sending")) {
+            // The assistant receives only rates. Never send names, app lists or activity to a model.
+            fun format(value: Bytes?) = if (value == null) "Unavailable"
+                else "↓ " + byteLabel(value.incoming) + "/s   ↑ " + byteLabel(value.outgoing) + "/s"
+            val (phone, own) = TrafficWatch.measure()
+            if (phone == null && own == null) Outcome.Cannot("Android traffic counters unavailable.", "live_traffic")
+            else Outcome.Done("Phone   " + format(phone) + "\nShieldLark   " + format(own) +
+                "\nOne sample. Data rates can include VPN traffic and cannot reveal content.")
+        }))
 
     private val vpn: FeatureLink = FeatureLink("vpn", listOf("network guard", "vpn", "site blocking"),
         facts = {
@@ -121,7 +141,7 @@ internal object ShieldWatch {
             listOfNotNull(
                 Fact(if (up) "The VPN is connected." else "The VPN is not connected."),
                 Fact("Network Guard: ${g.line}"),
-                if (g.on) count("Lookups Network Guard blocked since Vigil started", LocalVpnService.blockedCount.value) else null,
+                if (g.on) count("Lookups Network Guard blocked since ShieldLark started", LocalVpnService.blockedCount.value) else null,
                 if (up) count("Lookups blocked in this VPN session", VigilVpnService.dnsQueriesBlocked.value) else null,
                 ShieldMessages.phishing(),
                 if (DnsBlocker.adListSize > 0) Fact("Ad and tracker sites on the list: ${"%,d".format(java.util.Locale.US, DnsBlocker.adListSize)}") else null,
@@ -132,7 +152,7 @@ internal object ShieldWatch {
             FeatureSwitch("tunnel", "VPN connection", listOf("vpn", "vigil vpn", "vpn tunnel"), { VigilVpnService.connectionState.value == VpnState.CONNECTED }, {
                 when {
                     !has(Feature.VPN_GUARD) -> noPlan(Feature.VPN_GUARD)
-                    VpnConfigStore.getServers().none { ServiceFlags.vigilVpn.value || it.name != "Vigil VPN" } -> you("No VPN server is set up yet. Add one there first.", "vpn")
+                    VpnConfigStore.getServers().none { ServiceFlags.vigilVpn.value || it.name != "ShieldLark VPN" } -> you("No VPN server is set up yet. Add one there first.", "vpn")
                     else -> you("The VPN sends this phone's internet traffic through a server. Tap the big button there to connect.", "vpn")
                 }
             }),
@@ -153,7 +173,7 @@ internal object ShieldWatch {
             val g = LocalVpnService.status.value
             when {
                 !has(Feature.VPN_GUARD) -> noPlan(Feature.VPN_GUARD)
-                g.active || !g.on -> Outcome.Done("Network Guard: ${g.line}. Lookups blocked since Vigil started: ${LocalVpnService.blockedCount.value}.")
+                g.active || !g.on -> Outcome.Done("Network Guard: ${g.line}. Lookups blocked since ShieldLark started: ${LocalVpnService.blockedCount.value}.")
                 else -> you("Network Guard: ${g.line}. Open it to see what to do.", "vpn")
             }
         }))
@@ -165,7 +185,7 @@ internal object ShieldWatch {
             listOf(count("Addresses checked in the last 7 days", opened.size), count("Of those, risky", opened.count { it.severity >= Severity.HIGH }), ShieldMessages.phishing(),
                 Fact("Cookies are cleared when you leave the secure browser."))
         },
-        actions = listOf(hand("open", "Browse safely", listOf("open a site safely", "open a link safely", "visit a site safely"), "Type or paste the address there. Vigil checks each page before it opens.", "browser", Feature.SECURE_BROWSER)))
+        actions = listOf(hand("open", "Browse safely", listOf("open a site safely", "open a link safely", "visit a site safely"), "Type or paste the address there. ShieldLark checks each page before it opens.", "browser", Feature.SECURE_BROWSER)))
 
     private val feeds = CoroutineScope(Dispatchers.IO)
     private val threatIntel: FeatureLink = FeatureLink("threat_intel", listOf("threat list", "known threats"),
@@ -203,7 +223,7 @@ internal object ShieldWatch {
             FeatureSwitch("lock_" + f.key, "Locked list: $title", listOf("$said lock", "$said list lock"), { facet(f).locked && Baseline.permitted() }, {
                 when {
                     !has(Feature.BASELINE) -> noPlan(Feature.BASELINE)
-                    facet(f).firstAt == 0L -> Outcome.Cannot("Vigil has not read that list on this phone yet, so there is nothing to lock.", "baseline")
+                    facet(f).firstAt == 0L -> Outcome.Cannot("ShieldLark has not read that list on this phone yet, so there is nothing to lock.", "baseline")
                     else -> { Baseline.lock(f); Outcome.Done("That list is locked. Anything added or changed there is flagged as high risk.") }
                 }
             })
@@ -214,7 +234,7 @@ internal object ShieldWatch {
                 val open = waiting()
                 val h = Baseline.health()
                 when {
-                    !h.everChecked -> Outcome.Cannot("Vigil could not read this phone just now. Try again in a moment.", "baseline")
+                    !h.everChecked -> Outcome.Cannot("ShieldLark could not read this phone just now. Try again in a moment.", "baseline")
                     open.isEmpty() -> Outcome.Done("Nothing needs your review. Things watched: ${h.watchedItems}. New notes from this check: $new.")
                     else -> you("Changes to review: ${open.size}. High risk: ${open.count { it.severity >= Severity.HIGH }}. Say for each one whether it was you.", "baseline")
                 }
@@ -268,5 +288,5 @@ internal object ShieldWatch {
             }
         }))
 
-    val all: List<FeatureLink> = listOf(protect, cases, log, proof, vpn, browser, threatIntel, baseline, guardian)
+    val all: List<FeatureLink> = listOf(protect, cases, log, proof, traffic, vpn, browser, threatIntel, baseline, guardian)
 }

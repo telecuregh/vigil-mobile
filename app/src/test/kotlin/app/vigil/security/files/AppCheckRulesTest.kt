@@ -21,6 +21,15 @@ class AppCheckRulesTest {
         for (bad in listOf(null, "", "1|2|3", "2|5|9|$sha|0|", "1|5|9|zz|0|", "1|x|9|$sha|0|")) assertNull(Record.decode(bad))
     }
 
+    @Test fun `positive online evidence is refreshed daily and never reused after expiry`() {
+        val r = Record(1, 1, sha, now, "Example")
+        assertEquals("Example", AppCheckRules.currentListing(r, now + day - 1))
+        assertNull(AppCheckRules.currentListing(r, now + day))
+        assertNull(AppCheckRules.currentListing(r, now - 1))
+        assertTrue(AppCheckRules.mayAsk(r, now + day))
+        assertNull(AppCheckRules.currentListing(r.copy(malware = ""), now))
+    }
+
     @Test fun `the server is asked only with consent, plan and network`() {
         val r = mapOf("a.b" to Record(1, 1, sha))
         assertEquals(listOf("a.b"), AppCheckRules.toAsk(r, now, online = true, licensed = true, network = true))

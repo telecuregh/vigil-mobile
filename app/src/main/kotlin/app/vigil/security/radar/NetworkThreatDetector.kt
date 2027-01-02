@@ -1,5 +1,7 @@
 package app.vigil.security.radar
 
+import app.vigil.security.traffic.openObservedConnection
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -199,7 +201,12 @@ object NetworkThreatDetector {
      * Full scan: Wi-Fi, cell towers and the certificate tests, awaited to completion. Safe to call from any
      * dispatcher. Results are in [threats]; anything that could not be checked is in [notes].
      */
-    suspend fun scanNow(ctx: Context): List<NetworkThreat> = scanMutex.withLock {
+    suspend fun scanNow(ctx: Context): List<NetworkThreat> = scanReport(ctx).findings
+
+    internal data class ScanReport(val findings: List<NetworkThreat>, val limitations: List<String>)
+
+    // Read findings and limitations under the same lock, before the next scan starts.
+    internal suspend fun scanReport(ctx: Context): ScanReport = scanMutex.withLock {
         val app = ctx.applicationContext
         init(app)
         _scanning.value = true
@@ -215,7 +222,7 @@ object NetworkThreatDetector {
                 _notes.value = scanNotes.toList()
                 _lastScanMs.value = System.currentTimeMillis()
             }
-            _threats.value
+            ScanReport(_threats.value, _notes.value)
         } finally {
             _scanning.value = false
         }
@@ -470,7 +477,7 @@ object NetworkThreatDetector {
                     title = "Phone pushed down to 2G",
                     description = "Your phone is on 2G (GSM) even though 4G/5G towers are in range. 2G encryption can be broken, and fake cell towers " +
                         "(IMSI catchers, \"Stingrays\") force phones onto it. " +
-                        (if (unknown || veryStrong) "The tower is also ${if (unknown) "one Vigil has never seen" else "unusually close"}, which makes a fake tower more likely. " else "") +
+                        (if (unknown || veryStrong) "The tower is also ${if (unknown) "one ShieldLark has never seen" else "unusually close"}, which makes a fake tower more likely. " else "") +
                         "Avoid calls and texts with private details until it goes back to 4G/5G. Turning on Android's \"Allow 2G: off\" setting blocks this.",
                     details = details + ("Available" to "4G/5G towers visible but not used")
                 ))
@@ -478,7 +485,7 @@ object NetworkThreatDetector {
                     type = ThreatType.IMSI_CATCHER,
                     severity = ThreatSeverity.WARNING,
                     title = "Unfamiliar tower, unusually close",
-                    description = "Your phone joined a cell tower Vigil has never seen, and its signal (${tower.signalDbm} dBm) is far stronger than a normal tower. " +
+                    description = "Your phone joined a cell tower ShieldLark has never seen, and its signal (${tower.signalDbm} dBm) is far stronger than a normal tower. " +
                         "Portable fake towers (IMSI catchers) look like this. It can also be a new small cell. Watch for it pushing you to 2G.",
                     details = details
                 ))
@@ -565,7 +572,7 @@ object NetworkThreatDetector {
                 async(Dispatchers.IO) {
                     var conn: HttpsURLConnection? = null
                     try {
-                        conn = URL(siteUrl).openConnection() as HttpsURLConnection
+                        conn = URL(siteUrl).openObservedConnection("Network check") as HttpsURLConnection
                         conn.connectTimeout = 5000
                         conn.readTimeout = 5000
                         conn.instanceFollowRedirects = false
@@ -591,7 +598,7 @@ object NetworkThreatDetector {
         val failed = results.filter { it.outcome == SslOutcome.TLS_FAILED }.filter { r ->
             kotlinx.coroutines.delay(1_500)
             withContext(Dispatchers.IO) { runCatching {
-                (URL(r.site).openConnection() as HttpsURLConnection).run {
+                (URL(r.site).openObservedConnection("Network check") as HttpsURLConnection).run {
                     connectTimeout = 5000; readTimeout = 5000; instanceFollowRedirects = false; requestMethod = "HEAD"
                     try { connect(); false } finally { disconnect() }
                 }

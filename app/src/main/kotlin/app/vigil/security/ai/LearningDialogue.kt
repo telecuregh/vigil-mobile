@@ -47,9 +47,9 @@ internal object LearningDialogue {
                 else -> "I reserved ${r.tested} newer examples. Of ${r.matched} matches, ${r.wrong} disagreed with your labels. I only tighten the rule if it drops at least two mistakes and keeps every correct match in that check."
             }
             Ask.NEXT -> when {
-                normal < 2 -> "In Train Vigil, mark a few genuine notices or ads. Leave out private details and codes."
-                scams < 2 -> "In Train Vigil, mark a few confirmed scams. Remove personal details and codes first."
-                else -> "Show me a genuine message and a scam that sounds similar. Check the labels in Train Vigil and remove any mistakes."
+                normal < 2 -> "In Train ShieldLark, mark a few genuine notices or ads. Leave out private details and codes."
+                scams < 2 -> "In Train ShieldLark, mark a few confirmed scams. Remove personal details and codes first."
+                else -> "Show me a genuine message and a scam that sounds similar. Check the labels in Train ShieldLark and remove any mistakes."
             }
             Ask.LIMITS -> "This checks how I match your examples. It can't measure accuracy on new scams or prove who sent a message."
         }

@@ -1,5 +1,7 @@
 package app.vigil.security.update
 
+import app.vigil.security.traffic.openObservedConnection
+
 import app.vigil.security.core.Quiet.hush
 import app.vigil.security.i18n.tr
 import android.app.DownloadManager
@@ -50,6 +52,7 @@ sealed class UpdateState {
     data class NeedsPermission(val path: String) : UpdateState()
     /** Handed to Android's installer: Vigil closes for a moment and comes back updated. */
     object Installing : UpdateState()
+    class Confirm(val prompt: Intent) : UpdateState()
     object UpToDate : UpdateState()
 }
 
@@ -70,15 +73,18 @@ object UpdateManager {
 
     fun check(ctx: Context, manual: Boolean = false, backgroundTransfer:Boolean = false): UpdateManifest? {
         if (!app.vigil.security.edition.Edition.FULL) return null   // Google Play is the only source of updates; the code below is not in that edition
-        if(state.value is UpdateState.Downloading || state.value is UpdateState.Installing) return null
-        if(Prefs.pendingUpdateVersion in 1..BuildConfig.VERSION_CODE) clearPending(ctx)
+        when (val prior = state.value) {
+            is UpdateState.Downloading, UpdateState.Installing, is UpdateState.Confirm, is UpdateState.NeedsPermission, UpdateState.Checking -> return null
+            else -> if (!state.compareAndSet(prior, UpdateState.Checking)) return null
+        }
+        if(Prefs.pendingUpdateVersion in 1..BuildConfig.VERSION_CODE) clearPending(ctx, resetState = false)
         val url = channelUrl()
-        if (url.isBlank()) { if (manual) state.value = UpdateState.Error("Pair this phone or configure a signed update channel"); return null }
+        if (url.isBlank()) { state.value = if (manual) UpdateState.Error("Pair this phone or configure a signed update channel") else UpdateState.Idle; return null }
         if (!url.startsWith("https://")) { state.value = UpdateState.Error("Update channel must be https://"); return null }
         state.value = UpdateState.Checking
         Prefs.lastUpdateCheck = System.currentTimeMillis()
         return try {
-            val conn = (java.net.URL(url).openConnection() as HttpsURLConnection).apply { connectTimeout = 15000; readTimeout = 15000; setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}") }
+            val conn = (java.net.URL(url).openObservedConnection("Update check") as HttpsURLConnection).apply { connectTimeout = 15000; readTimeout = 15000; setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}") }
             PhoneUpdates.authorize(ctx,conn)
             if(conn.responseCode==401 && url==PhoneUpdates.manifest) {
                 state.value=UpdateState.Error("Pairing expired or revoked. Disconnect and pair again.")
@@ -109,6 +115,11 @@ object UpdateManager {
     /** Called when the app starts: looks for an update right away (at most every 20 minutes) instead of waiting for the background timer. */
     fun checkIfDue(ctx: Context) {
         if (!app.vigil.security.edition.Edition.FULL) return
+        if (state.value == UpdateState.Idle && Prefs.pendingUpdateVersion > BuildConfig.VERSION_CODE &&
+            File(Prefs.pendingUpdatePath).isFile) {
+            state.compareAndSet(UpdateState.Idle, UpdateState.Ready(Prefs.pendingUpdateVersion, Prefs.pendingUpdateNotes, Prefs.pendingUpdatePath))
+            return
+        }
         if (channelUrl().isBlank() || state.value is UpdateState.Downloading || state.value is UpdateState.Ready) return
         if (System.currentTimeMillis() - Prefs.lastUpdateCheck < 20 * 60_000L) return
         val app = ctx.applicationContext
@@ -141,15 +152,31 @@ object UpdateManager {
     /** One tap, like an app store: reuse a verified download if there is one, otherwise download it, then verify and install. */
     fun updateNow(ctx: Context, m: UpdateManifest) {
         if (!app.vigil.security.edition.Edition.FULL) return
+        if (!state.compareAndSet(UpdateState.Available(m), UpdateState.Downloading(m,0f))) return
         val p = Prefs.pendingUpdatePath
         if (p.isNotBlank() && Prefs.pendingUpdateVersion == m.versionCode && File(p).exists()) { install(ctx, p); return }
         installWhenDownloaded = true
         download(ctx, m)
     }
 
+    fun retryCheck(ctx: Context) {
+        val app = ctx.applicationContext
+        Thread { runCatching { check(app, manual = true) }.onFailure {
+            state.value = UpdateState.Error("Unable to check for updates. Check the connection and try again.")
+        } }.start()
+    }
+
+    fun confirmInstall(ctx: Context, prompt: UpdateState.Confirm) {
+        if (state.value !== prompt) return
+        runCatching { ctx.startActivity(prompt.prompt) }.onFailure {
+            state.compareAndSet(prompt, UpdateState.Error("Android could not open the installer. Check for updates and try again."))
+        }
+    }
+
     /** Opens Android's "Install unknown apps" page for Vigil. Back in Vigil, [onAppResumed] carries on with the install. */
     fun requestInstallPermission(ctx: Context) {
         runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { state.value = UpdateState.Error("Android could not open install settings. Check the install permission for ShieldLark in Settings.") }
     }
 
     /** Called when Vigil comes back to the screen: if installs were just allowed, continue straight into the install. */
@@ -167,7 +194,7 @@ object UpdateManager {
             val err = runCatching { downloadDirect(app, m) }.exceptionOrNull()
             if (err != null && m.apkUrl==PhoneUpdates.apk) {
                 installWhenDownloaded=false
-                state.value=UpdateState.Error("Could not download the private update. Check connectivity and pairing.")
+                state.value=UpdateState.Error(downloadProblem(err))
             } else if (err != null) {
                 EventLog.add(EventKind.UPDATE, Severity.INFO, "Direct update download failed, using background download", err.message ?: "")
                 try { downloadInner(app, m) } catch (e: Throwable) {
@@ -177,10 +204,22 @@ object UpdateManager {
         }.start()
     }
 
+    internal fun downloadProblem(error: Throwable): String = when {
+        error.message == "server returned HTTP 401" -> "Pairing expired or revoked. Open Updates and pair this phone again."
+        error.message == "server returned HTTP 416" -> "The saved download is out of date. Check again to restart."
+        error.message?.startsWith("server returned HTTP ") == true -> "The update service returned " + error.message?.substringAfter("returned ") + ". Check again later."
+        error is java.net.SocketTimeoutException -> "Download timed out. Check the connection and try again to resume."
+        error.message?.contains("ENOSPC") == true || error.message == "No storage for updates" -> "Free up storage on this phone, then try the update again."
+        else -> "The download stopped. Check your connection and try again."
+    }
+
     private val transferring=java.util.concurrent.atomic.AtomicBoolean()
     internal fun downloadDirect(ctx:Context,m:UpdateManifest, allowed:()->Boolean={true}) {
         if (!app.vigil.security.edition.Edition.FULL) return
-        if(!transferring.compareAndSet(false,true)) return
+        if (!transferring.compareAndSet(false,true)) {
+            // A competing background worker already owns the download and will publish its progress.
+            return
+        }
         try { transfer(ctx,m,allowed) } finally { transferring.set(false) }
     }
 
@@ -190,47 +229,50 @@ object UpdateManager {
         val dir = updatesDir(ctx) ?: throw IllegalStateException("No storage for updates")
         val f = File(dir, "vigil-${m.versionCode}.apk"); val part = File(dir, "vigil-${m.versionCode}.apk.part")
         if(part.length()>=m.size) part.delete()
-        val c = (java.net.URL(m.apkUrl).openConnection() as HttpsURLConnection).apply {
-            connectTimeout = 15_000; readTimeout = 30_000; setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}")
+        val c = (java.net.URL(m.apkUrl).openObservedConnection("App update") as HttpsURLConnection).apply {
+            connectTimeout = 15_000; readTimeout = 30_000; setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}")
             if (part.exists() && part.length() > 0) setRequestProperty("Range", "bytes=${part.length()}-")
         }
         PhoneUpdates.authorize(ctx,c)
-        val code = c.responseCode
-        if (code != 200 && code != 206) throw java.io.IOException("server returned HTTP $code")
-        val append = code == 206
-        val total = if (m.size > 0) m.size else (if (append) part.length() else 0L) + c.contentLengthLong.coerceAtLeast(0)
-        var done = if (append) part.length() else 0L
-        var lastUi = 0L
-        c.inputStream.use { inp -> java.io.FileOutputStream(part, append).use { out ->
-            val buf = ByteArray(256 * 1024)
-            while (true) {
-                check(allowed())
-                val n = inp.read(buf); if (n < 0) break
-                check(done+n<=m.size)
-                out.write(buf, 0, n); done += n
-                val now = System.currentTimeMillis()
-                if (now - lastUi > 150 && total > 0) { lastUi = now; state.value = UpdateState.Downloading(m, (done.toFloat() / total).coerceIn(0f, 1f)) }
-            }
-        } }
-        check(done==m.size && allowed())
+        try {
+            val code = c.responseCode
+            if (code == 416) part.delete()
+            if (code != 200 && code != 206) throw java.io.IOException("server returned HTTP $code")
+            val append = code == 206
+            val total = if (m.size > 0) m.size else (if (append) part.length() else 0L) + c.contentLengthLong.coerceAtLeast(0)
+            var done = if (append) part.length() else 0L
+            var lastUi = 0L
+            c.inputStream.use { inp -> java.io.FileOutputStream(part, append).use { out ->
+                val buf = ByteArray(256 * 1024)
+                while (true) {
+                    check(allowed())
+                    val n = inp.read(buf); if (n < 0) break
+                    check(done+n<=m.size)
+                    out.write(buf, 0, n); done += n
+                    val now = System.currentTimeMillis()
+                    if (now - lastUi > 150 && total > 0) { lastUi = now; state.value = UpdateState.Downloading(m, (done.toFloat() / total).coerceIn(0f, 1f)) }
+                }
+            } }
+            check(done==m.size && allowed())
+        } finally { c.disconnect() }
         f.delete(); if (!part.renameTo(f)) throw java.io.IOException("could not save the update")
         state.value = UpdateState.Downloading(m, 1f)
         val res = try { verifyApk(ctx, f, m.sha256.lowercase()) } catch (e: Throwable) { "Verification failed: ${e.message}" }
-        if (res != null) { f.delete(); state.value = UpdateState.Error(res); EventLog.add(EventKind.UPDATE, Severity.HIGH, "Downloaded update rejected", res); return }
+        if (res != null) { installWhenDownloaded = false; f.delete(); state.value = UpdateState.Error(res); EventLog.add(EventKind.UPDATE, Severity.HIGH, "Downloaded update rejected", res); return }
         Prefs.pendingUpdatePath = f.absolutePath; Prefs.pendingUpdateVersion = m.versionCode; Prefs.pendingUpdateNotes = m.notes
         state.value = UpdateState.Ready(m.versionCode, m.notes, f.absolutePath)
         // Go straight to the install; no second tap needed. (A background download only asks for the install permission
         // when the person tapped Update; otherwise the card on Home shows the request.)
         val ask = installWhenDownloaded; installWhenDownloaded = false
-        if(!ask) notifyReady(ctx)
-        if(allowed()) install(ctx, f.absolutePath, askPermission = ask)
+        if (!ask) runCatching { notifyReady(ctx) }
+        if (allowed()) install(ctx, f.absolutePath, askPermission = ask)
     }
 
     private fun downloadInner(ctx: Context, m: UpdateManifest) {
         val dm = ctx.getSystemService(DownloadManager::class.java) ?: throw IllegalStateException("DownloadManager unavailable")
         File(ctx.getExternalFilesDir("updates") ?: ctx.filesDir, "vigil-${m.versionCode}.apk").delete()
         val req = DownloadManager.Request(Uri.parse(m.apkUrl))
-            .setTitle(tr("Vigil ${m.versionName}")).setDescription(tr("Downloading update in the background"))
+            .setTitle(tr("ShieldLark ${m.versionName}")).setDescription(tr("Downloading update in the background"))
             .setDestinationInExternalFilesDir(ctx, "updates", "vigil-${m.versionCode}.apk")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
             .setAllowedOverMetered(!Prefs.updateWifiOnly).setAllowedOverRoaming(false)
@@ -293,7 +335,8 @@ object UpdateManager {
             if (askPermission) requestInstallPermission(ctx)
             return
         }
-        try { installInner(ctx, path); state.value = UpdateState.Installing } catch (e: Throwable) {
+        state.value = UpdateState.Installing
+        try { installInner(ctx, path) } catch (e: Throwable) {
             state.value = UpdateState.Error("Install could not start: ${e.message ?: e.javaClass.simpleName}")
             EventLog.add(EventKind.UPDATE, Severity.MEDIUM, "Update install failed to start", e.message ?: "")
         }
@@ -317,14 +360,14 @@ object UpdateManager {
         EventLog.add(EventKind.UPDATE, Severity.INFO, "Installing update", path)
     }
 
-    fun clearPending(ctx: Context) {
+    fun clearPending(ctx: Context, resetState: Boolean = true) {
         Prefs.pendingUpdatePath.takeIf { it.isNotBlank() }?.let { File(it).delete() }
         Prefs.pendingUpdatePath = ""; Prefs.pendingUpdateVersion = 0; Prefs.pendingDownloadId = -1
-        state.value = UpdateState.Idle
+        if (resetState) state.value = UpdateState.Idle
     }
 
-    private fun notifyAvailable(ctx: Context, m: UpdateManifest) = notify(ctx, "Vigil ${m.versionName} is available", m.notes.ifBlank { "Open Vigil to download the update." })
-    private fun notifyReady(ctx: Context) = notify(ctx, "Vigil update ready to install", "Tap to install. Vigil verified the file's hash and signing certificate.")
+    private fun notifyAvailable(ctx: Context, m: UpdateManifest) = notify(ctx, "ShieldLark ${m.versionName} is available", m.notes.ifBlank { "Open ShieldLark to download the update." })
+    private fun notifyReady(ctx: Context) = notify(ctx, "ShieldLark update ready to install", "Tap to install. ShieldLark verified the file's hash and signing certificate.")
 
     private fun notify(ctx: Context, title: String, text: String) {
         if (!app.vigil.security.core.Notifier.canNotify(ctx)) return

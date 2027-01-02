@@ -49,10 +49,10 @@ class EmailIdentityTest {
 
     @Test fun oldAlertsOfTheAiAloneAreCalmed() {
         fun e(title: String, vararg tags: String) = SecurityEvent(1, 1, EventKind.EMAIL, Severity.HIGH, title, "d", tags = tags.toList())
-        assertTrue(OldEmailAlerts.aiAlone(e("Mail: scam email found by Vigil's AI", "ai")))
-        assertTrue(OldEmailAlerts.aiAlone(e("Check this email in Gmail: Vigil's AI has doubts about this", "ai")))
+        assertTrue(OldEmailAlerts.aiAlone(e("Mail: scam email found by ShieldLark's AI", "ai")))
+        assertTrue(OldEmailAlerts.aiAlone(e("Check this email in Gmail: ShieldLark's AI has doubts about this", "ai")))
         assertFalse(OldEmailAlerts.aiAlone(e("Gmail: Likely phishing", "ai")))
-        assertFalse(OldEmailAlerts.aiAlone(e("Mail: scam email found by Vigil's AI", "ai", "ai-injection")))
+        assertFalse(OldEmailAlerts.aiAlone(e("Mail: scam email found by ShieldLark's AI", "ai", "ai-injection")))
         assertEquals(Severity.LOW, OldEmailAlerts.calmed(e("x", "ai")).severity)
     }
 }

@@ -224,7 +224,7 @@ object LocalLlm {
         var shown = -1
         val mine = cancels
         val result = files(ctx).run(model, EnterpriseClient.baseUrl() + "/models/" + model.file,
-            EnterpriseClient.authHeaders(ctx) + ("User-Agent" to "Vigil/${BuildConfig.VERSION_NAME}"), { cancels == mine && keepGoing() }) { done, checking ->
+            EnterpriseClient.authHeaders(ctx) + ("User-Agent" to "ShieldLark/${BuildConfig.VERSION_NAME}"), { cancels == mine && keepGoing() }) { done, checking ->
             val pct = (done * 1000 / model.bytes).toInt() + if (checking) 10_000 else 0
             if (pct != shown && cancels == mine) { shown = pct; state.value = State.Downloading((done * 100 / model.bytes).toInt(), done, model.bytes, checking) }
         }
@@ -235,9 +235,9 @@ object LocalLlm {
             is ModelDownload.Result.Refused -> {
                 state.value = State.Failed(when (result.why) {
                     ModelDownload.Why.NO_SPACE -> "Not enough free storage. This AI needs about ${AiModel.text(AiTier.spaceNeeded(model, files(ctx).have(model)))} free."
-                    ModelDownload.Why.PLAN -> "The on-device AI is part of Vigil Premium."
+                    ModelDownload.Why.PLAN -> "The on-device AI is part of ShieldLark Premium."
                     ModelDownload.Why.NOT_THERE -> "The on-device AI isn't available on the server yet."
-                    ModelDownload.Why.WRONG_FILE -> "The downloaded file was not the one Vigil expects, so it was deleted. Try again later."
+                    ModelDownload.Why.WRONG_FILE -> "The downloaded file was not the one ShieldLark expects, so it was deleted. Try again later."
                     else -> "The server could not send the on-device AI. Try again later."
                 })
                 false
@@ -397,12 +397,12 @@ object LocalLlm {
     /** A user-confirmed release never preempts a conversation, scan or live look. */
     internal fun releaseIdle():String = queue.run(TurnQueue.Who.WARM,0) {
         if (engine==null) "No idle model was loaded."
-        else if (looking!=null || writing!=null || queue.wanted) "Vigil is busy. Nothing changed."
+        else if (looking!=null || writing!=null || queue.wanted) "ShieldLark is busy. Nothing changed."
         else {
             unload()
             "Released the idle model. Your next answer may take longer."
         }
-    } ?: "Vigil is busy. Nothing changed."
+    } ?: "ShieldLark is busy. Nothing changed."
 
     private fun unload() {
         closeChats()
@@ -928,9 +928,9 @@ object LocalLlm {
 
     private fun problem(ctx: Context): String = when (val s = state.value) {
         is State.Failed -> s.why
-        State.Unsupported -> if (!supported()) "Offline chat needs a 64-bit ARM phone. Vigil tools remain available." else "This phone does not have enough memory for the on-device AI. Vigil's guides and tools still work."
+        State.Unsupported -> if (!supported()) "Offline chat needs a 64-bit ARM phone. ShieldLark tools remain available." else "This phone does not have enough memory for the on-device AI. ShieldLark's guides and tools still work."
         State.Off -> "The on-device AI is off. Turn it on in AI settings to chat."
-        is State.Downloading, is State.Waiting -> "The on-device AI is still downloading. Vigil's guides and tools work in the meantime."
+        is State.Downloading, is State.Waiting -> "The on-device AI is still downloading. ShieldLark's guides and tools work in the meantime."
         else -> "Download the on-device AI in AI settings to chat."
     }
     fun whyNot(ctx: Context): String { refresh(ctx); return problem(ctx) }

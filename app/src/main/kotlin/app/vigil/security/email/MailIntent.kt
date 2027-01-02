@@ -1,6 +1,9 @@
 package app.vigil.security.email
 
 import app.vigil.security.ml.Advice
+import app.vigil.security.ml.IntentCue
+import app.vigil.security.ml.PublicationMail
+import app.vigil.security.ml.UrlVerdict
 import app.vigil.security.ml.UrlRedirects
 import app.vigil.security.ml.UrlFeaturizer
 import app.vigil.security.proof.Row
@@ -8,6 +11,7 @@ import org.jsoup.Jsoup
 
 /** Describes observable requests, never authenticates a sender or opens a URL. */
 internal object MailIntent {
+    const val NO_REQUEST = "No clear request found in the text checked."
     const val ACTION = "What they ask you to do"
     const val METHOD = "How they ask"
     const val REASON = "Stated reason"
@@ -43,6 +47,29 @@ internal object MailIntent {
         val active = clean.replace(ignore.replace(Advice.without(text.take(20_000)), " "), " ")
         if (!active.contains(quote,true)) return false
         return actionVerb.containsMatchIn(topic.replace(web.replace(quote," "), " "))
+    }
+
+    /** A quoted instruction must carry the risky action itself. An unrelated URL elsewhere is not enough. */
+    fun consequential(ask: String): Boolean {
+        val words = web.replace(ask, " ")
+        return listOf(transfer, login, install, call, attachment, qr).any { it.containsMatchIn(words) } ||
+            (give.containsMatchIn(words) && sensitive.containsMatchIn(words)) ||
+            app.vigil.security.ml.ScamJudge.neverAsked(words)
+    }
+
+    private val references = Regex("""(?i)\b(?:unsubscribe|subscription preferences|mailing list|newsletters?|weekly digest|listinfo|in this (?:issue|edition)|list archives?|leave (?:us )?a review|rate (?:us|your experience)|give us feedback|share your feedback|take (?:our|a) survey)\b""")
+    private val riskyTopic = Regex("""(?i)\b(?:accounts?|passwords?|credentials?|passcode|pin|otp|gift cards?|bank|cards?|invoice|wallet|cash|refund|billing|payments?|transfer|deposit|crypto\w*|bitcoin|login|sign[ -]?in|verify|authenticate|activate|claim|win|won|prize|urgent\w*|immediately|unlock|suspend\w*|restricted|penalty|fees?|install|attachment|download|upload|qr|whatsapp|telegram|confidential)\b|[$£€]\s?\d""")
+
+    /** An unfamiliar reference in a newsletter or a feedback request does not
+     * corroborate a wording score. Only eligible after every destination was checked. */
+    fun referenceOnly(text: String, urls: Collection<UrlVerdict>): Boolean {
+        if (text.length !in 40..4000 || urls.size !in 1..8 || urls.any {
+            !PublicationMail.direct(it) || it.hosts.size != 1 ||
+                UrlFeaturizer.sharedHost(it.host) || it.openHost != it.displayHost
+        }) return false
+        val words = web.replace(text, " ")
+        return references.containsMatchIn(words) && !riskyTopic.containsMatchIn(words) &&
+            !threat.containsMatchIn(words) && !consequential(words) && !messenger.containsMatchIn(words)
     }
 
     private fun rank(label: String) = when {
@@ -93,17 +120,30 @@ internal object MailIntent {
     fun explain(r: EmailReport): Reading {
         val source = r.source
         val body = source?.let { it.requestPassage.ifBlank { it.written.ifBlank { it.text } } } ?: r.bodyPreview
-        return read(r.subject + "\n" + body, source?.buttons.orEmpty())
+        return read(r.subject + "\n" + body, source?.buttons.orEmpty(), cue = r.intent)
     }
 
-    fun read(raw: String, anchors: List<Pair<String,String>> = emptyList(), sms: Boolean = false): Reading {
-        val limited = raw.take(if (sms) 20_000 else 40_400)
-        val current = limited.lineSequence().takeWhile { !quotedHistory.matches(it.trim()) }
-            .filterNot { it.trimStart().startsWith(">") }.joinToString("\n")
-        val active = reported.replace(ignore.replace(Advice.without(current), " "), " ")
+    private fun currentText(limited: String) = limited.lineSequence().takeWhile { !quotedHistory.matches(it.trim()) }
+        .filterNot { it.trimStart().startsWith(">") }.joinToString("\n")
+
+    private fun active(current: String) = reported.replace(ignore.replace(Advice.without(current), " "), " ")
+    internal fun activeText(text: String) = active(currentText(text))
+
+    fun read(raw: String, anchors: List<Pair<String,String>> = emptyList(), sms: Boolean = false,
+             cue: IntentCue = IntentCue.UNCLEAR): Reading {
+        val current = currentText(raw.take(if (sms) 20_000 else 40_400))
+        val active = active(current)
         val base = interpret(current,active, anchors, sms)
         if (base.purpose == "Account setup") return base.copy(verify = "Return to the signup screen you opened yourself. Keep the code private.")
-        return RequestGuide.explain(active, base)
+        val observed = RequestGuide.explain(active, base)
+        // Never substitute a guess for an observed request, channel, deadline or safety instruction.
+        if (observed.action != NO_REQUEST || observed.pressure.isNotBlank() ||
+            observed.verify.isNotBlank() || observed.reason.isNotBlank()) return observed
+        return when (cue) {
+            IntentCue.REQUEST -> observed.copy(action = "A reply or other action may be expected.")
+            IntentCue.STATEMENT -> observed.copy(action = "This reads like an update. No clear request found.")
+            IntentCue.UNCLEAR -> observed
+        }
     }
 
     private fun interpret(raw: String, active: String, anchors: List<Pair<String,String>>, sms: Boolean): Reading {
@@ -161,7 +201,7 @@ internal object MailIntent {
             reply.containsMatchIn(channel) -> "Reply to the sender."
             else -> ""
         }
-        val action = if (instruction.isEmpty()) "No clear request found in the text checked."
+        val action = if (instruction.isEmpty()) NO_REQUEST
             else "The sender asks you to " + instruction.replaceFirstChar { it.lowercaseChar() }
         val purpose = when {
             secret != null || login.containsMatchIn(words) -> "Account or identity request"

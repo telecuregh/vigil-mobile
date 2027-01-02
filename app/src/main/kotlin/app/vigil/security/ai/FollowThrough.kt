@@ -45,7 +45,7 @@ internal object FollowThrough {
             Topic.MATCHED -> return reply("The activity in the app is the stronger evidence. There's no need to reply to the message or use its links.")
             Topic.UNEXPECTED -> return reply("Contact the provider through the official app about the unfamiliar activity. Don't use the message's links or phone numbers.")
             Topic.READ -> return reply("What does it say? Leave out names, passwords and codes. I'll check the words you give me next. Say cancel to skip it.")
-            Topic.TRAIN -> return reply("Show me a genuine example and a suspicious one in Train Vigil. Leave out private codes. I compare what the message asks you to do, including where a link or payment goes.","train")
+            Topic.TRAIN -> return reply("Show me a genuine example and a suspicious one in Train ShieldLark. Leave out private codes. I compare what the message asks you to do, including where a link or payment goes.","train")
             Topic.PROMOTION -> return reply("I found a sales offer without a clear request for private details or a risky payment. That doesn't verify the seller. Check the offer in the store's own app.")
             Topic.ROUTINE -> return reply("It reads like an update about something already done. That doesn't prove who sent it. Does the same activity appear when you open the official app yourself?")
             Topic.UNKNOWN -> return reply("I don't have enough evidence to trust the sender. Did they ask you to pay, open a link or share a code?")
@@ -140,6 +140,10 @@ internal object FollowThrough {
         val q=spokenWordsOf(question)
         return when {
             q in setOf("say that again","repeat that","say it again") -> "Repeat the last point briefly without adding new facts."
+            q in setOf("keep it short","shorter","in simple terms","plain english","say it simply","i dont get it","i dont understand","simplify it") ->
+                "Rephrase the last point in one or two plain sentences. Keep the important caution. Avoid repeating the original wording."
+            q in setOf("i tried that","that didnt work","still nothing","that doesnt work","it didnt work","same problem") ->
+                "They tried your last suggestion without success. Offer a different next step or ask what happened. Do not repeat the failed step."
             q in why || q in next || q in setOf("go on","and then","give me an example","explain it simply","what about that") ->
                 "Continue the last topic directly. Add one concrete detail or example instead of restarting."
             q.startsWith("no i meant ") || q.startsWith("actually i meant ") -> "Use their correction in place of the earlier assumption. Answer it directly."

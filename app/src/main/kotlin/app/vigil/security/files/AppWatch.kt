@@ -211,7 +211,9 @@ object AppWatch {
 
     /** Why this file is known to be harmful, or null. Only a proven listing counts; a weaker one is not a reason to alarm anyone. */
     private fun harm(r: AppCheckRules.Record): String? {
-        if (r.malware.isNotEmpty()) return "This exact app is on a malware list as ${r.malware}. Uninstall it."
+        AppCheckRules.currentListing(r, System.currentTimeMillis())?.let {
+            return "The last online check listed this file as $it. Confirm the current result before removing the app."
+        }
         return ThreatIntelEngine.checkFile(r.sha256)?.takeIf { it.band == IntelBand.PROOF }?.let { IntelConsult.fileText(it).removeSuffix("Don't open it.").trimEnd() + " Uninstall it." }
     }
 

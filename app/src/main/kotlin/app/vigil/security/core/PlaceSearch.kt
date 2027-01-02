@@ -1,5 +1,10 @@
 package app.vigil.security.core
 
+import app.vigil.security.traffic.Outbound
+import app.vigil.security.traffic.observedStatus
+
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import app.vigil.security.BuildConfig
 import app.vigil.security.enterprise.EnterpriseClient
@@ -24,13 +29,13 @@ object PlaceSearch {
 
     /** Blocking: call from a background thread. */
     fun search(ctx: Context, query: String): Result = runCatching {
-        val c = (URL(EnterpriseClient.baseUrl() + "/api/assistant/places").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; connectTimeout = 8_000; readTimeout = 25_000; doOutput = true
-            setRequestProperty("Content-Type", "application/json"); setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}")
+        val c = (URL(EnterpriseClient.baseUrl() + "/api/assistant/places").openObservedConnection("Place search") as HttpURLConnection).apply {
+            instanceFollowRedirects = false; requestMethod = "POST"; connectTimeout = 8_000; readTimeout = 25_000; doOutput = true
+            setRequestProperty("Content-Type", "application/json"); setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}")
             EnterpriseClient.authHeaders(ctx).forEach { (k, v) -> setRequestProperty(k, v) }
         }
         c.outputStream.use { it.write(buildJsonObject { put("q", JsonPrimitive(query.trim().take(200))) }.toString().toByteArray()) }
-        when (val code = c.responseCode) {
+        when (val code = c.observedStatus(Outbound.PLACE)) {
             200 -> Result.Found(Json.parseToJsonElement(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }).jsonObject["places"]!!.jsonArray.mapNotNull { e ->
                 val o = e.jsonObject
                 Place(o["name"]?.jsonPrimitive?.content ?: return@mapNotNull null, o["lat"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null,

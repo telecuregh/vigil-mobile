@@ -17,7 +17,7 @@ import kotlinx.serialization.json.*
 
 /** The assistant's hand on every Vigil feature: how it stands, its switches, and the checks it can run. */
 internal object FeatureBrain {
-    const val SOURCE = "Vigil features"
+    const val SOURCE = "ShieldLark features"
 
     /** Everything that can be asked for by name. */
     val names: List<FeatureWords.Name> by lazy {
@@ -65,7 +65,7 @@ internal object FeatureBrain {
                 }
             }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-        catch (e: Exception) { CrashReporter.recordCaught("FeatureBrain", e); say(tr("Vigil could not do that on this phone."), a.route) }
+        catch (e: Exception) { CrashReporter.recordCaught("FeatureBrain", e); say(tr("ShieldLark could not do that on this phone."), a.route) }
     }
 
     /** Where the switch that turns it off really is: a few features have theirs only in Settings. */
@@ -79,7 +79,7 @@ internal object FeatureBrain {
 
     /** Also called for the person's tap on the button. "Done" only when the switch really reads as on afterwards. */
     fun turnOn(ctx: Context, route: String, key: String): Outcome {
-        val s = FeatureLinks.of(route)?.switches?.firstOrNull { it.key == key } ?: return Outcome.Cannot("Vigil has no switch called that.")
+        val s = FeatureLinks.of(route)?.switches?.firstOrNull { it.key == key } ?: return Outcome.Cannot("ShieldLark has no switch called that.")
         val o = s.turnOn(ctx)
         return if (o is Outcome.Done && !s.on(ctx)) Outcome.NeedsYou("Finish turning it on here.", route) else o
     }
@@ -120,7 +120,7 @@ internal object FeatureBrain {
     fun forModel(ctx: Context, wanted: String): String {
         val k = FeatureWords.key(wanted)
         val route = names.firstOrNull { it.words == k }?.route ?: names.firstOrNull { k.length > 3 && (k in it.words || (it.words.length > 3 && it.words in k)) }?.route
-            ?: return buildJsonObject { put("error", "Vigil has no feature called that.") }.toString()
+            ?: return buildJsonObject { put("error", "ShieldLark has no feature called that.") }.toString()
         val f = FeatureLinks.of(route)
         val tool = FeatureGuide.tools.firstOrNull { it.route == route }
         return buildJsonObject {
@@ -148,7 +148,7 @@ internal object FeatureBrain {
                 FeatureWords.Kind.FEATURE -> "show how it stands: " + name(n.route)
             }
         }
-        val system = "Match a phone owner's order to one item of the LIST from the security app Vigil. Reply with JSON only: {\"item\":2,\"want\":\"on\"}. " +
+        val system = "Match a phone owner's order to one item of the LIST from the security app ShieldLark. Reply with JSON only: {\"item\":2,\"want\":\"on\"}. " +
             "want is on, off, run or status. Use item 0 when none clearly fits, or when it is a question or chat and not an order about the app."
         val schema = """{"type":"object","properties":{"item":{"type":"integer"},"want":{"enum":["on","off","run","status"]}},"required":["item","want"],"additionalProperties":false}"""
         val reply = LocalLlm.judge(ctx, { system }, schema, listOf("LIST:\n" + near.mapIndexed { i, n -> "${i + 1}. ${label(n)}" }.joinToString("\n") + "\nORDER: " + said.take(160))) ?: return@withContext null

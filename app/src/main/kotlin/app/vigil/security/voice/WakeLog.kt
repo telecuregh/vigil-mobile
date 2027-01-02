@@ -26,5 +26,5 @@ object WakeLog {
         else { last = what; times = 1; lines.value = (old + "$at  $what").takeLast(MAX) }
     }
     @Synchronized fun clear() { lines.value = emptyList(); last = ""; times = 1 }
-    fun report() = "Vigil ${BuildConfig.VERSION_NAME}, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" + lines.value.joinToString("\n")
+    fun report() = "ShieldLark ${BuildConfig.VERSION_NAME}, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" + lines.value.joinToString("\n")
 }

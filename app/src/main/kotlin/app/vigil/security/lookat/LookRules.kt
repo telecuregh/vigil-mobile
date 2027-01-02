@@ -82,7 +82,7 @@ object LookRules {
     const val HEAD_DANGER = "Stop. This shows signs of a scam."
     const val HEAD_CAUTION = "Be careful. Check this before you do what it asks."
     const val HEAD_NOTHING = "No warning signs found. That does not mean it is safe."
-    const val HEAD_UNREAD = "Vigil could not read any words or codes here, so nothing was checked."
+    const val HEAD_UNREAD = "ShieldLark could not read any words or codes here, so nothing was checked."
     const val HEAD_UNCHECKED = "Not everything could be checked. Do not treat this as safe."
 
     const val TODO_DANGER = "Do not pay, call, reply or open anything from it."
@@ -91,7 +91,7 @@ object LookRules {
     const val TODO_PARKING = "A scam sticker can be placed over the real parking code. Pay at the machine or in the city's official parking app instead."
     const val TODO_BILL = "Check a bill against your own account or an old bill before you pay, especially if the account number or address changed."
     const val TODO_RECEIPT = "A picture is never proof of payment. Look for the money in your own account."
-    const val TODO_QR = "Vigil did not open the code. Open a code only if you know who put it there."
+    const val TODO_QR = "ShieldLark did not open the code. Open a code only if you know who put it there."
     const val TODO_RETAKE = "Try again closer, flat, in good light, with the words filling the picture."
 
     private val PARKING = Regex("(?i)\\b(?:parking|park here|meter|pay to park|zone\\s*#?\\s*\\d+|estacionamiento|parqu[ií]metro)\\b")

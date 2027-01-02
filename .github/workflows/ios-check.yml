@@ -9,7 +9,7 @@ permissions:
 jobs:
   ios:
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,9 +31,14 @@ jobs:
           test -s "$app/PrivacyInfo.xcprivacy"
           test -s "$app/Assets.car"
           test -x "$app/Vigil"
+          python3 ios/Tests/preflight.py --bundle "$app"
           plutil -lint "$app/Info.plist"
       - name: Test message and link checks
         if: always()
         run: |
-          xcrun --sdk macosx swiftc ios/Vigil/Inspection.swift ios/Tests/main.swift -o "$RUNNER_TEMP/checks"
+          python3 -B -m unittest discover -s ios/Tests -p 'test_*.py'
+          python3 -B ios/Tests/preflight.py --portable
+          xcrun --sdk macosx swiftc ios/Vigil/Inspection.swift ios/Vigil/Checks.swift ios/Tests/main.swift -o "$RUNNER_TEMP/checks"
           "$RUNNER_TEMP/checks"
+      - name: Exercise native iPhone UI on a disposable simulator
+        run: python3 -B ios/Tests/native_ui.py --simulator --result "$RUNNER_TEMP/VigilUI.xcresult"

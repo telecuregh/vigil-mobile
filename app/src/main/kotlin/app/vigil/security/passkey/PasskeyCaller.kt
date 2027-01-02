@@ -35,25 +35,25 @@ sealed class PasskeyCaller {
 @RequiresApi(34)
 internal object PasskeyCallers {
     fun resolve(ctx: Context, info: CallingAppInfo?): PasskeyCaller {
-        if (info == null) return PasskeyCaller.Refused("Android did not say which app is asking, so Vigil can't continue.")
+        if (info == null) return PasskeyCaller.Refused("Android did not say which app is asking, so ShieldLark can't continue.")
         if (info.isOriginPopulated()) {
             val list = Passkeys.privilegedAllowlist(ctx)
-                ?: return PasskeyCaller.Refused("Vigil's list of trusted browsers could not be read. Reinstall or update Vigil and try again.")
+                ?: return PasskeyCaller.Refused("ShieldLark's list of trusted browsers could not be read. Reinstall or update ShieldLark and try again.")
             val origin = try {
                 info.getOrigin(list)
             } catch (_: IllegalStateException) {
                 // The library's signal for "names a website but is not on the list".
-                return PasskeyCaller.Refused("Vigil doesn't recognize ${label(ctx, info.packageName)} as a trusted browser, so it can't be sure which website is asking. Use a browser such as Chrome, Firefox, Brave, Edge or Samsung Internet.")
+                return PasskeyCaller.Refused("ShieldLark doesn't recognize ${label(ctx, info.packageName)} as a trusted browser, so it can't be sure which website is asking. Use a browser such as Chrome, Firefox, Brave, Edge or Samsung Internet.")
             } catch (e: IllegalArgumentException) {
                 Passkeys.report("allowlist-format", e)
-                return PasskeyCaller.Refused("Vigil's list of trusted browsers could not be read. Reinstall or update Vigil and try again.")
+                return PasskeyCaller.Refused("ShieldLark's list of trusted browsers could not be read. Reinstall or update ShieldLark and try again.")
             }
             if (origin.isNullOrBlank()) return PasskeyCaller.Refused("The browser did not say which website is asking.")
             return PasskeyCaller.Web(info.packageName, origin)
         }
         val signing = info.signingInfo
         val current = signing.apkContentsSigners?.filterNotNull().orEmpty()
-        val first = current.firstOrNull() ?: return PasskeyCaller.Refused("Vigil could not read how ${label(ctx, info.packageName)} is signed.")
+        val first = current.firstOrNull() ?: return PasskeyCaller.Refused("ShieldLark could not read how ${label(ctx, info.packageName)} is signed.")
         val signers = if (signing.hasMultipleSigners()) {
             AppSigners(current.map { AssetLinks.fingerprint(sha256(it.toByteArray())) }.toSet(), allRequired = true)
         } else {

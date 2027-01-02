@@ -1,5 +1,6 @@
 package app.vigil.security
 
+import app.vigil.security.identity.PrivacyActivity
 import app.vigil.security.i18n.tr
 import kotlinx.coroutines.launch
 import android.app.Application
@@ -27,7 +28,12 @@ class VigilApp : Application() {
         // Vigil's language first: everything below may already show or announce something.
         CrashReporter.guard("I18n.init") { app.vigil.security.i18n.I18n.init(this) { CrashReporter.guard("createChannels") { createChannels() } } }
         Prefs.init(this)
+        PrivacyActivity.init(this)
         app.vigil.security.ml.UrlFeaturizer.suffixes = { app.vigil.security.autofill.AutofillContext.suffixes(this) }
+        // Read-only mailbox rechecks omit Context to avoid recording history twice.
+        // Make the same bundled evidence available lazily in those checks.
+        app.vigil.security.ml.GovernmentDirectory.openAsset = { assets.open(app.vigil.security.ml.GovernmentDirectory.ASSET) }
+        app.vigil.security.ml.MessageIntentModel.openAsset = { assets.open(app.vigil.security.ml.MessageIntentModel.MODEL) }
         app.vigil.security.ui.theme.ThemeState.load(Prefs.themeMode)
         app.vigil.security.core.ServiceFlags.load()
         // Open record stores before any background detector can forward its first event.
@@ -42,6 +48,7 @@ class VigilApp : Application() {
             app.vigil.security.money.MoneyAgent.start = { c, task -> app.vigil.security.agent.AgentFlow.startFromHub(c, task) }
         }
         CrashReporter.guard("EventLog.init") { EventLog.init(this) }
+        CrashReporter.guard("PhoneDetection.start") { app.vigil.security.ai.PhoneDetection.start() }
         Thread { CrashReporter.guard("SafeFiles.sweep") { app.vigil.security.safeshare.SafeFiles.sweep(this) } }.start()
         CrashReporter.guard("OldEmailAlerts") { app.vigil.security.email.FamiliarSenders.app = applicationContext; app.vigil.security.email.OldEmailAlerts.calmDown(this) }
         app.vigil.security.motion.SnatchLock.accessibilityReady = { app.vigil.security.overlay.VigilAccessibilityService.connected.value }
@@ -156,8 +163,8 @@ class VigilApp : Application() {
         })
         nm.createNotificationChannel(NotificationChannel(CH_SERVICE, tr(getString(R.string.notif_channel_service)), NotificationManager.IMPORTANCE_LOW))
         // The one notice Android demands while Vigil listens. A channel of its own, so nothing set for others can give it a sound.
-        nm.createNotificationChannel(NotificationChannel(CH_LISTEN, tr("Hey Vigil"), NotificationManager.IMPORTANCE_LOW).apply {
-            description = tr("The notice Android shows while Vigil listens. It never makes a sound.")
+        nm.createNotificationChannel(NotificationChannel(CH_LISTEN, tr("Hey ShieldLark"), NotificationManager.IMPORTANCE_LOW).apply {
+            description = tr("The notice Android shows while ShieldLark listens. It never makes a sound.")
             setSound(null, null); enableVibration(false); enableLights(false); setShowBadge(false)
         })
         nm.createNotificationChannel(NotificationChannel(CH_UPDATES, tr(getString(R.string.notif_channel_updates)), NotificationManager.IMPORTANCE_DEFAULT))

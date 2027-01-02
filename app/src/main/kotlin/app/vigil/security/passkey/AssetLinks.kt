@@ -1,5 +1,7 @@
 package app.vigil.security.passkey
 
+import app.vigil.security.traffic.openObservedConnection
+
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -127,7 +129,7 @@ object AssetLinkHttp {
     private const val TIMEOUT_MS = 5_000
 
     fun fetch(url: String): AssetLinkFetch {
-        val conn = try { URI(url).toURL().openConnection() as? HttpsURLConnection } catch (_: Exception) { null } ?: return AssetLinkFetch.Unusable
+        val conn = try { URI(url).toURL().openObservedConnection("App and website association") as? HttpsURLConnection } catch (_: Exception) { null } ?: return AssetLinkFetch.Unusable
         return try {
             conn.instanceFollowRedirects = false
             conn.connectTimeout = TIMEOUT_MS

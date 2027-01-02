@@ -1,5 +1,7 @@
 package app.vigil.security.integrity
 
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import app.vigil.security.BuildConfig
 import app.vigil.security.enterprise.EnterpriseClient
@@ -22,7 +24,7 @@ import javax.net.ssl.HttpsURLConnection
 object PlayIntegrity {
     fun headers(ctx: Context): Map<String, String> = runCatching {
         val dh = EnterpriseClient.deviceUid(ctx)
-        val c = (java.net.URL(EnterpriseClient.baseUrl() + "/api/public/integrity/nonce").openConnection() as HttpsURLConnection).apply {
+        val c = (java.net.URL(EnterpriseClient.baseUrl() + "/api/public/integrity/nonce").openObservedConnection("App integrity") as HttpsURLConnection).apply {
             requestMethod = "POST"; connectTimeout = 8000; readTimeout = 8000; doOutput = true
             setRequestProperty("Content-Type", "application/json"); setRequestProperty("X-Device-Hash", dh)
         }

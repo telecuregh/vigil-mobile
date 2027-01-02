@@ -129,7 +129,7 @@ fun LiveAiCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(8.dp))
-            Text("Vigil's AI · live", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text("ShieldLark's AI · live", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         }
         if (!active) {
             Quiet("The AI is watching another part of this screen.")
@@ -217,9 +217,9 @@ private fun Live(kind: LiveKind, scene: () -> LiveScene, frame: (() -> Bitmap?)?
         LivePhase.WATCHING -> "Watching. It looks again when something changes."
         LivePhase.IDLE -> "Nothing to watch yet. Start a scan or take a picture, and the AI looks along."
         LivePhase.NO_ANSWER -> "The AI had no answer this time. It tries again by itself."
-        LivePhase.HEAT -> "Resting while the phone cools down. Vigil's own checks keep working."
-        LivePhase.SAVER -> "Resting because battery saver is on. Vigil's own checks keep working."
-        LivePhase.HELD, LivePhase.NEEDS_MODEL -> "The AI can't run right now. Vigil's own checks keep working."
+        LivePhase.HEAT -> "Resting while the phone cools down. ShieldLark's own checks keep working."
+        LivePhase.SAVER -> "Resting because battery saver is on. ShieldLark's own checks keep working."
+        LivePhase.HELD, LivePhase.NEEDS_MODEL -> "The AI can't run right now. ShieldLark's own checks keep working."
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (!paused && ui.phase == LivePhase.LOOKING) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
@@ -240,7 +240,7 @@ private fun Live(kind: LiveKind, scene: () -> LiveScene, frame: (() -> Bitmap?)?
         }
     }
     if (speak && !paused) Speaker(concern ?: Concern.NONE, ui.view)
-    Text("The AI on this phone can be wrong, and finding nothing is not proof. It adds to Vigil's own warnings on this screen and never replaces them.",
+    Text("The AI on this phone can be wrong, and finding nothing is not proof. It adds to ShieldLark's own warnings on this screen and never replaces them.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

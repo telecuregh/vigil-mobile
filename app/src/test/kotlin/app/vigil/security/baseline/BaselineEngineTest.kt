@@ -235,10 +235,10 @@ class BaselineEngineTest {
             Facet.DEVICE_ADMIN to ok(), Facet.VPN to ok(setting(Policy.VPN_ALWAYS_ON, "")), Facet.OVERLAY to ok(), Facet.INSTALL_SOURCES to ok())
         val out = engine.observe(s, obs(later,
             Facet.APPS to ok(app("a.one"), app(own, installer = "", risky = "sms,accessibility,admin")),
-            Facet.ACCESSIBILITY to ok(svc(own), Item("$own/.overlay.VigilAccessibilityService", "Vigil", "")),
+            Facet.ACCESSIBILITY to ok(svc(own), Item("$own/.overlay.VigilAccessibilityService", "ShieldLark", "")),
             Facet.NOTIFICATION_LISTENER to ok(svc(own)),
             Facet.DEVICE_ADMIN to ok(svc(own)),
-            Facet.VPN to ok(Item(Policy.VPN_APP_PREFIX + own, "Vigil", own), setting(Policy.VPN_ALWAYS_ON, own, pkg = own)),
+            Facet.VPN to ok(Item(Policy.VPN_APP_PREFIX + own, "ShieldLark", own), setting(Policy.VPN_ALWAYS_ON, own, pkg = own)),
             Facet.OVERLAY to ok(app(own, installer = "")),
             Facet.INSTALL_SOURCES to ok(app(own, installer = ""))))
         assertTrue(out.created.toString(), out.created.isEmpty())
@@ -956,7 +956,7 @@ class BaselineEngineTest {
         val note = ours.created.single()
         assertEquals(Severity.INFO, note.severity)
         assertEquals(Policy.WHY_LOCKDOWN_OWN, note.why)
-        assertTrue(note.title.contains("Vigil's VPN"))
+        assertTrue(note.title.contains("ShieldLark's VPN"))
         assertTrue(ours.announce.isEmpty())
         assertTrue(engine.needsReview(ours.state).isEmpty())
         // Not marked (another VPN, or Vigil could not tell): still worth a look, as before.

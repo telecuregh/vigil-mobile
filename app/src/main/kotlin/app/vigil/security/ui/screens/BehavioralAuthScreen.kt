@@ -193,6 +193,7 @@ fun BehavioralAuthScreen(onBack: (() -> Unit)? = null) {
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = app.vigil.security.ui.securityBarColors(),
                 title = { Text("Behavioral Auth", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = goBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
@@ -244,7 +245,7 @@ fun BehavioralAuthScreen(onBack: (() -> Unit)? = null) {
                             Column(Modifier.weight(1f)) {
                                 Text("Continuous behavioral authentication", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    if (enabled) "On: learning and checking while you use Vigil" else "Off: nothing is learned or checked",
+                                    if (enabled) "On: learning and checking while you use ShieldLark" else "Off: nothing is learned or checked",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -252,8 +253,8 @@ fun BehavioralAuthScreen(onBack: (() -> Unit)? = null) {
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "What it reads: how you tap, swipe and type inside Vigil, how you hold and move the phone while Vigil is open, " +
-                                "and which apps you switch between (the last one needs Vigil's accessibility service). " +
+                            "What it reads: how you tap, swipe and type inside ShieldLark, how you hold and move the phone while ShieldLark is open, " +
+                                "and which apps you switch between (the last one needs ShieldLark's accessibility service). " +
                                 "Android does not let any app read your touches in other apps. Everything stays on this phone.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -282,7 +283,7 @@ fun BehavioralAuthScreen(onBack: (() -> Unit)? = null) {
                                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold
                             )
                             Text(
-                                "Vigil does not recognize how this phone is being used. Confirm with your fingerprint or screen lock." +
+                                "ShieldLark does not recognize how this phone is being used. Confirm with your fingerprint or screen lock." +
                                     if (failCount > 0) " Failed attempts: $failCount." else "",
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -303,8 +304,8 @@ fun BehavioralAuthScreen(onBack: (() -> Unit)? = null) {
                         Text(if (counts.sensorsActive) "Sensors are listening" else "Sensors are off",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
-                        SignalRow("Touch gestures", counts.touch, "taps and swipes inside Vigil")
-                        SignalRow("Typing events", counts.typing, "keystrokes inside Vigil")
+                        SignalRow("Touch gestures", counts.touch, "taps and swipes inside ShieldLark")
+                        SignalRow("Typing events", counts.typing, "keystrokes inside ShieldLark")
                         SignalRow("Motion samples", counts.accel + counts.gyro, "phone movement and grip")
                         SignalRow("App switches", counts.usage, "needs the accessibility service")
                         SignalRow("Scrolls", counts.scroll, "vertical swipes")
@@ -322,8 +323,8 @@ fun BehavioralAuthScreen(onBack: (() -> Unit)? = null) {
                             Text("Create your behavioral profile", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Vigil builds a profile from your real input. After you create it, use the training pad for a couple of minutes " +
-                                    "and keep using Vigil normally. About ${BehavioralEngine.MIN_SAMPLES_CLASSIFY} samples are needed before any matching, " +
+                                "ShieldLark builds a profile from your real input. After you create it, use the training pad for a couple of minutes " +
+                                    "and keep using ShieldLark normally. About ${BehavioralEngine.MIN_SAMPLES_CLASSIFY} samples are needed before any matching, " +
                                     "and ${BehavioralProfile.MIN_SAMPLES_RELIABLE} for a reliable profile.",
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -440,7 +441,7 @@ fun BehavioralAuthScreen(onBack: (() -> Unit)? = null) {
                             lockVault = v; TrustManager.tier1LockVault = v; TrustManager.saveSettings() }
                         }
                         var silentCapture by remember { mutableStateOf(TrustManager.tier1SilentCapture) }
-                        SettingToggle("Take a front-camera photo (needs camera permission; Android only allows it while Vigil is on screen)", silentCapture) { v -> response(v) {
+                        SettingToggle("Take a front-camera photo (needs camera permission; Android only allows it while ShieldLark is on screen)", silentCapture) { v -> response(v) {
                             silentCapture = v; TrustManager.tier1SilentCapture = v; TrustManager.saveSettings() }
                         }
                         if (app.vigil.security.edition.Edition.FULL) {
@@ -689,9 +690,9 @@ private fun AddTrustedUserDialog(onDismiss: () -> Unit, onCreate: (String, Profi
                 OutlinedTextField(value = name, onValueChange = { name = it.take(30) }, label = { Text("Name") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
                 SettingToggle("Can open the vault", vault) { vault = it }
-                SettingToggle("Can change Vigil's settings", settings) { settings = it }
+                SettingToggle("Can change ShieldLark's settings", settings) { settings = it }
                 SettingToggle("Filter websites while they use the phone", filter) { filter = it }
-                Text("These apply as soon as Vigil recognizes them, and lift when it recognizes you or you verify with the phone's lock.",
+                Text("These apply as soon as ShieldLark recognizes them, and lift when it recognizes you or you verify with the phone's lock.",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },

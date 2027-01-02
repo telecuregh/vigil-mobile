@@ -42,6 +42,17 @@ internal object BrandList {
             setOf("gmail.com", "hotmail.com", "live.com", "outlook.com", "comcast.net", "att.net", "laposte.net", "qq.com", "sharepoint.com", "sharepointonline.com", "onedrive.com", "1drv.ms", "goo.gl", "t.co", "amzn.to", "we.tl", "wetransfer.com",
                 "naver.com", "uol.com.br", "spectrum.net", "charter.com", "gov.in", "gov.pk", "gov.sg", "gov.hk", "gov.au", "gouv.fr", "gc.ca", "gov.uk", "docusign.net")
     }
+    // Company attribution only for an unambiguous primary domain, never a tenant,
+    // shortener, agency suffix, social profile or arbitrary subdomain.
+    private val primary by lazy {
+        ALL.groupBy { it.domains.first() }.mapNotNull { (host, brands) ->
+            val label = brands.map { it.label }.distinct().singleOrNull()
+            if (label == null || host !in sites || UrlFeaturizer.sharedHost(host) ||
+                ScamReasoner.isGovHost(host)) null else host to label
+        }.toMap()
+    }
+    fun primaryName(host: String): String? = primary[host]
+
     /** Words that stand beside a company's name in a sender's name. */
     private val BESIDE = setOf("the", "support", "service", "services", "security", "team", "billing", "customer", "customers", "care", "account", "accounts", "alert", "alerts",
         "notice", "notification", "notifications", "help", "helpdesk", "desk", "center", "centre", "department", "dept", "official", "bank", "inc", "llc", "ltd", "corp", "online",

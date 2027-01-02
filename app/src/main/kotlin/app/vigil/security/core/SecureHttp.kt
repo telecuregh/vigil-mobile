@@ -1,5 +1,7 @@
 package app.vigil.security.core
 
+import app.vigil.security.traffic.openObservedConnection
+
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.SecureRandom
@@ -27,7 +29,7 @@ object SecureHttp {
      */
     fun openConnection(urlStr: String): HttpURLConnection {
         val url = URL(urlStr)
-        val conn = url.openConnection() as HttpURLConnection
+        val conn = url.openObservedConnection("Protected web request") as HttpURLConnection
 
         if (conn is HttpsURLConnection) {
             conn.sslSocketFactory = tlsSocketFactory

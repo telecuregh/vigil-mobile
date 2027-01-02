@@ -9,6 +9,15 @@ private fun messageKey(text: String): String {
 
 /** One message = at most one alert, even when several checks (SMS, receipt, email) look at the same text. */
 object AlertDedup {
+    internal fun firstMessage(channel: String, sender: String, text: String, scope: String = "") =
+        first("message\u0000$channel\u0000$scope\u0000$sender\u0000$text")
+
+    internal fun mailbox(account: String, delivery: String): String =
+        account.trim().lowercase() + "\u0000" + delivery
+
+    internal fun conversation(pkg: String, thread: String, ids: List<String>, group: Boolean) =
+        listOf(pkg, thread, ids.sorted().joinToString(), group.toString()).joinToString("\u0000")
+
     private val recent = object : LinkedHashMap<String, Long>(64, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Long>?) = size > 300
     }
@@ -30,6 +39,24 @@ object AlertDedup {
 object ScreenDedup {
     private val recent = object : LinkedHashMap<String, Long>(64, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Long>?) = size > 300
+    }
+
+    private fun smsKey(sender: String, body: String): String? {
+        val raw = sender.trim().removePrefix("tel:")
+        val id = if (raw.all { it in "0123456789+ .-()" }) raw.filter { it in "+0123456789" } else raw
+        return id.takeIf { it.isNotBlank() }?.let { "sms\u0000$it\u0000$body" }
+    }
+
+    internal fun screenedSms(sender: String, body: String) { smsKey(sender, body)?.let(::mark) }
+
+    /** Claim at most one corresponding direct-message preview. Never suppress a group thread. */
+    internal fun claimSms(sender: String, body: String, ids: List<String>, group: Boolean): Boolean {
+        if (group) return false
+        val phone = ids.filter { it.startsWith("tel:") }
+        if (phone.size > 1) return false
+        val key = smsKey(phone.singleOrNull() ?: sender, body) ?: return false
+        val at = synchronized(recent) { recent.remove(messageKey(key)) } ?: return false
+        return System.currentTimeMillis() - at in 0L..120_000L
     }
 
     fun mark(text: String) { synchronized(recent) { recent[messageKey(text)] = System.currentTimeMillis() } }

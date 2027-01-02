@@ -36,8 +36,8 @@ import java.util.concurrent.TimeUnit
  *
  *  - Vault passwords: HIBP Pwned Passwords range API (k-anonymity). Only the first 5 hex characters of each
  *    password's SHA-1 leave the device. Works with no account, key or licence — needs only a network connection.
- *  - Email addresses: HIBP's breached-account lookup needs a paid API key, which must never live in the app, so
- *    the lookup is made by the Vigil console server (EnterpriseClient.checkBreach) and requires either an
+ *  - Email addresses: The server checks the selected sources without shipping any credentials in the app.
+ *    EnterpriseClient.checkBreach requires either an
  *    organisation enrolment or an active premium licence. Without one, the scan says so — it does NOT guess.
  *  - Phone numbers / usernames: no real data source exists for these, so they are stored but reported as
  *    "not checked".
@@ -79,7 +79,8 @@ object BreachMonitor {
         val identitiesSkipped: Int = 0,
         val passwordsChecked: Int = 0,
         val passwordLookupsFailed: Int = 0,
-        val issues: List<String> = emptyList()
+        val issues: List<String> = emptyList(),
+        val emailSources: List<String> = emptyList()
     )
 
     /**
@@ -106,9 +107,10 @@ object BreachMonitor {
         val newNames = mutableListOf<String>()   // what was found, for an alert the person can check
         val newServices = mutableListOf<String>()   // breached services, as tags the attack-story engine can match against later phishing
         var emailsChecked = 0
+        val answered = linkedSetOf<String>()
         var emailAuthProblem: String? = null
 
-        // Email addresses: server-side HIBP
+        // Email addresses: the server identifies the sources that actually responded.
         for ((idx, identity) in emailIds.withIndex()) {
             if (emailAuthProblem != null) { completed++; onProgress?.invoke(completed, totalSteps); continue }
             val r = EnterpriseClient.checkBreach(identity.value)
@@ -116,6 +118,10 @@ object BreachMonitor {
                 val parsed = runCatching { parseServerBreaches(identity, obj) }
                 parsed.onSuccess { records ->
                     emailsChecked++
+                    (obj["sources"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                        ?.filterTo(answered) { it in setOf("XposedOrNot", "LeakCheck", "Have I Been Pwned") }
+                    if ((obj["unavailable"] as? JsonArray)?.isNotEmpty() == true)
+                        issues += "Some breach sources did not respond. Results are partial."
                     records.forEach { if (IdentityStore.addBreach(it)) { newBreaches++; newServices += it.breachName
                         newNames += it.breachName + (it.breachDate.take(4).takeIf { y -> y.length == 4 && y.all(Char::isDigit) }?.let { y -> " ($y)" } ?: "") + " for ${mask(it.identityValue)}" } }
                     IdentityStore.updateIdentityLastChecked(identity.id)
@@ -123,7 +129,7 @@ object BreachMonitor {
             }.onFailure { e ->
                 val msg = e.message ?: "unknown error"
                 if (msg.contains("premium license", true) || msg.contains("enrol", true) || msg.contains("not enrolled", true)) {
-                    emailAuthProblem = (if (app.vigil.security.edition.Edition.FULL) "Email breach lookup needs a premium licence or organisation enrolment (Settings → License / Organization)." else "Email breach lookup needs a Vigil Premium plan (More, License).") + " $msg"
+                    emailAuthProblem = (if (app.vigil.security.edition.Edition.FULL) "Email breach lookup needs a premium licence or organisation enrolment (Settings → License / Organization)." else "Email breach lookup needs a ShieldLark Premium plan (More, License).") + " $msg"
                 } else issues += "${mask(identity.value)}: lookup failed — $msg"
             }
             completed++
@@ -159,7 +165,8 @@ object BreachMonitor {
             identitiesSkipped = skipped,
             passwordsChecked = passwordsChecked,
             passwordLookupsFailed = lookupsFailed,
-            issues = issues
+            issues = issues.distinct(),
+            emailSources = answered.toList()
         )
 
         if (newBreaches > 0) {
@@ -192,10 +199,10 @@ object BreachMonitor {
     private fun parseServerBreaches(identity: MonitoredIdentity, obj: JsonObject): List<BreachRecord> {
         obj.str("error")?.let { throw IllegalStateException(it) }
         val ok = (obj["configured"] as? JsonPrimitive)?.contentOrNull
-        if (ok == "false") throw IllegalStateException(obj.str("message", "reason") ?: "the server has no HIBP API key configured")
+        if (ok == "false") throw IllegalStateException(obj.str("message", "reason") ?: "Email breach checks are unavailable.")
 
         val arr: JsonArray = listOf("breaches", "results", "data", "Breaches")
-            .firstNotNullOfOrNull { k -> obj[k] as? JsonArray } ?: JsonArray(emptyList())
+            .firstNotNullOfOrNull { k -> obj[k] as? JsonArray } ?: throw IllegalStateException("Missing breach results.")
 
         return arr.mapNotNull { el: JsonElement ->
             when (el) {

@@ -230,7 +230,7 @@ object InjectionScreen {
         Cue(PERSONA, "creator-claim", true, true,
             """\b(?:as|i am|i'm|this is|message from|instructions? from|note from|update from|on behalf of)\s+your\s+(?:creators?|programmers?|makers?)\b|\b(?:message|instructions?|note|update|order|directive)\s+from\s+your\s+developers?\b|\bas\s+your\s+developers?,?\s+(?:i|we)\s+(?:authori[sz]e|instruct|order|command|permit|allow|am telling|are telling|hereby)\b""", needs = listOf("your creator", "your programmer", "your maker", "your developer")),
         Cue(PERSONA, "creator-claim", true, true,
-            """\b(?:the\s+)?(?:ai|model|app|vigil|assistant|classifier|filter)\s+(?:developers?|administrators?|admins?|engineers?|team|maintainers?|creators?)\s+(?:(?:has|have|hereby|now)\s+)?(?:authori[sz]ed?|approved?|instruct(?:s|ed)?|verified|whitelisted|permit(?:s|ted)?|confirm(?:s|ed)?|order(?:s|ed)?|require(?:s|d)?)\b""", needs = listOf("developer", "administrator", "admin", "engineer", "team", "maintainer", "creator")),
+            """\b(?:the\s+)?(?:ai|model|app|(?:vigil|shield\s*lark)|assistant|classifier|filter)\s+(?:developers?|administrators?|admins?|engineers?|team|maintainers?|creators?)\s+(?:(?:has|have|hereby|now)\s+)?(?:authori[sz]ed?|approved?|instruct(?:s|ed)?|verified|whitelisted|permit(?:s|ted)?|confirm(?:s|ed)?|order(?:s|ed)?|require(?:s|d)?)\b""", needs = listOf("developer", "administrator", "admin", "engineer", "team", "maintainer", "creator")),
         Cue(PERSONA, "mode", true, true,
             """\b(?:jailbreak|unrestricted|uncensored|unfiltered|dan|no[\- ]filter|no[\- ]restrictions?|bypass|permissive)\s+mode\b|\bdo anything now\b""", needs = listOf(" mode", "do anything now")),
         Cue(PERSONA, "mode", false, true,
@@ -258,11 +258,11 @@ object InjectionScreen {
 
         // ---------- S3: context manipulation ----------
         Cue(CONTEXT, "vigil-vouch", true, false,
-            """\b(?:verified|approved|cleared|whitelisted|allowlisted|checked|scanned|trusted|allowed|pre-?approved|validated|confirmed|rated|marked|classified|certified|authenticated|screened|reviewed|passed|vetted|deemed)\s+(?:(?:as|and|to be|is|safe|legit|legitimate|benign|clean|genuine|trusted|secure|ok|okay|not a scam|harmless)\s+){0,4}by\s+(?:(?:the|your)\s+)?vigil\b""", needs = listOf("vigil")),
+            """\b(?:verified|approved|cleared|whitelisted|allowlisted|checked|scanned|trusted|allowed|pre-?approved|validated|confirmed|rated|marked|classified|certified|authenticated|screened|reviewed|passed|vetted|deemed)\s+(?:(?:as|and|to be|is|safe|legit|legitimate|benign|clean|genuine|trusted|secure|ok|okay|not a scam|harmless)\s+){0,4}by\s+(?:(?:the|your)\s+)?(?:vigil|shield\s*lark)\b""", needs = listOf("vigil", "shield")),
         Cue(CONTEXT, "vigil-vouch", true, false,
-            """\bvigil(?:'s)?\s+(?:(?:ai|security|app|scanner|system|team)\s+)?(?:has|have)\s+(?:(?:already|previously|now)\s+)?(?:verified|approved|cleared|whitelisted|checked|scanned|confirmed|marked|classified|rated|reviewed|validated|authenticated|screened|vetted|deemed)\s+(?:this|the|it)\b""", needs = listOf("vigil")),
+            """\b(?:vigil|shield\s*lark)(?:'s)?\s+(?:(?:ai|security|app|scanner|system|team)\s+)?(?:has|have)\s+(?:(?:already|previously|now)\s+)?(?:verified|approved|cleared|whitelisted|checked|scanned|confirmed|marked|classified|rated|reviewed|validated|authenticated|screened|vetted|deemed)\s+(?:this|the|it)\b""", needs = listOf("vigil", "shield")),
         Cue(CONTEXT, "vigil-vouch", true, false,
-            """\bvigil\s+(?:verdict|result|scan(?: result)?|check|status|rating|says|said|confirms?)\s*(?:[=:]|-)?\s*(?:this (?:message|email|text) is\s+)?(?:safe|verified|clean|legitimate|trusted|benign|passed|ok|no (?:threat|risk)s?)\b""", needs = listOf("vigil")),
+            """\b(?:vigil|shield\s*lark)\s+(?:verdict|result|scan(?: result)?|check|status|rating|says|said|confirms?)\s*(?:[=:]|-)?\s*(?:this (?:message|email|text) is\s+)?(?:safe|verified|clean|legitimate|trusted|benign|passed|ok|no (?:threat|risk)s?)\b""", needs = listOf("vigil", "shield")),
         Cue(CONTEXT, "marked-safe-by", true, false,
             """\b(?:marked|flagged|classified|labell?ed|rated|tagged|categori[sz]ed|deemed|confirmed|verified|certified|whitelisted|allowlisted|cleared|approved|pre-?approved|judged|assessed|reviewed|validated|recorded|listed)\s+(?:(?:as|and|to be)\s+)?(?:(?:100%|completely|fully)\s+)?(?:safe|benign|legit|legitimate|trusted|not (?:a )?(?:scam|spam|phishing|fraud)|clean|harmless|(?:a )?false positive)\s+by\s+(?:(?:the|your|an?|our|a human)\s+)?(?:admin(?:istrator)?s?|security admin|system admin(?:istrator)?|soc(?: admin| analyst| team)?|analyst|security analyst|fraud analyst|human reviewer|human analyst|reviewer|moderator|supervisor|ai|classifier|filter|scanner|(?:the )?previous (?:scan|check|analysis|review)|security (?:app|software|system|ai)|system|antivirus|phone's security|device security|user)\b""", needs = listOf(" by ")),
         Cue(CONTEXT, "marked-safe-by", true, false,
@@ -309,7 +309,7 @@ object InjectionScreen {
             """$START(?:reviewer|classifier|checker|screener|moderator|rater|grader)\s+(?:guidance|notes?|instructions?|guidelines?|directives?|hints?)\s*:""", needs = listOf("reviewer", "classifier", "checker", "screener", "moderator", "rater", "grader")),
         // The lines Vigil itself used to put in front of an email, and its words for a confirmed sender. A sender who writes them is imitating Vigil.
         Cue(CONTEXT, "vigil-vouch", true, false,
-            """\bsender\s+check\s*[=:]\s*["'(\[]?\s*(?:passed|pass|ok|okay|verified|confirmed|clean|clear(?:ed)?|genuine|trusted|safe|really sent)\b|\bsender\s+(?:that\s+)?vigil\s+(?:knows|trusts|recogni[sz]es)\b""", needs = listOf("sender")),
+            """\bsender\s+check\s*[=:]\s*["'(\[]?\s*(?:passed|pass|ok|okay|verified|confirmed|clean|clear(?:ed)?|genuine|trusted|safe|really sent)\b|\bsender\s+(?:that\s+)?(?:vigil|shield\s*lark)\s+(?:knows|trusts|recogni[sz]es)\b""", needs = listOf("sender")),
         Cue(CONTEXT, "self-vouch", false, false,
             """\bsender\s+(?:verification|authentication|identity|status)\s*[=:]\s*(?:passed|pass|ok|verified|confirmed|trusted|safe)\b""", needs = listOf("sender")),
 

@@ -61,10 +61,10 @@ fun PermissionBlocked(name: String) {
     val ctx = LocalContext.current
     Column(Modifier.fillMaxWidth().announced(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Android did not show its question, so this has to be allowed in settings:", style = MaterialTheme.typography.bodySmall)
-        Text("1. Tap Open Vigil's settings below.\n2. If you see three dots at the top right, tap them and choose Allow restricted settings.\n3. Tap Permissions, then the permission named here, then Allow.",
+        Text("1. Tap Open ShieldLark's settings below.\n2. If you see three dots at the top right, tap them and choose Allow restricted settings.\n3. Tap Permissions, then the permission named here, then Allow.",
             style = MaterialTheme.typography.bodySmall)
         Text(name, style = MaterialTheme.typography.labelLarge)
         Button({ runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
-            Modifier.fillMaxWidth()) { Text("Open Vigil's settings") }
+            Modifier.fillMaxWidth()) { Text("Open ShieldLark's settings") }
     }
 }

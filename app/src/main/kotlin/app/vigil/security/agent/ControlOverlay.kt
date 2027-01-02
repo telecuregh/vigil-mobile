@@ -28,12 +28,12 @@ internal object ControlOverlay {
         if (view != null) return@post
         val d = service.resources.displayMetrics.density
         val button = TextView(service).apply {
-            text = "■  " + tr("Stop Vigil")
+            text = "■  " + tr("Stop ShieldLark")
             setTextColor(Color.WHITE); textSize = 16f
             setPadding((18 * d).toInt(), (14 * d).toInt(), (18 * d).toInt(), (14 * d).toInt())
             minHeight = (48 * d).toInt()
             background = GradientDrawable().apply { setColor(0xFFC62828.toInt()); cornerRadius = 28 * d; setStroke((2 * d).toInt(), Color.WHITE) }
-            contentDescription = tr("Stop Vigil")
+            contentDescription = tr("Stop ShieldLark")
             setOnClickListener { onStop() }
         }
         val p = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,

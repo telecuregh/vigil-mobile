@@ -1,6 +1,7 @@
 package app.vigil.security.ml
 
-import app.vigil.security.core.Feedback
+import app.vigil.security.core.ReportTarget
+import app.vigil.security.core.EventKind
 import app.vigil.security.receipt.ReceiptVerifier
 import org.junit.Assert.*
 import org.junit.Test
@@ -30,10 +31,11 @@ class AfricaMoneyTest {
         assertEquals("M-Pesa",ReceiptVerifier.verifyText("M-Pesa MZN 250").provider)
     }
     @Test fun reportNumbersRespectCountryAndShortCodes() {
-        assertEquals("+233241234567",Feedback.reportNumber("024 123 4567","GH"))
-        assertEquals("+254712345678",Feedback.reportNumber("0712345678","ke"))
-        assertEquals("+254712345678",Feedback.reportNumber("+254 712 345678","GH"))
-        assertEquals("0712345678",Feedback.reportNumber("0712345678",""))
-        assertEquals("*12345#",Feedback.reportNumber("*12345#","KE"))
+        fun target(value: String, country: String) = ReportTarget.of(EventKind.SMS, value, country)?.value
+        assertEquals("+233241234567",target("024 123 4567","GH"))
+        assertEquals("+254712345678",target("0712345678","ke"))
+        assertEquals("+254712345678",target("+254 712 345678","GH"))
+        assertNull(target("0712345678",""))
+        assertNull(target("*12345#","KE"))
     }
 }

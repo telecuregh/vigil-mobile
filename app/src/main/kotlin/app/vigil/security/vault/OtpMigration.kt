@@ -97,10 +97,10 @@ object OtpMigration {
         val refusal: String?
             get() = when (status) {
                 Status.OK -> null
-                Status.COUNTER_BASED -> "Counter-based code. Vigil supports time-based codes only."
+                Status.COUNTER_BASED -> "Counter-based code. ShieldLark supports time-based codes only."
                 Status.UNSUPPORTED_TYPE -> "This kind of code is not supported."
-                Status.UNSUPPORTED_ALGORITHM -> if (algorithm == 4) "Uses MD5, which Vigil does not support." else "Uses a method Vigil does not support."
-                Status.UNSUPPORTED_DIGITS -> "Uses a code length Vigil does not support."
+                Status.UNSUPPORTED_ALGORITHM -> if (algorithm == 4) "Uses MD5, which ShieldLark does not support." else "Uses a method ShieldLark does not support."
+                Status.UNSUPPORTED_DIGITS -> "Uses a code length ShieldLark does not support."
                 Status.NO_SECRET -> "The export has no secret key for this account."
             }
 

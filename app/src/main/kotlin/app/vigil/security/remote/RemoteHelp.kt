@@ -1,5 +1,7 @@
 package app.vigil.security.remote
 
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import app.vigil.security.BuildConfig
 import app.vigil.security.core.Notifier
@@ -36,12 +38,12 @@ object RemoteHelp {
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun open(method: String, path: String, contentType: String? = null, extra: Map<String, String> = emptyMap(), readMs: Int = 15000): HttpsURLConnection {
-        val token = Prefs.orgToken; require(token.isNotBlank()) { "This phone isn't connected to Vigil yet. Activate a license first." }
+        val token = Prefs.orgToken; require(token.isNotBlank()) { "This phone isn't connected to ShieldLark yet. Activate a license first." }
         val url = EnterpriseClient.baseUrl() + path
         require(url.startsWith("https://")) { "server URL must use https://" }
-        return (java.net.URL(url).openConnection() as HttpsURLConnection).apply {
+        return (java.net.URL(url).openObservedConnection("Remote support") as HttpsURLConnection).apply {
             requestMethod = method; connectTimeout = 10000; readTimeout = readMs
-            setRequestProperty("Authorization", "Bearer $token"); setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("Authorization", "Bearer $token"); setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}")
             contentType?.let { setRequestProperty("Content-Type", it) }; extra.forEach { (k, v) -> setRequestProperty(k, v) }
         }
     }
@@ -130,7 +132,7 @@ object RemoteHelp {
         val open = o["unattended"]?.jsonPrimitive?.booleanOrNull == true
         if (!app.vigil.security.edition.EditionRules.mayConnect(open, app.vigil.security.edition.Edition.FULL)) {
             runCatching { call("POST", "/api/remote/${o["id"]!!.jsonPrimitive.long}/stop", buildJsonObject { }) }
-            throw IllegalStateException("That phone is set up to open without asking, which this edition of Vigil doesn't do. Nothing was opened.")
+            throw IllegalStateException("That phone is set up to open without asking, which this edition of ShieldLark doesn't do. Nothing was opened.")
         }
         HelpRequest(o["id"]!!.jsonPrimitive.long, o["unattended"]?.jsonPrimitive?.booleanOrNull == true, if (o["held"]?.jsonPrimitive?.booleanOrNull == true) o["reason"]?.jsonPrimitive?.contentOrNull else null) } }
     suspend fun status(id: Long): Result<SessionState> = withContext(Dispatchers.IO) { runCatching {

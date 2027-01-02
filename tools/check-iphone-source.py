@@ -20,9 +20,13 @@ for entry in scheme.findall(".//BuildableReference"):
     assert objects[entry.get("BlueprintIdentifier")]["isa"] == "PBXNativeTarget"
 for ref in re.findall(r"\b[A-F0-9]{24}\b", (proj / "project.pbxproj").read_text()):
     assert ref in objects, ref
-for item in objects.values():
+parents = {child: group for group in objects.values() if group["isa"] == "PBXGroup"
+           for child in group["children"]}
+for identifier, item in objects.items():
     if item["isa"] == "PBXFileReference" and item["sourceTree"] != "BUILT_PRODUCTS_DIR":
-        assert (root / "Vigil" / item["path"]).exists(), item
+        assert item["sourceTree"] in ("<group>", "SOURCE_ROOT"), item
+        folder = parents[identifier].get("path", "") if item["sourceTree"] == "<group>" else ""
+        assert (root / folder / item["path"]).exists(), item
 parser = Parser(Language(tree_sitter_swift.language()))
 for path in sorted(root.glob("*/*.swift")):
     assert not parser.parse(path.read_bytes()).root_node.has_error, path

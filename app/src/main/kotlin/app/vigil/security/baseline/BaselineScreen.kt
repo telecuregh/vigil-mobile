@@ -92,13 +92,13 @@ private fun levelWord(s: Severity): String = when (s) {
 }
 
 private fun reasonWords(reason: String): String = when (reason) {
-    Trigger.STARTUP -> "when Vigil started"
+    Trigger.STARTUP -> "when ShieldLark started"
     Trigger.SCHEDULED -> "routine check"
     Trigger.MANUAL -> "you opened this screen"
-    Trigger.APP_OPENED -> "when you opened Vigil"
+    Trigger.APP_OPENED -> "when you opened ShieldLark"
     Trigger.CALL_ENDED -> "after a phone call ended"
     Trigger.AFTER_CALL -> "a few minutes after a phone call"
-    Trigger.ACCESSIBILITY_CONNECTED -> "when Vigil's accessibility service started"
+    Trigger.ACCESSIBILITY_CONNECTED -> "when ShieldLark's accessibility service started"
     Trigger.APP_CHANGED -> "after an app was installed, updated or removed"
     Trigger.SETTING_CHANGED -> "after a setting changed"
     Trigger.RELEARN -> "after Re-learn"
@@ -187,7 +187,7 @@ fun BaselineScreen(onBack: () -> Unit = {}) {
         onDismissRequest = { askRelearn = false },
         title = { Text("Learn this phone again?") },
         text = {
-            Text("Vigil will treat everything on this phone right now as normal and start learning again. " +
+            Text("ShieldLark will treat everything on this phone right now as normal and start learning again. " +
                 "Changes you have not reviewed are accepted. Anything you marked \"Not me\" stays flagged.")
         },
         confirmButton = { TextButton({ askRelearn = false; Baseline.relearn(ctx) }) { Text("Re-learn") } },
@@ -202,7 +202,7 @@ fun BaselineScreen(onBack: () -> Unit = {}) {
             title = { Text("Lock ${Texts.facetTitle(facet)}?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("After you lock it, anything added or changed here is flagged as high risk, even if Vigil would normally let it pass.")
+                    Text("After you lock it, anything added or changed here is flagged as high risk, even if ShieldLark would normally let it pass.")
                     Text(if (kept.isEmpty()) "Allowed: nothing. The list is empty right now." else "Allowed:", fontWeight = FontWeight.SemiBold)
                     kept.take(8).forEach { Bullet(itemLine(it)) }
                     if (kept.size > 8) Text("and ${kept.size - 8} more", style = MaterialTheme.typography.bodySmall)
@@ -218,6 +218,7 @@ fun BaselineScreen(onBack: () -> Unit = {}) {
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = app.vigil.security.ui.securityBarColors(),
                 title = { Text(Baseline.TITLE, fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
             )
@@ -236,8 +237,8 @@ fun BaselineScreen(onBack: () -> Unit = {}) {
             item("review-title") { Heading("Needs your review", if (review.isEmpty()) "" else review.size.toString()) }
             if (review.isEmpty()) item("review-empty") {
                 Hint(when {
-                    !summary.everChecked -> "Nothing yet. Vigil lists changes here once it has taken its first look at this phone."
-                    else -> "Nothing needs your review. Vigil has not found a change that needs a decision."
+                    !summary.everChecked -> "Nothing yet. ShieldLark lists changes here once it has taken its first look at this phone."
+                    else -> "Nothing needs your review. ShieldLark has not found a change that needs a decision."
                 })
             }
             items(review, key = { "review-" + it.id }) { d ->
@@ -314,8 +315,8 @@ private fun StatusCard(ui: Baseline.UiState, s: Summary, permitted: Boolean, onC
     SectionCard {
         val headline = when {
             !permitted -> "Not part of your plan"
-            !ui.loaded -> "Opening what Vigil has learned"
-            !s.everChecked -> if (ui.checking) "Taking the first look at this phone" else "Vigil has not looked at this phone yet"
+            !ui.loaded -> "Opening what ShieldLark has learned"
+            !s.everChecked -> if (ui.checking) "Taking the first look at this phone" else "ShieldLark has not looked at this phone yet"
             s.learning -> "Learning what is normal"
             else -> "Watching for changes"
         }
@@ -328,9 +329,9 @@ private fun StatusCard(ui: Baseline.UiState, s: Summary, permitted: Boolean, onC
             !s.everChecked -> Text("The first look is silent: what is on the phone at that moment becomes the starting point. Changes after that are flagged.", color = hint)
             s.learning -> Text(
                 "Settings such as accessibility, device admin and the default texting app are already watched. " +
-                    "Vigil is still learning your apps until about ${timeText(s.learningEndsAt)}; until then only high-risk app changes are flagged.",
+                    "ShieldLark is still learning your apps until about ${timeText(s.learningEndsAt)}; until then only high-risk app changes are flagged.",
                 color = hint)
-            else -> Text("Vigil knows what is normal here and flags what changes.", color = hint)
+            else -> Text("ShieldLark knows what is normal here and flags what changes.", color = hint)
         }
         if (permitted && ui.loaded) {
             PhoneCarePanel(ui)
@@ -349,10 +350,10 @@ private fun StatusCard(ui: Baseline.UiState, s: Summary, permitted: Boolean, onC
                 style = MaterialTheme.typography.bodySmall, color = hint)
         }
         if (ui.storeError) Text(
-            "Vigil could not open its saved copy of what is normal. What it learns now is kept only until the app restarts. Tap Re-learn to start a fresh copy.",
+            "ShieldLark could not open its saved copy of what is normal. What it learns now is kept only until the app restarts. Tap Re-learn to start a fresh copy.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         if (ui.saveError && !ui.storeError) Text(
-            "Vigil could not save what it learned at the last check (the phone may be out of space). It will try again at the next check.",
+            "ShieldLark could not save what it learned at the last check (the phone may be out of space). It will try again at the next check.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         if (permitted) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -511,7 +512,7 @@ private fun FacetCard(facet: Facet, fs: FacetState, waiting: Set<String>, onLock
                 }
                 if (fs.note.isNotEmpty()) Text(fs.note, style = MaterialTheme.typography.bodySmall, color = hint)
                 if (!fs.available) Text(
-                    "Could not be read at the last check, so this shows what Vigil knew before. ${fs.unavailableReason}",
+                    "Could not be read at the last check, so this shows what ShieldLark knew before. ${fs.unavailableReason}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 Text(
                     when {
@@ -540,9 +541,9 @@ private fun FacetCard(facet: Facet, fs: FacetState, waiting: Set<String>, onLock
 private enum class CareChoice(val action:String,val explanation:String) {
     LEARN("Learn phone performance","Save battery level, power connection, available memory and free storage on this device during normal Change Watch checks for up to 29 days? Learning never changes settings."),
     CLEAR("Stop and clear performance history","Delete these saved performance readings and stop collecting them? Your security history stays intact."),
-    SAVE("Use less memory","Skip advance loading of Vigil’s answer model and release it after one idle minute in the foreground. Responses may start more slowly. You can reverse this here."),
-    NORMAL("Restore normal loading","Let Vigil prepare answers in advance again. The idle model can stay in memory for four minutes."),
-    RELEASE("Release idle model","Unload Vigil’s answer model from memory if it is idle? The next answer may take longer. No files or conversations will be deleted."),
+    SAVE("Use less memory","Skip advance loading of ShieldLark’s answer model and release it after one idle minute in the foreground. Responses may start more slowly. You can reverse this here."),
+    NORMAL("Restore normal loading","Let ShieldLark prepare answers in advance again. The idle model can stay in memory for four minutes."),
+    RELEASE("Release idle model","Unload ShieldLark’s answer model from memory if it is idle? The next answer may take longer. No files or conversations will be deleted."),
     DAILY("Learn daily patterns","Save app counts and network totals for up to 29 days to compare daily activity?"),
     FORGET("Stop and clear patterns","Stop recording app counts and data use and clear those daily patterns?")
 }
@@ -609,7 +610,7 @@ private fun PhoneCarePanel(ui:Baseline.UiState) {
                                 val on=picked==CareChoice.SAVE
                                 val saved=kotlinx.coroutines.withContext(Dispatchers.IO) { PhoneCare.setEfficient(ctx,on) }
                                 efficient=PhoneCare.efficient(ctx)
-                                result=if (!saved) "Couldn’t save the preference." else if (on) "Vigil will load the answer model on demand." else "Normal loading restored."
+                                result=if (!saved) "Couldn’t save the preference." else if (on) "ShieldLark will load the answer model on demand." else "Normal loading restored."
                             }
                         }
                         refresh++

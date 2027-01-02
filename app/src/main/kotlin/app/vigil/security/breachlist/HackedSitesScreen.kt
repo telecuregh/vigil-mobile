@@ -86,7 +86,7 @@ fun HackedSitesCard(items: List<VaultItem>, onOpen: () -> Unit) {
 fun HackedSitesNoVault(onCreate: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Hacked companies", modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("When a company is hacked, Vigil can tell you if you have an account there. For that it compares a signed list with the logins saved in your vault, on this phone. You have no vault yet, so there is nothing to compare.")
+        Text("When a company is hacked, ShieldLark can tell you if you have an account there. For that it compares a signed list with the logins saved in your vault, on this phone. You have no vault yet, so there is nothing to compare.")
         Button(onClick = onCreate, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Create a vault") }
     }
 }
@@ -104,7 +104,7 @@ fun HackedSitesScreen(items: List<VaultItem>, onBack: () -> Unit, onOpenItem: (V
     fun settle(a: Affected) { scope.launch { failed = !withContext(Dispatchers.IO) { BreachWatch.settle(ctx, a) } } }
     BackHandler(onBack = onBack)
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Hacked companies", modifier = Modifier.asHeading()) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } }) }) { pad ->
+    Scaffold(topBar = { TopAppBar(colors = app.vigil.security.ui.securityBarColors(), title = { Text("Hacked companies", modifier = Modifier.asHeading()) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } }) }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "top") {
                 SectionCard {
@@ -113,14 +113,14 @@ fun HackedSitesScreen(items: List<VaultItem>, onBack: () -> Unit, onOpenItem: (V
                         !list.present && !knowledge.loaded -> Text("Reading the list on this phone…")
                         !list.present -> Text("This phone has no list of hacked companies yet, so nothing was compared.", fontWeight = FontWeight.SemiBold)
                         checked == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Text("Comparing your logins with the list…") }
-                        result == null -> Text("Your logins could not be compared with the list. Close Vigil and open it again.", color = MaterialTheme.colorScheme.error)
+                        result == null -> Text("Your logins could not be compared with the list. Close ShieldLark and open it again.", color = MaterialTheme.colorScheme.error)
                         result.affected.isEmpty() && result.compared == 0 -> Text("No login in your vault has a website saved, so nothing was compared.", fontWeight = FontWeight.SemiBold)
                         result.affected.isEmpty() -> Text(if (checked.hidden > 0) "Nothing new. Logins compared with the list: ${result.compared}." else "Nothing to do because of this list. Logins compared with it: ${result.compared}.", fontWeight = FontWeight.SemiBold)
                         else -> Text(if (result.affected.size == 1) "1 login is at a company that was hacked." else "${result.affected.size} logins are at companies that were hacked.", fontWeight = FontWeight.SemiBold)
                     }
                     if (list.present) Text("Companies on the list: ${list.companies.size}. The list was made on ${day(list.issuedAt)}.", style = MaterialTheme.typography.bodySmall)
                     if (knowledge.updatesAllowed) {
-                        Text(if (knowledge.lastSuccess > 0) "Last checked for a newer list: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(knowledge.lastSuccess))}." else "This phone has not reached Vigil's server for a newer list yet.", style = MaterialTheme.typography.bodySmall)
+                        Text(if (knowledge.lastSuccess > 0) "Last checked for a newer list: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(knowledge.lastSuccess))}." else "This phone has not reached ShieldLark's server for a newer list yet.", style = MaterialTheme.typography.bodySmall)
                         if (knowledge.lastFailure.isNotEmpty()) Text(knowledge.lastFailure, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                     Text("No list knows every hack. Many are found late or never made public, so a login that is not listed here is not proven safe.", style = MaterialTheme.typography.bodySmall)
@@ -135,7 +135,7 @@ fun HackedSitesScreen(items: List<VaultItem>, onBack: () -> Unit, onOpenItem: (V
             item(key = "end") {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if ((checked?.hidden ?: 0) > 0) TextButton(onClick = { scope.launch { failed = !withContext(Dispatchers.IO) { BreachWatch.showHidden(ctx) } } }) { Text("Show the entries you hid again") }
-                    Text("Vigil sends every phone the same signed list. The comparison happens on this phone, and Vigil's server never learns which accounts you have.", style = MaterialTheme.typography.bodySmall)
+                    Text("ShieldLark sends every phone the same signed list. The comparison happens on this phone, and ShieldLark's server never learns which accounts you have.", style = MaterialTheme.typography.bodySmall)
                     if (list.companies.any { SiteHosts.hostOf(it.sourceUrl) == "haveibeenpwned.com" }) Credit()
                 }
             }
@@ -152,7 +152,7 @@ fun HackedSitesScreen(items: List<VaultItem>, onBack: () -> Unit, onOpenItem: (V
     result?.affected?.firstOrNull { it.item.id == askNotMine }?.let { a ->
         AlertDialog(onDismissRequest = { askNotMine = "" },
             title = { Text("Not your account?") },
-            text = { Text("Vigil hides this warning for this login. The login stays in your vault. If the company is hacked again, Vigil tells you.") },
+            text = { Text("ShieldLark hides this warning for this login. The login stays in your vault. If the company is hacked again, ShieldLark tells you.") },
             confirmButton = { TextButton(onClick = { askNotMine = ""; settle(a) }) { Text("Hide the warning") } },
             dismissButton = { TextButton(onClick = { askNotMine = "" }) { Text("Cancel") } })
     }
@@ -162,7 +162,7 @@ fun HackedSitesScreen(items: List<VaultItem>, onBack: () -> Unit, onOpenItem: (V
 private fun Credit() {
     val uri = LocalUriHandler.current
     TextButton(onClick = { runCatching { uri.openUri("https://haveibeenpwned.com") } }, contentPadding = PaddingValues(0.dp)) {
-        Text("Entries marked Have I Been Pwned come from haveibeenpwned.com (CC BY 4.0), shortened by Vigil", style = MaterialTheme.typography.bodySmall)
+        Text("Entries marked Have I Been Pwned come from haveibeenpwned.com (CC BY 4.0), shortened by ShieldLark", style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -176,7 +176,7 @@ private fun AffectedCard(a: Affected, onOpenItem: (VaultItem) -> Unit, onDone: (
         userName(a.item).takeIf { it.isNotEmpty() }?.let { Text(raw(it), style = MaterialTheme.typography.bodySmall) }
         Text(when (a.first.verdict) {
             Verdict.CHANGE -> "You have an account there. Change this password."
-            Verdict.ASK -> "Is this password from after ${day(c.known)}? This login came into your vault later, so Vigil cannot tell. If you are not sure, change it."
+            Verdict.ASK -> "Is this password from after ${day(c.known)}? This login came into your vault later, so ShieldLark cannot tell. If you are not sure, change it."
             Verdict.WATCH -> "Passwords are not listed as stolen here. You do not have to change this one, but watch for scams."
             Verdict.NO_PASSWORD -> if (a.item.type == ItemType.PASSKEY) "You sign in with a passkey here. It cannot be used from a stolen list, so nothing needs changing." else "No password is saved in this login."
         }, color = if (a.first.verdict == Verdict.CHANGE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)

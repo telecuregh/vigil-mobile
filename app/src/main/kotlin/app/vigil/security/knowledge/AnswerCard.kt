@@ -119,7 +119,7 @@ object AnswerCards {
         return when {
             date.isEmpty() -> "I can only answer from the security knowledge stored on this phone."
             packVersion > 0 -> "My security knowledge was last updated on $date (version $packVersion). I don't know about anything newer than that."
-            else -> "I'm using the knowledge built into this version of Vigil, dated $date. No newer update has been downloaded yet, so I don't know about anything after that."
+            else -> "I'm using the knowledge built into this version of ShieldLark, dated $date. No newer update has been downloaded yet, so I don't know about anything after that."
         }
     }
 

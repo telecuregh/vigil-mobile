@@ -1,0 +1,35 @@
+https?|www|com|net|org|link|website|portal
+call|phone|contact|reply|whatsapp|text me|reach me|telegram
+urgent|urgently|immediately|asap|now|right away|today|action required
+limited time|expir[a-z]+|within|deadline|last chance|final notice
+verify|verification|update|validate|confirm|authenticate|restore|unlock
+login|log in|sign in|password|passcode|security code|otp|pin|one time
+account|mailbox|banking|wallet|credit card|debit card|bank
+unauthorized|unusual|suspicious|locked|blocked|suspended|restricted|disabled|deactivated|compromised
+click|tap|open|visit|follow|scan|go to|download|install|attached
+track|shipment|courier|package|delivery|parcel|post office|delivered|shipping
+government|federal|treasury|irs|tax|medicare|police|court|customs|agency|fine|toll
+support|customer service|security team|administrator|help desk|helpdesk|fraud department
+microsoft|apple|google|paypal|amazon|netflix|fedex|usps|dhl|chase|facebook|meta
+hi mom|hi dad|mum|family|son|daughter|brother|sister|friend|new number|lost my phone
+confidential|private|secret|do not tell|between us|discreet
+payment|bill|invoice|transaction|charge|order|purchase|subscription
+pay|send|sent|transfer|wire|deposit|remit|cash|money
+bitcoin|btc|crypto|gift cards?|giftcards?|prepaid|voucher|cash app|zelle
+gift|reward|prizes?|jackpot|lottery|sweepstakes|lotto|scratch ?cards?|scratchies|won|winners?|winnings|congratulations
+selected|claim|redeem|eligible|qualified|bonus|free|receive
+refund|reimbursement|reversal|rebate|compensation|grant|beneficiary|inheritance
+processing|fees?|insurance|taxes|advance|activation|clearance|handling
+job|salary|recruiting|work from home|income|investment|profit|guaranteed
+offer|offers|sale|discount|newsletter|coupon|exclusive|deals
+unsubscribe|preferences|opt out|stop|manage subscription
+dear|dear customer|dear user|dear member|valued customer|hello
+thanks|thank you|regards|sincerely|best wishes
+never|do not|warning|scam|phishing|report|avoid|protect
+information|details|credentials|identity|social security|personal|address
+cancel|cancellation|resolve|failure|failed|problem|error|unable
+below|provided|here|this link|this number|via
+you|your|yours
+me|my|mine|myself
+we|us|our|ours
+will|must|need|please|required|kindly

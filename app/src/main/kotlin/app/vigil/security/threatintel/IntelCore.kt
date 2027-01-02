@@ -102,7 +102,7 @@ class IntelCore(
             packNames = p.sources(kind, i)
             weights += signedConfidence
             // The server fused its own sources into one confidence for the entry, so each named source carries it.
-            for (n in packNames) evidence += IntelEvidence(n, signedConfidence, SourceClass.SIGNED, p.builtAt, p.expires(kind, i), "Vigil threat list version ${p.version}")
+            for (n in packNames) evidence += IntelEvidence(n, signedConfidence, SourceClass.SIGNED, p.builtAt, p.expires(kind, i), "ShieldLark threat list version ${p.version}")
             names += packNames
         }
         if (rec != null) {
@@ -138,11 +138,14 @@ class IntelCore(
     fun findHost(host: String): IntelFinding? {
         val domains = pack.size(IntelKind.DOMAIN) + local.size(IntelKind.DOMAIN)
         val ips = local.size(IntelKind.IP)
-        if (domains == 0 && ips == 0) return null
+        val categories = listOf(IntelKind.C2,IntelKind.MALWARE,IntelKind.PHISHING).filter { local.size(it)>0 }
+        if (domains == 0 && ips == 0 && categories.isEmpty()) return null
         val h = IntelNorm.hostFast(host) ?: return null
-        if (ips > 0 && h[0].isDigit() && h[h.length - 1].isDigit() && IntelNorm.isIpv4(h)) return find(IntelKind.IP, h)
-        if (domains == 0) return null
+        // Category records can also be campaign labels. Match the exact normalized host only.
         var best: IntelFinding? = null
+        for (kind in categories) best = stronger(best,find(kind,h))
+        if (IntelNorm.isIpv4(h)) return if (ips > 0) stronger(best,find(IntelKind.IP,h)) else best
+        if (domains == 0) return best
         var start = 0
         while (true) {
             val candidate = if (start == 0) h else h.substring(start)

@@ -53,22 +53,22 @@ private val InfoBlue: Color @Composable @ReadOnlyComposable get() = Color(0xFF34
 
 @Composable @ReadOnlyComposable
 private fun colorFor(a: String) = when (a) {
-    "AUTHENTIC" -> AuthenticGreen
+    "AUTHENTIC" -> InfoBlue
     "SUSPICIOUS" -> SuspiciousYellow
     "LIKELY_FORGED", "FORGED" -> ForgedRed
     else -> InconclusiveGray
 }
 
 private fun labelFor(a: String) = when (a) {
-    "AUTHENTIC" -> "NO TAMPERING FOUND"
+    "AUTHENTIC" -> "PAYMENT UNCONFIRMED"
     "SUSPICIOUS" -> "SUSPICIOUS"
-    "LIKELY_FORGED" -> "LIKELY FORGED"
+    "LIKELY_FORGED" -> "POSSIBLE TAMPERING"
     "FORGED" -> "STRONG SIGNS OF TAMPERING"
-    else -> "INCONCLUSIVE"
+    else -> "PAYMENT UNCONFIRMED"
 }
 
 private fun iconFor(a: String) = when (a) {
-    "AUTHENTIC" -> Icons.Filled.CheckCircle
+    "AUTHENTIC" -> Icons.Filled.Info
     "SUSPICIOUS" -> Icons.Filled.Warning
     "LIKELY_FORGED", "FORGED" -> Icons.Filled.Cancel
     else -> Icons.Filled.HelpOutline
@@ -94,12 +94,24 @@ fun ReceiptVerifierScreen(onBack: (() -> Unit)? = null) {
     var error by remember { mutableStateOf<String?>(null) }
     var verdict by remember { mutableStateOf<ReceiptVerifier.ReceiptVerdict?>(null) }
 
-    fun runScan(uri: Uri) {
-        isScanning = true; error = null; verdict = null
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    fun runScan(uri: Uri?) {
+        if (isScanning) return
+        val input = receiptText
+        if (input.length > 12000 || (uri == null && input.isBlank())) return
+        focus.clearFocus()
+        isScanning = true
+        error = null
+        verdict = null
         scope.launch {
-            val res = withContext(Dispatchers.Default) { ReceiptScanner.scanUriResult(context, uri, receiptText.takeIf { it.isNotBlank() }, "manual") }
-            isScanning = false
-            res.onSuccess { verdict = it }.onFailure { error = it.message ?: "Could not analyse this file" }
+            try {
+                val res = withContext(Dispatchers.Default) {
+                    if (uri == null) ReceiptScanner.scanTextResult(input)
+                    else ReceiptScanner.scanUriResult(context, uri, input.takeIf { it.isNotBlank() }, "manual")
+                }
+                if (receiptText == input) res.onSuccess { verdict = it }
+                    .onFailure { error = "Could not check this receipt. Try again." }
+            } finally { isScanning = false }
         }
     }
 
@@ -110,13 +122,18 @@ fun ReceiptVerifierScreen(onBack: (() -> Unit)? = null) {
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = app.vigil.security.ui.securityBarColors(),
                 title = { Text("Receipt Verifier", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = goBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") } },
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { selectedTab = 0; try { imagePicker.launch("image/*") } catch (e: Exception) { error = "No image picker available" } },
+            if (!isScanning && receiptText.length <= 12000) ExtendedFloatingActionButton(
+                onClick = {
+                    selectedTab = 0
+                    try { imagePicker.launch("image/*") }
+                    catch (e: Exception) { verdict = null; error = "No image picker available" }
+                },
                 // This button hides its own text from screen readers and speaks the icon's label instead.
                 icon = { Icon(Icons.Filled.Image, contentDescription = "Choose receipt image") },
                 text = { Text("Choose receipt image") },
@@ -130,12 +147,13 @@ fun ReceiptVerifierScreen(onBack: (() -> Unit)? = null) {
             }
             when (selectedTab) {
                 0 -> CheckTab(
-                    stats, isScanning, error, verdict, receiptText, { receiptText = it },
+                    stats, isScanning, error, verdict, receiptText, { receiptText = it; verdict = null; error = null },
+                    { runScan(null) },
                     pickedUri != null && !isScanning, { pickedUri?.let { runScan(it) } },
                 )
                 1 -> HistoryTab(history)
                 2 -> ProvidersTab()
-                else -> SettingsTab(onCleared = { verdict = null; pickedUri = null })
+                else -> SettingsTab(onCleared = { verdict = null; receiptText = ""; pickedUri = null; error = null })
             }
         }
     }
@@ -153,29 +171,40 @@ private fun CheckTab(
     verdict: ReceiptVerifier.ReceiptVerdict?,
     text: String,
     onText: (String) -> Unit,
+    onCheckText: () -> Unit,
     canRescan: Boolean,
     onRescan: () -> Unit,
 ) {
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 88.dp)) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(verdict, error) {
+        if (verdict != null || error != null) listState.animateScrollToItem(2)
+    }
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 88.dp)) {
         item {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 StatBox("Checked", stats.totalScanned, MaterialTheme.colorScheme.primary)
-                StatBox("Clean", stats.authenticConfirmed, AuthenticGreen)
+                StatBox("No signs", stats.authenticConfirmed, InfoBlue)
                 StatBox("Suspicious", stats.suspiciousCaught, SuspiciousYellow)
-                StatBox("Forged", stats.forgedCaught, ForgedRed)
+                StatBox("High risk", stats.forgedCaught, ForgedRed)
                 StatBox("Unclear", stats.inconclusive, InconclusiveGray)
             }
         }
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Optional: receipt text", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Vigil has no OCR engine, so the provider-template and text checks only run if you paste the receipt's text (long-press the screenshot to copy text, or type it). Image checks (compression analysis and metadata) always run on the file itself.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedTextField(text, onText, Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, placeholder = { Text("Paste receipt text here…") })
-                    if (canRescan) OutlinedButton(onRescan) { Text("Re-check last image with this text") }
+                    Text("Check a payment alert or receipt", fontWeight = FontWeight.SemiBold)
+                    Text("A message or screenshot can be made up. Open your wallet or bank app yourself and check the amount and recipient before sending money back or handing over goods.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(text, onText, Modifier.fillMaxWidth(), minLines = 3, maxLines = 8,
+                        enabled = !isScanning, isError = text.length > 12000,
+                        placeholder = { Text("Paste a MoMo alert, payment request or receipt…") })
+                    if (text.length > 12000) Text("Use 12,000 characters or fewer.", color = MaterialTheme.colorScheme.error)
+                    Button(onClick = onCheckText, enabled = !isScanning && text.isNotBlank() && text.length <= 12000) {
+                        Text("Check payment text")
+                    }
+                    Text("Image checks do not read the words in a screenshot. Paste its text to check both. Leave out PINs and passwords.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (canRescan && text.length <= 12000) OutlinedButton(onRescan) { Text("Re-check last image with this text") }
                 }
             }
         }
@@ -183,13 +212,13 @@ private fun CheckTab(
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    Text("Analysing the file…", fontWeight = FontWeight.Bold)
+                    Text("Checking the receipt…", fontWeight = FontWeight.Bold)
                 }
             }
         }
         error?.let { e -> item { Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) { Text(e, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onErrorContainer) } } }
         if (verdict == null && !isScanning && error == null) item {
-            Text("Choose a receipt or payment screenshot to analyse it. Nothing leaves your device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Check text alone or choose a receipt image. The check runs on this device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         verdict?.let { v ->
             item { VerdictCard(v) }
@@ -337,7 +366,7 @@ private fun ProvidersTab() {
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text(
-                "${PaymentTemplates.ALL_TEMPLATES.size} provider formats are built in. When you paste receipt text, Vigil checks its amount, reference, date and party fields against these formats.",
+                "ShieldLark recognizes ${PaymentTemplates.ALL_TEMPLATES.size} provider names. A matching name or transaction format cannot confirm a payment.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -377,9 +406,9 @@ private fun SettingsTab(onCleared: () -> Unit) {
             Card(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().toggleRow(autoScan) { autoScan = it; Prefs.receiptAutoScan = it }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Scan receipt images in chat notifications", fontWeight = FontWeight.SemiBold)
+                        Text("Check payment alerts and receipts", fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Needs notification access (Calls & texts screen). When a chat app shows a picture that looks like a payment receipt, Vigil analyses it locally and alerts only if it finds signs of tampering.",
+                            "Checks eligible message text and receipt previews on this device. Chat previews require notification access. For image checks, share the original file. A screenshot cannot prove payment.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

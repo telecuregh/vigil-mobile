@@ -134,7 +134,7 @@ private fun DashboardTab(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("Check something manually", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("Optional: paste text from anywhere Vigil cannot see", style = MaterialTheme.typography.bodySmall)
+                        Text("Optional: paste text from anywhere ShieldLark cannot see", style = MaterialTheme.typography.bodySmall)
                     }
                     FilledTonalButton(onClick = onCheck) {
                         Icon(Icons.Filled.Search, null, Modifier.size(18.dp))
@@ -183,7 +183,7 @@ private fun DashboardTab(
                         Icon(Icons.Filled.Shield, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.height(8.dp))
                         Text("No scams detected yet", style = MaterialTheme.typography.bodyLarge)
-                        Text("Texts and chat notifications that Vigil screens, plus messages you check here, appear when they match a scam category.", style = MaterialTheme.typography.bodySmall,
+                        Text("Texts and chat notifications that ShieldLark screens, plus messages you check here, appear when they match a scam category.", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -555,27 +555,21 @@ private fun AutoScreeningCard() {
     val smsPerm = remember(tick) { ctx.hasPerm(Manifest.permission.RECEIVE_SMS) }
     val listenerOn = remember(tick) { runCatching { OverlayGuard.isNotificationListenerEnabled(ctx) }.getOrDefault(false) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
-    val smsActive = smsOn && smsPerm
-    val notifActive = notifOn && listenerOn
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Automatic screening", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                if (smsActive || notifActive) "Vigil checks incoming messages for you. You never need to copy and paste them."
-                else "Turn these on and Vigil checks every incoming message for you, with no copy and paste.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ToggleRow("Text messages (SMS)", smsOn, "smsScreening") { gate.change(app.vigil.security.guardian.GateItem.TEXTS, it) { v -> smsOn = v; Prefs.smsScreening = v } }
             if (smsOn && !smsPerm) {
-                Text("SMS permission is missing, so texts are not being checked yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text("SMS permission is missing. Only visible previews may be checked.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 OutlinedButton(onClick = { try { permLauncher.launch(if (app.vigil.security.edition.Edition.FULL) arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS, Manifest.permission.READ_CONTACTS) else arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_CONTACTS)) } catch (_: Exception) { } }) { Text("Grant SMS permission") }
             }
-            ToggleRow("WhatsApp, Telegram, Messenger, email apps", notifOn, "notifScreening") { gate.change(app.vigil.security.guardian.GateItem.CHATS, it) { v -> notifOn = v; Prefs.notifScreening = v } }
+            ToggleRow("Screen message and email previews", notifOn, "notifScreening") { gate.change(app.vigil.security.guardian.GateItem.CHATS, it) { v -> notifOn = v; Prefs.notifScreening = v } }
             if (notifOn && !listenerOn) {
                 Text("Notification access is off, so chat and email messages are not being checked yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 OutlinedButton(onClick = { ctx.safeStart(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) { Text("Open notification access") }
             }
-            if (smsActive && notifActive) Text("Active: texts and chat/email notifications are screened as they arrive.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            MessageCoverage(smsOn, smsPerm, notifOn, listenerOn)
         }
     }
 }

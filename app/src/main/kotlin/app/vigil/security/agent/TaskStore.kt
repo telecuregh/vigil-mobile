@@ -107,7 +107,7 @@ class AgentTaskWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             }
             if (waits) TaskStore.setWaiting(ctx, id, true) else if (task.daily < 0) TaskStore.setWaiting(ctx, id, false)
             // The notification names the task only; nothing read from the phone goes on it.
-            Notifier.alert(ctx, "Vigil task", if (waits) tr("Ready. Tap to run it:") + " " + task.name else task.name + ": " + note,
+            Notifier.alert(ctx, "ShieldLark task", if (waits) tr("Ready. Tap to run it:") + " " + task.name else task.name + ": " + note,
                 Severity.LOW, "assistant")
             Result.success()
         } catch (e: CancellationException) { throw e }

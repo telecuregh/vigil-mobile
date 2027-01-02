@@ -51,13 +51,13 @@ internal object ShieldKit {
     fun hand(key: String, label: String, names: List<String>, text: String, route: String, needs: Licensing.Feature? = null) =
         FeatureAction(key, label, names) { if (needs != null && !has(needs)) noPlan(needs) else you(text, route) }
 
-    private const val ADVANCED = "Android's Advanced Protection does not let Vigil read the screen, so this can't work on this phone right now."
+    private const val ADVANCED = "Android's Advanced Protection does not let ShieldLark read the screen, so this can't work on this phone right now."
 
     /** Null when Vigil may read the screen, otherwise what stands in the way. Turning that access on is always the person's own step. */
     fun screenGate(ctx: Context, route: String): Outcome? = when {
         screens(ctx) -> null
         runCatching { AdvancedProtection.blocksAccessibility(ctx) }.getOrDefault(false) -> Outcome.Cannot(ADVANCED)
-        else -> you("Vigil needs Android's Accessibility access for this. Open the screen and allow it there.", route)
+        else -> you("ShieldLark needs Android's Accessibility access for this. Open the screen and allow it there.", route)
     }
 
     fun setByOrg(key: String) = EnterpriseClient.locked(key)
@@ -69,7 +69,7 @@ internal object ShieldKit {
             when {
                 !has(needs) -> noPlan(needs)
                 orgKey != null && setByOrg(orgKey) && !get() -> byOrg
-                else -> screenGate(ctx, route) ?: run { set(true); Outcome.Done("It is on. Vigil now watches for this on your screen.") }
+                else -> screenGate(ctx, route) ?: run { set(true); Outcome.Done("It is on. ShieldLark now watches for this on your screen.") }
             }
         })
 
@@ -95,7 +95,7 @@ internal object ShieldKit {
         val parts = ArrayList<String>()
         parts += "Apps checked: ${r.totalAppsScanned}."
         parts += if (look > 0) "Apps to look at: $look." else "Nothing suspicious was found. That is not proof that the phone is clean."
-        if (r.listDate.isEmpty()) parts += "Vigil could not read its list of known spy apps, so names were not compared."
+        if (r.listDate.isEmpty()) parts += "ShieldLark could not read its list of known spy apps, so names were not compared."
         if (r.rootDetected) parts += "This phone looks rooted, which weakens Android's own protection."
         val text = parts.joinToString(" ")
         return if (look > 0) you(text, spyRoute()) else Outcome.Done(text)

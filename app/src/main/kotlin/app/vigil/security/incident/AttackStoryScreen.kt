@@ -117,7 +117,7 @@ fun AttackStoryScreen(onBack: () -> Unit = {}) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 Text("Attack stories", modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             }
-            Text("One call, one text or one new app can be nothing. Vigil reads what all its tools find together and tells you when they add up to an attack.",
+            Text("One call, one text or one new app can be nothing. ShieldLark reads what all its tools find together and tells you when they add up to an attack.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         priority?.let { entry ->
@@ -158,13 +158,13 @@ fun AttackStoryScreen(onBack: () -> Unit = {}) {
             }
         }
         if (IncidentCorrelationEngine.storageError) item {
-            Text("Vigil could not open its saved stories on this phone. New ones are kept only until the app restarts.",
+            Text("ShieldLark could not open its saved stories on this phone. New ones are kept only until the app restarts.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
 
         if (active.isEmpty() && watching.isEmpty() && history.isEmpty() && priority==null && !IncidentCorrelationEngine.storageError) item {
             SectionCard(title = "No attack in progress") {
-                Text("Nothing Vigil has found so far connects into an attack.", style = MaterialTheme.typography.bodyMedium)
+                Text("Nothing ShieldLark has found so far connects into an attack.", style = MaterialTheme.typography.bodyMedium)
                 Text(
                     if (single == 0) "When two or more warning signs belong together, the story appears here with what to do."
                     else if (single == 1) "1 single alert is being watched for a follow-up. You can see it under Cases, in Full history."
@@ -259,7 +259,7 @@ private fun Timeline(s: Story, open: StoryLinks) {
         }
     }
     s.why.lastOrNull()?.let {
-        Text("Why Vigil connected these: ${it.replaceFirstChar { c -> c.lowercase() }}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Why ShieldLark connected these: ${it.replaceFirstChar { c -> c.lowercase() }}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -270,7 +270,7 @@ private fun CloseButtons(s: Story) {
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("This was you?") },
-        text = { Text("Vigil will close this and will not warn you about the same thing again for 30 days. Only choose this if you made these changes yourself, on your own, without anyone on a call or in a message telling you to.") },
+        text = { Text("ShieldLark will close this and will not warn you about the same thing again for 30 days. Only choose this if you made these changes yourself, on your own, without anyone on a call or in a message telling you to.") },
         confirmButton = { TextButton(onClick = { confirm = false; scope.launch { IncidentCorrelationEngine.thisWasMe(s.id) } }) { Text("Yes, this was me") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
     )
@@ -291,8 +291,8 @@ private fun WatchedStory(s: Story, open: StoryLinks) {
         Text(s.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(s.summary, style = MaterialTheme.typography.bodyMedium)
         Text(
-            if (s.muted) "This matches something you said was your own doing, so Vigil is not alerting you about it."
-            else StoryText.watchingFor(s.forming) ?: "Not enough to call it an attack. Vigil will alert you if more signs join these.",
+            if (s.muted) "This matches something you said was your own doing, so ShieldLark is not alerting you about it."
+            else StoryText.watchingFor(s.forming) ?: "Not enough to call it an attack. ShieldLark will alert you if more signs join these.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Timeline(s, open)

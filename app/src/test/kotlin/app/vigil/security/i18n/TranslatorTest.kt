@@ -111,11 +111,11 @@ class TranslatorTest {
     }
 
     @Test fun phrasesWithAValueWorkInsideASentence() {
-        val y = of("""{"Suspicious {0} from {1}":"{0} sospechoso de {1}","{0} message":"mensaje de {0}","Verified by Vigil{0}":"Verificado por Vigil{0}"}""", """["{0} message"]""")
+        val y = of("""{"Suspicious {0} from {1}":"{0} sospechoso de {1}","{0} message":"mensaje de {0}","Verified by ShieldLark{0}":"Verificado por ShieldLark{0}"}""", """["{0} message"]""")
         assertEquals("Mensaje de Signal sospechoso de Bob", y.tr("Suspicious Signal message from Bob"))
         // A person's own name first in the sentence keeps its small letter.
         assertEquals("bob sospechoso de 5", y.tr("Suspicious bob from 5"))
-        assertEquals("Verificado por Vigil", y.tr("Verified by Vigil"))
+        assertEquals("Verificado por ShieldLark", y.tr("Verified by ShieldLark"))
     }
 
     @Test fun braceTextAndOddInputDoNotBreakIt() {

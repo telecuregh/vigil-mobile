@@ -101,7 +101,7 @@ class CommandBrake(private val load: () -> String?, private val save: (String) -
         st.handled.firstOrNull { same(it, c.id, c.type, c.issuedAt) }?.let { return Verdict.Replay(it.result) }
 
         if (c.type in SIGNED) {
-            if (c.issuedAt == null || c.expiresAt == null || c.signed == null) return Verdict.Refuse("refused: not signed by the Vigil server")
+            if (c.issuedAt == null || c.expiresAt == null || c.signed == null) return Verdict.Refuse("refused: not signed by the ShieldLark server")
             if (!c.signed) return Verdict.Refuse("refused: the signature does not match")
         } else if (c.signed == false) {
             return Verdict.Refuse("refused: the signature does not match")

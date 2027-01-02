@@ -88,7 +88,7 @@ object BreachDatabase {
             val conn = app.vigil.security.core.SecureHttp.openConnection(HIBP_RANGE_URL + p)
             try {
                 conn.requestMethod = "GET"
-                conn.setRequestProperty("User-Agent", "Vigil-Android-Security")
+                conn.setRequestProperty("User-Agent", "ShieldLark-Android-Security")
                 conn.setRequestProperty("Add-Padding", "true")
                 if (conn.responseCode != 200) return null
                 val map = HashMap<String, Int>(1024)

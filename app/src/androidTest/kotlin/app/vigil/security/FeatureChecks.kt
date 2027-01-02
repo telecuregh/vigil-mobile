@@ -417,35 +417,60 @@ internal fun Instrumentation.checkNavigation(log: Bundle) {
         fun tap(label: String) {
             val target = generateSequence(find(label)) { it.parent }.first { it.isClickable }
             check(target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
-            waitForIdleSync()
+            // The voice panel animates continuously. Let the next bounded find() await its control.
+            runOnMainSync { }
         }
-        find("Vigil Personal AI")
+        find("Ask ShieldLark")
+        find("AI settings")
         capture("qa_personal")
         android.util.Log.i("VigilQA", "Assistant rendered")
         tap("Talk")
         find("Start listening")
         tap("Back to chat")
         log.putString("voicePanel", "opened and dismissed")
+        tap("ShieldLark tools")
         tap("Ask anything")
         find("Ask about any topic")
         capture("qa_chat")
-        tap("Design a secure Android app with a REST API")
+        val input = controls().first { it.isEditable }
+        check(input.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+            putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                "Design a secure Android app with a REST API")
+        }))
         val draftDeadline = SystemClock.elapsedRealtime() + 5000
         while (controls().none { it.isEditable && it.text?.toString()?.contains("REST API") == true }) {
             check(SystemClock.elapsedRealtime() < draftDeadline) { "The architecture example did not populate the draft" }
             Thread.sleep(150)
         }
         log.putString("architectureDraft", "passed")
-        tap("Vigil tools")
+        tap("Ask anything")
+        tap("ShieldLark tools")
+        tap("History")
+        find("This session")
+        tap("Checks")
+        for (item in listOf("message","link","payment","email","receipt")) find("Check $item")
         tap("Shortcuts")
-        find("Learn from a file")
         find("Phone checkup")
         find("Daily briefing")
-        uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-        Thread.sleep(600)
+        if (controls().none { it.text?.toString() == "Learn from a file" }) {
+            val column = generateSequence(find("Daily briefing")) { it.parent }.first { it.isScrollable }
+            check(column.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD))
+            Thread.sleep(500)
+        }
+        find("Learn from a file")
+        tap("Checks")
+        // Subscriptions exists in both tabs. Wait for the new list, not a stale
+        // accessibility node owned by the outgoing Shortcuts composition.
+        find("Check something")
         tap("Subscriptions")
-        find("Detect new notices")
         find("Add manually")
+        tap("Review")
+        find("Paste notice")
+        tap("Settings")
+        find("Detect new notices")
+        tap("Dates")
+        find("Add manually")
+        log.putString("assistantTabs", "chat, checks, shortcuts, history and three subscription tabs")
         capture("qa_subscriptions")
         uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         Thread.sleep(600)
@@ -460,7 +485,7 @@ internal fun Instrumentation.checkNavigation(log: Bundle) {
         tap("Network scan")
         find("Check this network?")
         tap("Cancel")
-        find("Vigil Personal AI")
+        find("Ask ShieldLark")
         log.putString("personalScreen", "rendered, tools opened and network scan cancelled before execution")
         runOnMainSync { screen.setContent { VigilTheme { app.vigil.security.workspace.ClientScreen {} } } }
         waitForIdleSync()

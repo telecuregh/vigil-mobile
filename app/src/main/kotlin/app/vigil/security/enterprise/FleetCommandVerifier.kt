@@ -62,7 +62,7 @@ object FleetCommandVerifier {
         val first = Enrollment.settle(Prefs.orgToken.isNotBlank(), Prefs.orgName, log)
         setEnrollment(ctx, first)
         if (first == Enrollment.UNCONFIRMED) runCatching {
-            Notifier.alert(ctx, "Does an organization manage this phone?", "If your work or school set up Vigil here, confirm it in Vigil so they can still lock or erase this phone if it is lost. If not, there is nothing to do.", Severity.MEDIUM, route = "org")
+            Notifier.alert(ctx, "Does an organization manage this phone?", "If your work or school set up ShieldLark here, confirm it in ShieldLark so they can still lock or erase this phone if it is lost. If not, there is nothing to do.", Severity.MEDIUM, route = "org")
         }
         return first
     }

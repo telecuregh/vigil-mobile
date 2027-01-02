@@ -77,7 +77,7 @@ object SignalMapper {
             out.add(Signal(id, ts, type, strength, shared, line, main?.subject.orEmpty(), emptyList(), k, severity))
         if ("ai-injection" in lower) marker(SignalType.AI_INJECTION, Strength.PROOF, "The message tried to give instructions to an AI checker")
         if ("pack" in lower || lower.any { it.startsWith("pack:") })
-            marker(SignalType.PACK_PATTERN, if (severity >= HIGH) Strength.PROOF else Strength.HINT, "Matches a scam pattern from Vigil's latest knowledge update")
+            marker(SignalType.PACK_PATTERN, if (severity >= HIGH) Strength.PROOF else Strength.HINT, "Matches a scam pattern from ShieldLark's latest knowledge update")
         return out
     }
 

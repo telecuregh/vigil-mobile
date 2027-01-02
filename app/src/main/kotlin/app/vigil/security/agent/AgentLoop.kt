@@ -76,8 +76,8 @@ class AgentLoop(
             host.log(told)
             return LoopResult(e, told, confirmed, message)
         }
-        if (!allowed) return end(End.NOT_ALLOWED, t("This edition of Vigil cannot control the screen."))
-        if (!driver.ready()) return end(End.NOT_ALLOWED, t("Screen control is off. Turn on Vigil under Accessibility in Android settings."))
+        if (!allowed) return end(End.NOT_ALLOWED, t("This edition of ShieldLark cannot control the screen."))
+        if (!driver.ready()) return end(End.NOT_ALLOWED, t("Screen control is off. Turn on ShieldLark under Accessibility in Android settings."))
         Understand.refusal(goal)?.let { return end(End.REFUSED, t(it)) }
 
         val history = ArrayList<String>()

@@ -28,6 +28,14 @@ class AskRoutingTest {
         for ((q, want) in cases) assertEquals(q, want, AskRouting.phoneFact(q))
     }
 
+    @Test fun callerQuestionsCannotConfusePreviousAndLiveCalls() {
+        assertEquals(PhoneFact.RINGING, AskRouting.phoneFact("Who’s calling me right now?"))
+        assertEquals(PhoneFact.RINGING, AskRouting.phoneFact("Who is calling?"))
+        assertEquals(PhoneFact.LAST_CALL, AskRouting.phoneFact("Who just called me?"))
+        assertEquals(PhoneFact.NUMBER, AskRouting.phoneFact("Who called me from 202-555-0143?"))
+        assertNull(AskRouting.phoneFact("Who is calling for an election?"))
+    }
+
     @Test fun otherQuestionsAreNotPhoneFacts() {
         for (q in listOf("What is phishing?", "how do I report a scam", "my phone was stolen", "someone asked me to buy gift cards", "VPN status",
             "how do attacks work", "what is a heart attack", "who is the president", "what changed in the tax law", "is it safe to use public wifi",

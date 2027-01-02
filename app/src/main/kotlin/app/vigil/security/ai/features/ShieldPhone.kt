@@ -47,7 +47,7 @@ internal object ShieldPhone {
         facts = {
             val r = StalkerwareScanner.lastResult.value; val w = AppWatch.status.value
             listOfNotNull(
-                last("Last app scan since Vigil started", r?.timestampMs ?: 0L, "No app scan has been run since Vigil started."),
+                last("Last app scan since ShieldLark started", r?.timestampMs ?: 0L, "No app scan has been run since ShieldLark started."),
                 r?.let { count("Apps checked in that scan", it.totalAppsScanned) },
                 last("Last quiet app check", w?.at ?: 0L, "The first quiet app check has not finished yet."),
                 count("Tracker alerts", BluetoothTracker.alerts.value.size),
@@ -75,7 +75,7 @@ internal object ShieldPhone {
         actions = listOf(
             hand("camera", "Low-light camera", listOf("night vision", "night vision camera", "motion camera", "edge camera"), "Tap Start camera there, then choose what to bring out. The camera still needs some light.", "sensor_vision"),
             hand("magnet", "Magnetic field meter", listOf("magnetic meter", "metal detector", "measure the magnetic field"), "Open the Magnetic tab to see live readings. Move the phone away from metal first.", "sensor_vision"),
-            hand("thermal", "Thermal viewer", listOf("thermal camera", "thermal vision", "heat map"), "Open the Thermal tab with the Vigil thermal bridge plugged in. The phone's own camera can't see heat.", "sensor_vision"),
+            hand("thermal", "Thermal viewer", listOf("thermal camera", "thermal vision", "heat map"), "Open the Thermal tab with the ShieldLark thermal bridge plugged in. The phone's own camera can't see heat.", "sensor_vision"),
         ))
 
     private val privacy: FeatureLink = FeatureLink("privacy", listOf("permission dashboard", "app privacy"),
@@ -102,13 +102,13 @@ internal object ShieldPhone {
     private val ransomware: FeatureLink = FeatureLink("ransomware", listOf("ransomware protection", "file guard"),
         facts = {
             listOf(
-                Fact(if (DecoyFolder.live.value) "The decoy files are watched live while Vigil runs." else "The decoy files are not watched live now. They are checked each time Vigil starts."),
+                Fact(if (DecoyFolder.live.value) "The decoy files are watched live while ShieldLark runs." else "The decoy files are not watched live now. They are checked each time ShieldLark starts."),
                 count("Decoy files", HoneypotManager.DECOY_NAMES.size),
                 count("Ransomware alerts in the last 7 days", seen(EventKind.RANSOMWARE, from = Severity.HIGH)),
             )
         },
         switches = listOf(FeatureSwitch("guard", "Ransomware Guard", listOf("ransomware watch", "ransomware protection", "ransomware monitoring"), { Prefs.ransomwareGuardEnabled && has(Feature.RANSOMWARE) }, { ctx ->
-            if (!has(Feature.RANSOMWARE)) noPlan(Feature.RANSOMWARE) else { Prefs.ransomwareGuardEnabled = true; RansomwareGuard.start(ctx); Outcome.Done("Ransomware Guard is on. It watches Vigil's own decoy files in Downloads.") }
+            if (!has(Feature.RANSOMWARE)) noPlan(Feature.RANSOMWARE) else { Prefs.ransomwareGuardEnabled = true; RansomwareGuard.start(ctx); Outcome.Done("Ransomware Guard is on. It watches ShieldLark's own decoy files in Downloads.") }
         })),
         actions = listOf(
             FeatureAction("decoys", "Check the decoy files", listOf("ransomware check", "check for ransomware", "check decoys", "check decoy files")) { ctx ->
@@ -152,7 +152,7 @@ internal object ShieldPhone {
         },
         actions = listOf(
             hand("check", "Check for breaches", listOf("breach check", "breach scan", "was i hacked", "check if my email was leaked", "check for data leaks"),
-                "This looks up your email addresses on Vigil's server, so it needs your tap. Tap Check Now there.", "breach", Feature.BREACH_MONITOR),
+                "This looks up your email addresses on ShieldLark's server, so it needs your tap. Tap Check Now there.", "breach", Feature.BREACH_MONITOR),
             hand("add", "Watch an email address for breaches", listOf("monitor an email address", "add an email to breach monitor"), "Tap Add Identity there and type the address.", "breach", Feature.BREACH_MONITOR),
         ))
 
@@ -183,14 +183,14 @@ internal object ShieldPhone {
             hand("scan", "Identity scan", listOf("scan my identity", "check my identity", "identity check"),
                 "This looks up your email addresses and the first characters of password fingerprints online, so it needs your tap. Unlock the vault if you want passwords included, then tap Scan now.", "identity", Feature.IDENTITY),
             hand("brokers", "Data broker opt-outs", listOf("remove me from data brokers", "data broker removal", "opt out of data brokers"),
-                "Open the Data Brokers tab. Each broker needs its own form, so Vigil opens the page and keeps track.", "identity", Feature.IDENTITY),
+                "Open Data Broker Removal under Scan. Search by name or address, then confirm your listing.", "brokers"),
         ))
 
     private val look: FeatureLink = FeatureLink("look", listOf("camera check"),
         facts = { ctx ->
             listOf(
-                Fact(if (ShieldKit.allowed(ctx, android.Manifest.permission.CAMERA)) "The camera is allowed for Vigil." else "The camera is not allowed for Vigil yet. It asks when you take a picture."),
-                Fact(if (app.vigil.security.ai.AiScamCheck.available(ctx)) "Vigil's AI also reads the words it finds in a picture." else "Only Vigil's rules check the words in a picture. No AI can read them right now."),
+                Fact(if (ShieldKit.allowed(ctx, android.Manifest.permission.CAMERA)) "The camera is allowed for ShieldLark." else "The camera is not allowed for ShieldLark yet. It asks when you take a picture."),
+                Fact(if (app.vigil.security.ai.AiScamCheck.available(ctx)) "ShieldLark's AI also reads the words it finds in a picture." else "Only ShieldLark's rules check the words in a picture. No AI can read them right now."),
             )
         },
         actions = listOf(hand("look", "Check something with the camera", listOf("check a letter", "check a sign", "check a qr code", "scan a qr code", "scan a letter", "scan a bill", "check a bill"),
@@ -199,14 +199,14 @@ internal object ShieldPhone {
     private val safeShare: FeatureLink = FeatureLink("safe_share", listOf("photo cleaner"),
         facts = { listOf(Fact("Works on this phone only. Nothing found in a photo or PDF is kept.")) },
         actions = listOf(hand("clean", "Make a safe copy of a photo or PDF", listOf("clean a photo", "clean a pdf", "clean a photo before sharing", "black out a photo", "black out a pdf"),
-            "Choose the photo or PDF there. Vigil shows what it found, and you decide what is covered before the copy is made.", "safe_share")))
+            "Choose the photo or PDF there. ShieldLark shows what it found, and you decide what is covered before the copy is made.", "safe_share")))
 
     private val motion: FeatureLink = FeatureLink("motion", listOf("motion watch"),
         facts = { ctx ->
             val s = MotionWatchService.state.value
             listOfNotNull(
                 Fact(when { s.snatch && s.fall -> "Watching for a snatch and a fall now."; s.snatch -> "Watching for a snatch now."; s.fall -> "Watching for a fall now."; else -> "Nothing is being watched right now." }),
-                if ((MotionPrefs.snatch(ctx) && !s.snatch) || (MotionPrefs.fall(ctx) && !s.fall)) Fact("A switch is on but its watch is not running. Close and open Vigil.") else null,
+                if ((MotionPrefs.snatch(ctx) && !s.snatch) || (MotionPrefs.fall(ctx) && !s.fall)) Fact("A switch is on but its watch is not running. Close and open ShieldLark.") else null,
                 if (MotionPrefs.fall(ctx)) MotionWatchService.fallProblem(ctx)?.let { Fact(it) } else null,
                 count("SOS contacts a fall alert would text", Prefs.sosContacts.size),
             )
@@ -215,7 +215,7 @@ internal object ShieldPhone {
             FeatureSwitch("snatch", "Snatch lock", listOf("snatch protection", "grab lock", "snatch detection"), { MotionPrefs.snatch(it) && MotionWatchService.state.value.snatch }, { ctx ->
                 when {
                     !MotionWatchService.hasAccelerometer(ctx) || !MotionWatchService.hasGyroscope(ctx) -> Outcome.Cannot("This phone lacks a motion sensor this needs, so snatch lock can't work here.")
-                    !ShieldKit.canPost(ctx) -> you("Vigil needs to be allowed to show notifications for this. Turn Snatch lock on there and tap Allow.", "motion")
+                    !ShieldKit.canPost(ctx) -> you("ShieldLark needs to be allowed to show notifications for this. Turn Snatch lock on there and tap Allow.", "motion")
                     else -> {
                         MotionPrefs.setSnatch(ctx, true); MotionWatchService.sync(ctx)
                         if (ShieldKit.settle { MotionWatchService.state.value.snatch }) Outcome.Done("Snatch lock is on.")
@@ -258,7 +258,7 @@ internal object ShieldPhone {
                 val job = currentCoroutineContext()
                 val r = AppCheck.all(ctx) { !job.isActive }
                 job.ensureActive()   // stopped by the person: that is not a missing rules file
-                if (r == null) Outcome.Cannot("Vigil could not read its rules for checking apps, so nothing was checked. Update or reinstall Vigil.")
+                if (r == null) Outcome.Cannot("ShieldLark could not read its rules for checking apps, so nothing was checked. Update or reinstall ShieldLark.")
                 else allApps(r, Prefs.trustedApps)
             }
         }))
@@ -267,11 +267,11 @@ internal object ShieldPhone {
         facts = {
             val s = AppWatch.status.value; val recent = DownloadWatcher.recent.value
             listOfNotNull(
-                count("Files checked since Vigil started", recent.size),
+                count("Files checked since ShieldLark started", recent.size),
                 count("Of those, needing your attention", recent.count { it.level != FileScanner.Level.CLEAN }),
                 last("Last check of apps from outside a store", s?.at ?: 0L, "The first check of apps from outside a store has not finished yet."),
                 s?.takeIf { it.at > 0 }?.let { count("Apps from outside a store", it.fingerprinted + it.unread) },
-                if (!DownloadWatcher.supported()) Fact("This version of Vigil can't watch your downloads by itself. Share a file to Vigil to check it.") else null,
+                if (!DownloadWatcher.supported()) Fact("This version of ShieldLark can't watch your downloads by itself. Share a file to ShieldLark to check it.") else null,
             )
         },
         switches = listOf(
@@ -279,21 +279,21 @@ internal object ShieldPhone {
                 { Prefs.fileWatch && has(Feature.FILE_SCAN) && DownloadWatcher.supported() && DownloadWatcher.hasAccess() }, { ctx ->
                     when {
                         !has(Feature.FILE_SCAN) -> noPlan(Feature.FILE_SCAN)
-                        !DownloadWatcher.supported() -> Outcome.Cannot("This version of Vigil can't watch your downloads by itself. Share a file to Vigil to check it.", "filescan")
-                        !DownloadWatcher.hasAccess() -> you("Vigil needs Android's All files access to read new downloads. Tap Allow file access there.", "filescan")
+                        !DownloadWatcher.supported() -> Outcome.Cannot("This version of ShieldLark can't watch your downloads by itself. Share a file to ShieldLark to check it.", "filescan")
+                        !DownloadWatcher.hasAccess() -> you("ShieldLark needs Android's All files access to read new downloads. Tap Allow file access there.", "filescan")
                         else -> { Prefs.fileWatch = true; DownloadWatcher.start(ctx); Outcome.Done("New downloads are now checked as they finish saving.") }
                     }
                 }),
-            FeatureSwitch("server", "Check outside apps with Vigil's server", listOf("server app check", "online app check", "app fingerprint check"), { AppWatch.onlineLookup(it) && has(Feature.FILE_SCAN) }, {
+            FeatureSwitch("server", "Check outside apps with ShieldLark's server", listOf("server app check", "online app check", "app fingerprint check"), { AppWatch.onlineLookup(it) && has(Feature.FILE_SCAN) }, {
                 if (!has(Feature.FILE_SCAN)) noPlan(Feature.FILE_SCAN)
-                else you("This sends the fingerprints of apps from outside a store to Vigil's server, which can show which apps are on this phone. Read that and turn it on there yourself.", "filescan")
+                else you("This sends the fingerprints of apps from outside a store to ShieldLark's server, which can show which apps are on this phone. Read that and turn it on there yourself.", "filescan")
             }),
         ),
         actions = listOf(
             hand("file", "Check a file", listOf("scan a file", "scan a document", "check a document", "check a pdf", "check an apk", "scan a download"),
-                "Tap Choose a file to scan. From another app you can also share the file to Vigil.", "filescan", Feature.FILE_SCAN),
+                "Tap Choose a file to scan. From another app you can also share the file to ShieldLark.", "filescan", Feature.FILE_SCAN),
             hand("folders", "Scan my downloads", listOf("scan downloads", "check downloads", "scan the download folder"),
-                "This compares the fingerprint of each file with Vigil's server, so it needs your tap. Tap Scan my downloads now there.", "filescan", Feature.FILE_SCAN),
+                "This compares the fingerprint of each file with ShieldLark's server, so it needs your tap. Tap Scan my downloads now there.", "filescan", Feature.FILE_SCAN),
         ))
 
     val all: List<FeatureLink> = listOf(scan, sensorVision, privacy, ransomware, honeypot, breach, hacked, identity, look, safeShare, motion, appCheck, fileScan)

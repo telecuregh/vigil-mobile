@@ -44,11 +44,14 @@ object LookCheck {
                 proof = runCatching { app.vigil.security.proof.Proofs.message(ctx, written, v, place = app.vigil.security.proof.Place.MESSAGE) }.getOrNull()
                 v.evidence.ifEmpty { listOf(v.summary) }.forEach { hits += RuleHit(level, "Scam warning sign", it) }
             }
+            if (v.lookTwice && v.severity < Severity.MEDIUM) {
+                hits += RuleHit(LookLevel.CAUTION, "Check the request", v.summary)
+            }
             v.urls.filter { !it.safe }.forEach { sites += it.host; hits += link(it) }
         }
 
         // The AI on this phone reads the words too. It can add a warning, never take one away.
-        if (written.isNotBlank() && hits.none { it.level == LookLevel.DANGER } && app.vigil.security.ml.ScamJudge.worthAsking(written)) check("Vigil's AI") {
+        if (written.isNotBlank() && hits.none { it.level == LookLevel.DANGER } && app.vigil.security.ml.ScamJudge.worthAsking(written)) check("ShieldLark's AI") {
             val d = app.vigil.security.ai.AiScamCheck.look(ctx, written, "picture")
             if (d != null && d.outcome != app.vigil.security.ml.ScamJudge.Outcome.NONE && proof == null) proof = app.vigil.security.proof.Proofs.ai(written, d.evidence)
             when (d?.outcome) {

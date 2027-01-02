@@ -76,14 +76,14 @@ object SettingsGuard {
         val now = SystemClock.elapsedRealtime()
         if (lastNotice == 0L || now - lastNotice > 5_000) {
             lastNotice = now
-            Notifier.alert(service, "Ask a parent to open this", "Parental controls closed ${hit.what}. A parent can open it: in Vigil, go to Parental Controls, enter the PIN and tap \"Open Vigil's Android settings\".",
+            Notifier.alert(service, "Ask a parent to open this", "Parental controls closed ${hit.what}. A parent can open it: in ShieldLark, go to Parental Controls, enter the PIN and tap \"Open ShieldLark's Android settings\".",
                 VigilApp.CH_PARENTAL, route = "parental", id = app.vigil.security.core.NoticeIds.SETTINGS_GUARD)
         }
         return true
     }
 
     /** What Android calls Vigil on its own pages. */
-    private fun names(service: AccessibilityService): Set<String> = setOf("Vigil", service.applicationInfo.loadLabel(service.packageManager).toString())
+    private fun names(service: AccessibilityService): Set<String> = setOf("ShieldLark", service.applicationInfo.loadLabel(service.packageManager).toString())
 
     /** Texts from the top of the page down. Nothing read here is kept or logged. */
     private fun collect(n: AccessibilityNodeInfo?, out: MutableList<ScreenText>, seen: IntArray, depth: Int) {

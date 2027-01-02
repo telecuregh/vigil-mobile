@@ -133,7 +133,7 @@ class PasskeyRecordTest {
         assertEquals("item-1 item-2", fields["replaces"]); assertEquals(listOf("item-1", "item-2"), PasskeyFields.parse(fields)!!.replaces)
         assertTrue(PasskeyFields.parse(fields - "replaces")!!.replaces.isEmpty())
         val now = 1_800_000_000_000L; val day = 86_400_000L
-        assertTrue("signing alone proves nothing: Vigil never hears whether the site accepted it", !PasskeyMatch.accepted(fresh, emptyList(), now))
+        assertTrue("signing alone proves nothing: ShieldLark never hears whether the site accepted it", !PasskeyMatch.accepted(fresh, emptyList(), now))
         assertTrue("the site names another passkey only", !PasskeyMatch.accepted(fresh, listOf(byteArrayOf(1, 1, 2)), now))
         assertTrue("the site itself names it", PasskeyMatch.accepted(fresh, listOf(byteArrayOf(1, 1, 2), byteArrayOf(7, 1, 2)), now))
         assertTrue("a second try minutes later", !PasskeyMatch.accepted(passkey("example.com", "alice", 7, lastUsed = now - 60_000), emptyList(), now))

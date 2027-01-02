@@ -15,12 +15,20 @@ import java.util.Locale
 internal object SenderProof {
     fun weigh(r: EmailReport, ai: ScamJudge.Verdict?, d: ScamJudge.Decision): ScamJudge.Decision {
         if (d.outcome == ScamJudge.Outcome.NONE || d.injected) return d
-        // The rules found something concrete too: the AI's rating stands.
-        if (r.senderCheck == SenderCheck.FORGED.name || concrete(r) || r.links.any { it.severity >= Severity.HIGH }) return d
+        // Existing technical alerts are independent of this second opinion.
+        if (r.severity >= Severity.HIGH && r.evidence.isNotEmpty()) return d
         // A quoted subject, receipt or balance is not a request, even when the model calls it one.
         val text = r.source?.text ?: (r.subject + "\n" + r.bodyPreview)
         val ask = ai?.ask.orEmpty()
-        if (!MailIntent.actionableQuote(ask, text)) {
+        val actionable = MailIntent.actionableQuote(ask, text)
+        val highRiskLink = r.links.any { it.severity >= Severity.HIGH }
+        if (actionable && (highRiskLink || MailIntent.consequential(ask)) &&
+            (highRiskLink || r.senderCheck == SenderCheck.FORGED.name || concrete(r))) return d
+
+        // Keep a failed sender check visible. Never turn it into a scam accusation on wording alone.
+        if (r.senderCheck == SenderCheck.FORGED.name)
+            return d.copy(outcome = ScamJudge.Outcome.CHECK, evidence = "Verify the sender independently before replying or using links.")
+        if (!actionable) {
             return if (poses(r, ai)) d.copy(outcome = ScamJudge.Outcome.CHECK,
                 evidence = "The claimed brand and sender address may differ. Check the sender independently.")
             else d.copy(outcome = ScamJudge.Outcome.NONE, evidence = "")
@@ -61,10 +69,13 @@ internal object MailOriginal {
     }.getOrDefault(false)
 
     /** [shown]: everything on show around the email (sender, subject). Blocking. Null when the original could not be found. */
-    fun find(ctx: Context, shown: String, body: String): EmailReport? = try {
+    fun find(ctx: Context, shown: String, body: String, account: String = ""): EmailReport? = try {
         val subjects = subjects(shown)
         if (subjects.isEmpty()) null
-        else pick(ImapMail.lookup(ctx, subjects, 5) + EmailFetcher.lookup(ctx, subjects, 5).map { it to it.bodyPreview }, shown, body)
+        else {
+            val found = ImapMail.lookup(ctx, subjects, 5) + EmailFetcher.lookup(ctx, subjects, 5).map { it to it.bodyPreview }
+            pick(found.filter { account.isBlank() || account.equals(it.first.source?.mailbox, true) }, shown, body)
+        }
     } catch (t: Throwable) { CrashReporter.recordCaught("MailOriginal", t); null }
 
     /** Lines that could be the subject. */

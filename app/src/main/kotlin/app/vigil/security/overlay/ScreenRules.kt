@@ -12,17 +12,32 @@ object ScreenRules {
 
     /** Why a screen was not read. */
     enum class Cant(val why: String) {
-        SERVICE_OFF("Vigil's accessibility access is off."),
-        SWITCHED_OFF("This check is switched off in Vigil."),
+        SERVICE_OFF("ShieldLark's accessibility access is off."),
+        SWITCHED_OFF("This check is switched off in ShieldLark."),
         PLAN("This phone's plan does not include this check."),
-        MONEY_APP("This is a banking, payment or password app. Vigil never reads it."),
-        SECRET("This screen asks for a password, code or card number. Vigil does not read it."),
-        SECURITY_PAGE("This page guards your phone's security. Vigil does not read it."),
-        NO_TEXT("There is no text Vigil can read there. The app may block screen reading, or it is still loading."),
+        MONEY_APP("This is a banking, payment or password app. ShieldLark never reads it."),
+        SECRET("This screen asks for a password, code or card number. ShieldLark does not read it."),
+        SECURITY_PAGE("This page guards your phone's security. ShieldLark does not read it."),
+        NO_TEXT("There is no text ShieldLark can read there. The app may block screen reading, or it is still loading."),
     }
 
     /** [flagged] is the text that was rated, kept only long enough to avoid warning twice about it. */
     data class Finding(val level: Level, val reasons: List<String> = emptyList(), val severity: Severity = Severity.INFO, val score: Float = 0f, val flagged: String = "")
+
+    // Include the source and sender context. Only the digest is kept after the check.
+    internal fun reviewKey(pkg: String, kind: Kind, text: String, context: List<String>) =
+        app.vigil.security.ml.ScamJudge.key(text, pkg, false, listOf(kind.name) + context)
+
+    internal fun resolve(current: ScreenCheck?, activeKey: String?, key: String, finding: Finding,
+                         paused: Boolean, confirming: String? = null): ScreenCheck? {
+        if (paused || activeKey != key || current == null || current.cant != null) return null
+        // Sender confirmation may clear its own provisional result, never an independent link warning.
+        val provisional = confirming != null && current.reasons == listOf(confirming) && current.level != Level.RISK
+        if (!provisional && current.level >= finding.level) return null
+        val reasons = if (provisional) finding.reasons else
+            (finding.reasons + current.reasons.filterNot { it == confirming }).distinct().take(3)
+        return current.copy(level = finding.level, reasons = reasons)
+    }
 
     fun kind(pkg: String, mail: Set<String>, sms: Set<String>, chat: Set<String>): Kind = when (pkg) {
         in mail -> Kind.MAIL

@@ -65,7 +65,7 @@ internal object CaseDialogue {
         val checking = intent in setOf(Intent.CHANNELS,Intent.CHECK,Intent.LATEST,Intent.PRIORITY)
         val current = ReviewOrder.rank(stories,now)
         val comparison = if (intent == Intent.CHANNELS) ChannelContext.latest(current)
-            ?: return reply("I couldn't match a flagged site or phone number across different channels in the last 24 hours. I can only compare warnings available to Vigil.")
+            ?: return reply("I couldn't match a flagged site or phone number across different channels in the last 24 hours. I can only compare warnings available to ShieldLark.")
             else null
         val focus = prior?.takeIf { now-it.started in 0..300_000L }
         if (!checking && focus==null) return reply("That review expired. Ask me to check your recent alerts again.")
@@ -78,7 +78,7 @@ internal object CaseDialogue {
             Intent.ANOTHER -> current.firstOrNull { it.story.id !in visited }
             else -> current.firstOrNull { it.story.id==focus?.id }
         } ?: return reply(when {
-            checking -> "I found no open warnings from the last 24 hours. I can only check what Vigil saw. You can ask me to check a message."
+            checking -> "I found no open warnings from the last 24 hours. I can only check what ShieldLark saw. You can ask me to check a message."
             intent==Intent.ANOTHER -> "That's all the recent open cases I can see."
             else -> "That review is no longer current. Ask me to check your recent alerts again."
         })

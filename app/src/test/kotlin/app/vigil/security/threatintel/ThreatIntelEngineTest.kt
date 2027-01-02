@@ -28,7 +28,7 @@ class ThreatIntelEngineTest {
         assertEquals(0f, result.confidence, 0.001f)
         assertEquals(0, result.score)
         assertTrue(result.offline)
-        assertEquals("Not on any threat list Vigil has. That is not proof it is safe.", result.explanation)
+        assertEquals("Not on any threat list ShieldLark has. That is not proof it is safe.", result.explanation)
     }
 
     @Test fun `a fresh engine holds no indicators and the old sample domains are unknown`() = runBlocking {
@@ -96,7 +96,7 @@ class ThreatIntelEngineTest {
     }
 
     @Test fun `phone numbers are looked up by type`() = runBlocking {
-        ThreatIntelEngine.applyPack(listOf(signed("phone", "+15551230001", 90, "Vigil reports")), 1)
+        ThreatIntelEngine.applyPack(listOf(signed("phone", "+15551230001", 90, "ShieldLark reports")), 1)
         assertEquals(Verdict.MALICIOUS, ThreatIntelEngine.lookup(IndicatorType.PHONE, "(555) 123-0001").verdict)
         assertEquals(Verdict.UNKNOWN, ThreatIntelEngine.lookup(IndicatorType.PHONE, "+15551230002").verdict)
         // The number is not a domain, link or file, and is never found under another type.

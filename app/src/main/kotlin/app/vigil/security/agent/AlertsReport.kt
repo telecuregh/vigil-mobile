@@ -12,10 +12,10 @@ object AlertsReport {
     /** [notes] is null when Vigil has no notification access, so "none" is never said when it could not look. */
     fun build(warnings: List<Warning>, notes: List<Note>?): Report {
         val out = StringBuilder()
-        out.appendLine(t("Vigil's own warnings, past 24 hours:") + " " + warnings.size)
+        out.appendLine(t("ShieldLark's own warnings, past 24 hours:") + " " + warnings.size)
         warnings.take(6).forEach { out.appendLine("• ${it.severity} · ${it.title.take(100)} · ${it.time}") }
         out.appendLine()
-        if (notes == null) out.appendLine(t("Vigil cannot see your notifications. Turn on notification access for Vigil in Android settings."))
+        if (notes == null) out.appendLine(t("ShieldLark cannot see your notifications. Turn on notification access for ShieldLark in Android settings."))
         else {
             out.appendLine(t("Notifications on your phone now:") + " " + notes.size)
             notes.take(12).forEach { n ->
@@ -28,7 +28,7 @@ object AlertsReport {
             }
             if (notes.size > 12) out.appendLine(t("Only the newest 12 are shown."))
         }
-        val spoken = t("Vigil warnings:") + " " + warnings.size + ". " +
+        val spoken = t("ShieldLark warnings:") + " " + warnings.size + ". " +
             (if (notes == null) t("I cannot see your notifications.") else t("Notifications:") + " " + notes.size + ". " + t("They are on your screen."))
         return Report(out.toString().trim(), spoken, quoted = !notes.isNullOrEmpty())
     }

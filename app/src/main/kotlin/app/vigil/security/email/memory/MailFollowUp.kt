@@ -82,9 +82,22 @@ internal object MailFollowUp {
         return "Possible follow-up. $evidence $caution"
     }
 
-    fun forAlert(ctx: Context, mailbox: String, sender: String, at: Long, subject: String, body: String): String {
+    fun forAlert(ctx: Context, mailbox: String, sender: String, at: Long, subject: String, body: String, failed: Boolean = false): String {
         val m = MailItem("", mailbox, sender, sender, "", subject, body, at)
-        if (!eligible(m) || !MailSync.allowed(ctx)) return ""
-        return describe(m, MailStore.get(ctx).recentForComparison(mailbox, at - WINDOW, at))
+        if (at <= 0 || mailbox.isBlank() || !address.matches(sender) || !MailSync.allowed(ctx)) return ""
+        app.vigil.security.identity.PrivacyActivity.note(app.vigil.security.identity.PrivacyActivity.Use.HISTORY)
+        val history = MailStore.get(ctx).recentForComparison(mailbox, at - WINDOW, at)
+        // Never present a failed sender as a matched conversation.
+        if (!failed) describe(m,history).takeIf { it.isNotBlank() }?.let { return it }
+        return addressHistory(m,history)
+    }
+
+    internal fun addressHistory(m: MailItem, history: List<MailItem>): String {
+        val earlier = history.filter { it.at in (m.at-WINDOW) until m.at && it.account.equals(m.account,true) && it.id != m.id }
+        return when {
+            earlier.any { m.address.lowercase() in recipients(it) } -> "Recent Sent history includes this exact address."
+            earlier.any { !it.sent && SenderHistory.same(m,it) } -> "Earlier mail showed this sender address."
+            else -> ""
+        }
     }
 }

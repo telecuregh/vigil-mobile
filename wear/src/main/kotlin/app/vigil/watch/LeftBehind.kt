@@ -34,13 +34,26 @@ object LeftBehind {
     }
 
     suspend fun check(ctx: Context) {
-        val nearby = PhoneLink.phones(ctx, reachable = true).any { it.isNearby }
+        val owner = WatchStore.owner(ctx)
+        val nearby = PhoneLink.phones(ctx, reachable = true)?.any { it.isNearby && PairedPhone.accepts(owner, it.id) } ?: error("Phone status unavailable")
         if (nearby) {
+            WatchStore.awaySince(ctx, 0L)
             WatchStore.setAlerted(ctx, false)
             Alerts.cancelLeftBehind(ctx)
             return
         }
-        val knowsPhone = PhoneLink.phones(ctx, reachable = false).isNotEmpty()
+        val knowsPhone = PhoneLink.phones(ctx, reachable = false)?.any { PairedPhone.accepts(owner, it.id) } ?: error("Pairing status unavailable")
+        if (!knowsPhone || !WatchStore.leftBehindOn(ctx) || WatchStore.state(ctx)?.premium != true) {
+            WatchStore.awaySince(ctx, 0L)
+            return
+        }
+        val now = System.currentTimeMillis()
+        val since = WatchStore.awaySince(ctx)
+        if (!LeftBehindRule.confirmed(since, now)) {
+            if (since <= 0 || since > now) WatchStore.awaySince(ctx, now)
+            scheduleCheck(ctx, 45_000L)
+            return
+        }
         val charging = runCatching { ctx.getSystemService(BatteryManager::class.java).isCharging }.getOrDefault(false)
         val alert = LeftBehindRule.shouldAlert(
             enabled = WatchStore.leftBehindOn(ctx),
@@ -52,16 +65,12 @@ object LeftBehind {
             snoozedUntil = WatchStore.snoozedUntil(ctx),
             alreadyAlerted = WatchStore.alerted(ctx),
         )
-        if (alert) {
-            WatchStore.setAlerted(ctx, true)
-            Alerts.leftBehind(ctx)
-        }
+        if (alert && Alerts.leftBehind(ctx)) WatchStore.setAlerted(ctx, true)
     }
 
     class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
         override suspend fun doWork(): Result {
-            runCatching { check(applicationContext) }
-            return Result.success()
+            return if (runCatching { check(applicationContext) }.isSuccess) Result.success() else Result.retry()
         }
     }
 }

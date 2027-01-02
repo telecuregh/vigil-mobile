@@ -28,6 +28,12 @@ internal object MailContextModel {
         return model
     }
 
+    fun discussionStyle(ctx: Context?, text: String): Boolean =
+        text.length in 55..3000 && RoutineLanguage.matches(ctx, text) &&
+            !sensitive.containsMatchIn(text) && !ScamJudge.neverAsked(text) &&
+            !ScamJudge.requestCue(text) && !QuietRequest.demands(text) &&
+            !app.vigil.security.email.MailIntent.consequential(text)
+
     fun routine(ctx: Context?, text: String, urls: List<UrlVerdict>, proofs: List<Proof>): Boolean {
         if (text.length !in 120..5000 || proofs.size != 1 || proofs.single().id != ScamAnalyzer.WORDING ||
             proofs.single().strong || urls.size > 8 || urls.any { !PublicationMail.direct(it) } ||

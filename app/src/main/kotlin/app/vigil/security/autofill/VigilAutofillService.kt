@@ -54,21 +54,21 @@ class VigilAutofillService : AutofillService() {
         worker.execute {
             try { save(request, callback) } catch (e: Exception) {
                 CrashReporter.recordCaught("AutofillSave", e)
-                runCatching { callback.onFailure("Vigil could not save this login.") }
+                runCatching { callback.onFailure("ShieldLark could not save this login.") }
             }
         }
     }
 
     private fun save(request: SaveRequest, callback: SaveCallback) {
-        if (!AutofillContext.allowed() || !AutofillContext.vaultReady(this)) return callback.onFailure("Autofill is off in Vigil, so this login was not saved.")
-        val typed = AutofillHelper.typedLogin(request.fillContexts) ?: return callback.onFailure("Vigil could not read the password from this screen. Add the login in the vault instead.")
+        if (!AutofillContext.allowed() || !AutofillContext.vaultReady(this)) return callback.onFailure("Autofill is off in ShieldLark, so this login was not saved.")
+        val typed = AutofillHelper.typedLogin(request.fillContexts) ?: return callback.onFailure("ShieldLark could not read the password from this screen. Add the login in the vault instead.")
         val target = AutofillContext.target(this, typed.screen)
-        if (typed.screen.packageName == packageName || target is AutofillPolicy.Target.Unknown) return callback.onFailure("Vigil could not tell which site or app this is, so it did not save the login.")
+        if (typed.screen.packageName == packageName || target is AutofillPolicy.Target.Unknown) return callback.onFailure("ShieldLark could not tell which site or app this is, so it did not save the login.")
         if (VaultStore.unlocked.value) when (AutofillSaver.plan(this, typed, target)) {
             AutofillPolicy.SavePlan.AlreadySaved -> { callback.onSuccess(); return say("This login is already in your vault.") }
             AutofillPolicy.SavePlan.New -> {
-                if (AutofillSaver.saveNew(this, typed, target)) { callback.onSuccess(); say("Saved to your Vigil vault.") }
-                else callback.onFailure(VaultStore.lastError ?: "Vigil could not save this login.")
+                if (AutofillSaver.saveNew(this, typed, target)) { callback.onSuccess(); say("Saved to your ShieldLark vault.") }
+                else callback.onFailure(VaultStore.lastError ?: "ShieldLark could not save this login.")
                 return
             }
             else -> Unit   // Changing or linking something already saved needs one more yes.

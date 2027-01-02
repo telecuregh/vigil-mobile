@@ -9,7 +9,8 @@ import android.view.WindowManager
 
 /** Hardening for Vigil's own windows: no screenshots/screen-recording of the vault, no overlays above it, no obscured touches. */
 object OverlayGuard {
-    fun harden(activity: Activity) {
+    fun harden(activity: Activity, sensitive: () -> Boolean = { true }) {
+        ObscuredGesture.attach(activity, sensitive)
         activity.window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT >= 31) runCatching { activity.window.setHideOverlayWindows(true) }
         activity.window.decorView.filterTouchesWhenObscured = true

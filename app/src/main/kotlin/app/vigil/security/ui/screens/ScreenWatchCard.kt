@@ -28,7 +28,7 @@ fun ScreenWatchCard() {
     var on by remember { mutableStateOf(Prefs.screenMessageScan) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Check messages as you open them", fontWeight = FontWeight.Medium)
-        Text("New texts are checked on arrival. Open chats can be checked on screen. For an older text, ask Vigil to check the screen.",
+        Text("New texts are checked on arrival. Open chats can be checked on screen. For an older text, ask ShieldLark to check the screen.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth().toggleRow(on) { gate.change(app.vigil.security.guardian.GateItem.CHATS, it) { v -> on = v; Prefs.screenMessageScan = v } }.spoken("Check messages as you open them"), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(if (on) "On" else "Off", color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -56,21 +56,21 @@ fun ScreenWatchCard() {
                     Switch(checked = extra, onCheckedChange = null)
                 }
             } else Text(ScreenRules.Cant.PLAN.why, style = MaterialTheme.typography.bodySmall)
-            if (extra && !androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled())
-                Text("Allow Vigil notifications to receive warnings while using other apps.", color = MaterialTheme.colorScheme.error)
+            if (extra && !app.vigil.security.core.Notifier.canAlert(ctx))
+                Text("Allow ShieldLark notifications to receive warnings while using other apps.", color = MaterialTheme.colorScheme.error)
         }
         if (!connected) {
             Text(ScreenRules.Cant.SERVICE_OFF.why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             Button({ app.vigil.security.core.A11y.open(ctx) }, Modifier.fillMaxWidth()) { Text("Turn on screen access") }
         }
         val c = last
-        if (c == null) Text("Nothing has been checked since Vigil started.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (c == null) Text("Nothing has been checked since ShieldLark started.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else {
             val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, app.vigil.security.i18n.I18n.locale()).format(java.util.Date(c.at))
             Text(raw(tr("Last checked:") + " " + c.app + ", " + time + ". " + c.verdict() + c.reasons.joinToString("") { "\n• " + tr(it) }),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (c.level == ScreenRules.Level.RISK) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text("Or ask Vigil: \"check this screen\".", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Or ask ShieldLark: \"check this screen\".", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

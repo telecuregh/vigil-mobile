@@ -93,7 +93,7 @@ class LiveFactsTest {
         assertTrue("Spots confirmed in view now: 1" in camera("Scanning", spot).facts)
         assertTrue("Where in the view: lower left" in camera("Scanning", spot).facts)
         assertEquals(LiveKind.CAMERA_LENS, LiveFacts.camera(true, ScanMode.LENS_REFLECTION, "Scanning", 1, emptyList(), 0).kind)
-        assertTrue("Vigil warns at 3 places over 30 minutes" in trackers(tag(AlertLevel.NONE)).facts)
+        assertTrue("ShieldLark warns at 3 places over 30 minutes" in trackers(tag(AlertLevel.NONE)).facts)
         assertTrue("Tags that seem to follow the person: 1 (1 Apple AirTag)" in trackers(tag(AlertLevel.ALERT)).facts)
         val r = LiveFacts.radar(LiveFacts.Radar(false, true, 9, 1, 0, null, 2, null, 1))
         assertTrue(r.risk && "Warnings in total: 3" in r.facts && "Not checked yet: hidden camera, network" in r.facts)

@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Ransomware behavior detection (task #5), part of Vigil Premium (Licensing.Feature.RANSOMWARE).
  *
  * WHAT IT CAN SEE: Android lets no app watch other apps' files. Vigil watches four decoy files of its own in
- * Downloads/Vigil Backup ([DecoyFolder]), a place an app with All files access can change. Ransomware that goes through
+ * ${DecoyFolder.displayPath} ([DecoyFolder]), a place an app with All files access can change. Ransomware that goes through
  * shared storage scrambles these with everything else. Ransomware without that access can't reach them, and can't reach
  * the person's files either; the kind that only locks the screen is not seen here.
  *
@@ -80,7 +80,7 @@ object RansomwareGuard {
         val tested = running?.let { GuardRules.testDamage(copies, it.names) }.orEmpty()
         if (running != null && tested.size >= GuardRules.MIN_FILES) {
             EventLog.add(EventKind.RANSOMWARE, Severity.INFO, "Self-test: ransomware alert raised",
-                "You started this test. Vigil scrambled ${tested.size} of its own decoy files, noticed it and raised this alert. No other files were changed.", "", 0f, tested)
+                "You started this test. ShieldLark scrambled ${tested.size} of its own decoy files, noticed it and raised this alert. No other files were changed.", "", 0f, tested)
             Notifier.alert(ctx, "Test: possible ransomware activity", "This is the self-test you started. A real alert looks like this and tells you to turn off Wi-Fi and mobile data.", Severity.CRITICAL, route = "ransomware")
             running.alerted.complete(Unit)
             return
@@ -92,12 +92,12 @@ object RansomwareGuard {
             if (prefs.getString(KEY_REPORTED, null) == key) return
             prefs.edit().putString(KEY_REPORTED, key).apply()
             val apps = appsWithAccess(ctx)
-            val detail = "${damaged.size} decoy files " + (if (live) "were overwritten within seconds and" else "were overwritten while Vigil was not running and") +
-                " no longer hold what Vigil wrote (scrambled or renamed, the way ransomware encrypts files): ${damaged.joinToString()}. " +
+            val detail = "${damaged.size} decoy files " + (if (live) "were overwritten within seconds and" else "were overwritten while ShieldLark was not running and") +
+                " no longer hold what ShieldLark wrote (scrambled or renamed, the way ransomware encrypts files): ${damaged.joinToString()}. " +
                 "Other files in shared storage may be affected too." +
                 (if (apps.isNotEmpty()) " Apps here that can change files in Downloads: ${apps.joinToString()}." else "")
             EventLog.add(EventKind.RANSOMWARE, Severity.CRITICAL, ALERT_TITLE, detail, "", 1f, damaged)
-            Notifier.alert(ctx, "🔒 Possible ransomware activity", "Vigil's decoy files were scrambled. That is how ransomware behaves. Turn off Wi-Fi and mobile data now and check your files.", Severity.CRITICAL, route = "ransomware")
+            Notifier.alert(ctx, "🔒 Possible ransomware activity", "ShieldLark's decoy files were scrambled. That is how ransomware behaves. Turn off Wi-Fi and mobile data now and check your files.", Severity.CRITICAL, route = "ransomware")
             return
         }
         if (damaged.isEmpty()) prefs.edit().remove(KEY_REPORTED).apply()
@@ -107,7 +107,7 @@ object RansomwareGuard {
         lastQuietNote = now
         val intact = copies.filter(GuardRules::intact).mapNotNull { GuardRules.baseOf(it.name) }.distinct().size
         if (intact == HoneypotManager.DECOY_NAMES.size) EventLog.add(EventKind.RANSOMWARE, Severity.INFO, QUIET_TITLE,
-            "Decoy files were saved again within seconds, but Vigil read them back and they still hold exactly what it wrote, " +
+            "Decoy files were saved again within seconds, but ShieldLark read them back and they still hold exactly what it wrote, " +
                 "so nothing was encrypted. This is usually a backup, sync or file manager app.")
         else EventLog.add(EventKind.RANSOMWARE, Severity.LOW, "Decoy files were changed or removed",
             "$intact of ${HoneypotManager.DECOY_NAMES.size} decoys are left. That is what happens when you clean up Downloads, so there is no alarm. " +
@@ -119,8 +119,8 @@ object RansomwareGuard {
         val app = ctx.applicationContext ?: ctx
         if (!Prefs.ransomwareGuardEnabled || !licensed()) return "Turn the guard on first."
         if (test != null) return "A test is already running."
-        if (!DecoyFolder.live.value) return "Android does not let Vigil watch this folder live on this phone, so there is no alert to test. The decoys are checked each time Vigil starts."
-        if (!Notifier.canNotify(app)) return "Notifications are off for Vigil, so an alert could not reach you. Allow them and try again."
+        if (!DecoyFolder.live.value) return "Android does not let ShieldLark watch this folder live on this phone, so there is no alert to test. The decoys are checked each time ShieldLark starts."
+        if (!Notifier.canNotify(app)) return "Notifications are off for ShieldLark, so an alert could not reach you. Allow them and try again."
         val result = try {
             GuardRules.selfTest(DecoyFolder.testDisk(app), { n -> ByteArray(n).also { SecureRandom().nextBytes(it) } }) { names, scramble ->
                 val t = Test(names); test = t
@@ -131,12 +131,12 @@ object RansomwareGuard {
         // Anything else that is damaged was not the test's doing: it gets the real check, which reports new damage once.
         val left = GuardRules.leftovers(DecoyFolder.read(app))
         if (left.isNotEmpty()) check(app, live = false)
-        val tidy = if (left.isEmpty()) "" else " Damaged files from before are still in Downloads/Vigil Backup: ${left.joinToString()}. If you have dealt with that alert, delete them."
+        val tidy = if (left.isEmpty()) "" else " Damaged files from before are still in ${DecoyFolder.displayPath}: ${left.joinToString()}. If you have dealt with that alert, delete them."
         return when {
             !result.ran -> "Fewer than two decoys are in place. Tap Make new decoys and try again."
             !result.restored -> "The test could not put the decoys back. Tap Make new decoys."
-            result.alertRaised -> "Passed: Vigil noticed the change and raised a test alert. The decoys are back as they were."
-            else -> "Failed: this phone did not report the change to Vigil in time. The decoys are only checked each time Vigil starts. They are back as they were."
+            result.alertRaised -> "Passed: ShieldLark noticed the change and raised a test alert. The decoys are back as they were."
+            else -> "Failed: this phone did not report the change to ShieldLark in time. The decoys are only checked each time ShieldLark starts. They are back as they were."
         } + tidy
     }
 
@@ -155,7 +155,7 @@ object RansomwareGuard {
         if (copies.none(GuardRules::intact) || GuardRules.damaged(copies).isNotEmpty()) return
         EventLog.relabel(::isOldAlarm) {
             it.copy(severity = Severity.INFO, title = QUIET_TITLE,
-                detail = "Vigil checked the decoy files afterwards: they still hold exactly what it wrote, so nothing was encrypted. " +
+                detail = "ShieldLark checked the decoy files afterwards: they still hold exactly what it wrote, so nothing was encrypted. " +
                     "They were only saved again, usually by a backup, sync or file manager app.")
         }
     }

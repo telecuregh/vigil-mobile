@@ -84,38 +84,38 @@ private fun count(n: Int, one: String, many: String) = if (n == 1) "1 $one" else
 private fun outcomeText(o: VaultSyncOutcome): String = when (o) {
     VaultSyncOutcome.OK -> "Everything is in sync."
     VaultSyncOutcome.NOT_READY -> "The vault is locked. Unlock it and try again."
-    VaultSyncOutcome.OFFLINE -> "Vigil's server can't be reached. Your changes are safe on this phone and will sync when you are online."
-    VaultSyncOutcome.SERVER_ERROR -> "Vigil's server had a problem. Nothing was lost. Try again in a few minutes."
+    VaultSyncOutcome.OFFLINE -> "ShieldLark's server can't be reached. Your changes are safe on this phone and will sync when you are online."
+    VaultSyncOutcome.SERVER_ERROR -> "ShieldLark's server had a problem. Nothing was lost. Try again in a few minutes."
     VaultSyncOutcome.TOO_MANY_REQUESTS -> "This phone has asked the server too often. Wait an hour and try again."
-    VaultSyncOutcome.PLAN_REQUIRED -> "Sync needs the Vigil Privacy plan or higher. Your items stay on this phone."
-    VaultSyncOutcome.NOT_SIGNED_IN -> "Vigil's server doesn't recognize this phone. Activate your license again in More, License."
-    VaultSyncOutcome.WRONG_SERVER -> "This phone now uses a different Vigil server than the one your vault syncs through. Sync is paused."
-    VaultSyncOutcome.BUSY -> "Your other phone was saving at the same time. Vigil will try again."
+    VaultSyncOutcome.PLAN_REQUIRED -> "Sync needs the ShieldLark Privacy plan or higher. Your items stay on this phone."
+    VaultSyncOutcome.NOT_SIGNED_IN -> "ShieldLark's server doesn't recognize this phone. Activate your license again in More, License."
+    VaultSyncOutcome.WRONG_SERVER -> "This phone now uses a different ShieldLark server than the one your vault syncs through. Sync is paused."
+    VaultSyncOutcome.BUSY -> "Your other phone was saving at the same time. ShieldLark will try again."
     VaultSyncOutcome.GONE -> "The copy on the server no longer exists."
     VaultSyncOutcome.CODE_CHANGED -> "The sync code was changed on another phone."
-    VaultSyncOutcome.NEEDS_UPDATE -> "Your other phone has a newer Vigil. Update Vigil on this phone to go on syncing."
+    VaultSyncOutcome.NEEDS_UPDATE -> "Your other phone has a newer ShieldLark. Update ShieldLark on this phone to go on syncing."
     VaultSyncOutcome.TOO_LARGE -> "Your vault is too large to sync. Your items stay on this phone. Long notes take the most room, and so do the older values listed in an item under \"Also saved on another phone\". Remove the ones you don't need."
     VaultSyncOutcome.QUOTA -> "The space for synced vaults is used up. Your items stay on this phone."
     VaultSyncOutcome.LOCAL_ERROR -> "This phone could not save the vault. Free up some storage and try again."
-    VaultSyncOutcome.OLD_COPY -> "The server gave this phone an older copy of your vault than your other phone has, so Vigil did not use it. On your other phone, open Sync between my devices and tap Sync now. Then try again here."
+    VaultSyncOutcome.OLD_COPY -> "The server gave this phone an older copy of your vault than your other phone has, so ShieldLark did not use it. On your other phone, open Sync between my devices and tap Sync now. Then try again here."
     VaultSyncOutcome.FILES_WAITING -> "Some attached files are still only on the server, so nothing was changed."
 }
 
 private fun noteText(name: String): String? = when (VaultSyncNote.entries.firstOrNull { it.name == name }) {
     VaultSyncNote.SERVER_WAS_OLDER -> "The server's copy was older than what this phone had already seen, so this phone sent its own copy."
     VaultSyncNote.SERVER_COPY_DAMAGED -> "The server's copy was damaged or not written by your phones. It was not used, and this phone replaced it."
-    VaultSyncNote.SERVER_COPY_DIFFERED -> "The server held two versions of your vault. Vigil merged them. Check your most recent changes."
+    VaultSyncNote.SERVER_COPY_DIFFERED -> "The server held two versions of your vault. ShieldLark merged them. Check your most recent changes."
     VaultSyncNote.CLOCK_AHEAD_ITEMS -> "Some items have a date in the future. Check the date and time on all your phones."
-    VaultSyncNote.KEPT_BOTH -> "Two of your phones changed the same item. Vigil kept both versions. Open the items marked with a copy symbol in the vault to choose."
-    VaultSyncNote.DELETED_ITEM_RETURNED -> "An item you deleted was changed on another phone before that phone knew. Vigil kept it. Delete it again if you no longer need it."
+    VaultSyncNote.KEPT_BOTH -> "Two of your phones changed the same item. ShieldLark kept both versions. Open the items marked with a copy symbol in the vault to choose."
+    VaultSyncNote.DELETED_ITEM_RETURNED -> "An item you deleted was changed on another phone before that phone knew. ShieldLark kept it. Delete it again if you no longer need it."
     VaultSyncNote.NONE, null -> null
 }
 
 private fun codeErrorText(e: VaultSyncPairing.CodeError?): String = when (e) {
     VaultSyncPairing.CodeError.EMPTY -> "Enter the code shown on the new phone."
-    VaultSyncPairing.CodeError.NOT_A_SYNC_CODE -> "That is not a Vigil sync code."
-    VaultSyncPairing.CodeError.NEWER_VERSION -> "That code is from a newer Vigil. Update Vigil on this phone first."
-    VaultSyncPairing.CodeError.OLDER_VERSION -> "The new phone has an older Vigil. Update Vigil there, then start again."
+    VaultSyncPairing.CodeError.NOT_A_SYNC_CODE -> "That is not a ShieldLark sync code."
+    VaultSyncPairing.CodeError.NEWER_VERSION -> "That code is from a newer ShieldLark. Update ShieldLark on this phone first."
+    VaultSyncPairing.CodeError.OLDER_VERSION -> "The new phone has an older ShieldLark. Update ShieldLark there, then start again."
     VaultSyncPairing.CodeError.WRONG_LENGTH -> "The code has 14 groups of 4 characters. Check that none is missing."
     VaultSyncPairing.CodeError.BAD_CHARACTER -> "The code has a character that is never used in sync codes. Check it again."
     VaultSyncPairing.CodeError.TYPO, null -> "There is a typo in the code. Check it again."
@@ -160,8 +160,8 @@ fun VaultSyncScreen(onBack: () -> Unit) {
                     if (o == VaultSyncOutcome.OK) "The sync code was changed. Add your other phones again." else "The sync code was not confirmed as changed. " + outcomeText(o)
                 }
                 Action.DELETE -> { val r = VaultSyncManager.deleteServerCopy(loseUpTo); if (r.filesLeft > 0) losing = a to r.filesLeft; when (r.result) {
-                    VaultSyncProtocol.Deleted.VERIFIED -> "The copy on the server was deleted. Vigil checked, and it is gone."
-                    VaultSyncProtocol.Deleted.NOT_CONFIRMED -> "The server said it deleted the copy, but Vigil could not check. Sync is off on this phone."
+                    VaultSyncProtocol.Deleted.VERIFIED -> "The copy on the server was deleted. ShieldLark checked, and it is gone."
+                    VaultSyncProtocol.Deleted.NOT_CONFIRMED -> "The server said it deleted the copy, but ShieldLark could not check. Sync is off on this phone."
                     VaultSyncProtocol.Deleted.FAILED -> "The copy was not deleted. " + outcomeText(r.outcome)
                 } }
             }
@@ -231,7 +231,7 @@ private fun filesLost(n: Int) = "${count(n, "attached file", "attached files")} 
 private enum class Action(val button: String, val explanation: String) {
     STOP("Stop syncing on this phone", "Your items stay on this phone. Your other phones go on syncing. This phone no longer gets their changes."),
     CHANGE_CODE("Change the sync code", "Use this if you lost a phone or no longer trust one. Your other phones stop syncing until you add them again. A phone that already has your items keeps them, so also change the passwords that matter most."),
-    DELETE("Delete the copy on the server", "Removes your encrypted vault from Vigil's server now. Sync stops on all your phones. Every phone keeps the items it has."),
+    DELETE("Delete the copy on the server", "Removes your encrypted vault from ShieldLark's server now. Sync stops on all your phones. Every phone keeps the items it has."),
 }
 
 @Composable
@@ -304,7 +304,7 @@ private fun AttachmentsCard(s: VaultSyncState) {
 }
 
 @Composable
-private fun PrivacyCard(idleDays: Int) = SectionCard("What Vigil's server can see") {
+private fun PrivacyCard(idleDays: Int) = SectionCard("What ShieldLark's server can see") {
     Bullet("It cannot read your passwords, passkeys, notes, file names or site names. They are encrypted on your phone, and the key is never sent to the server.")
     Bullet("It can see that an encrypted copy exists, its approximate size, how many files are attached, the day it was last used, and the internet address of a phone while it syncs.")
     Bullet("Someone who broke into the server could not read your vault, but could delete or hold back the copy. Your phones keep their own, so also make a backup in Vault Settings now and then.")
@@ -351,7 +351,7 @@ private fun AddPhoneCard(done: () -> Unit) {
                     changed != null -> Text(changed!!, style = MaterialTheme.typography.bodyMedium)
                     answer == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text(if (trouble == null) "Waiting for your new phone to answer. The digits to type there appear here." else "Can't reach Vigil's server. Still trying…", style = MaterialTheme.typography.bodyMedium)
+                        Text(if (trouble == null) "Waiting for your new phone to answer. The digits to type there appear here." else "Can't reach ShieldLark's server. Still trying…", style = MaterialTheme.typography.bodyMedium)
                     }
                     answer.receipt == VaultSyncProtocol.Receipt.CONFIRMED -> {
                         Text("Type these digits on the new phone:", style = MaterialTheme.typography.bodyMedium)
@@ -389,7 +389,7 @@ private fun AddPhoneCard(done: () -> Unit) {
                 }) { Text(if (busy) "Checking…" else "Continue") }
             }
             key != null -> {
-                Text("Is this your own phone, in your hand, showing \"Join from another phone\" in Vigil?", style = MaterialTheme.typography.titleSmall)
+                Text("Is this your own phone, in your hand, showing \"Join from another phone\" in ShieldLark?", style = MaterialTheme.typography.titleSmall)
                 Text("If the code came from a website, a message, an email or a person on a call, stop. It is a trick to steal your vault.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 Button(enabled = !busy, onClick = {
                     busy = true; error = null
@@ -407,7 +407,7 @@ private fun AddPhoneCard(done: () -> Unit) {
                 OutlinedButton(onClick = done, enabled = !busy) { Text("No, stop") }
             }
             else -> {
-                Bullet("On the new phone, open Vigil, then Vault, Vault Settings, Sync between my devices.")
+                Bullet("On the new phone, open ShieldLark, then Vault, Vault Settings, Sync between my devices.")
                 Bullet("Tap \"Join from another phone\". It shows a code.")
                 Bullet("Scan that code with this phone.")
                 Button(onClick = {
@@ -470,13 +470,13 @@ private fun JoinCard(step: Join, again: () -> Unit, clear: () -> Unit) = Section
             Text("If your other phone says the code was already used, cancel here and start again.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Text(if (step.problem == null) "Waiting for your other phone…" else "Can't reach Vigil's server. Still trying…", style = MaterialTheme.typography.bodyMedium)
+                Text(if (step.problem == null) "Waiting for your other phone…" else "Can't reach ShieldLark's server. Still trying…", style = MaterialTheme.typography.bodyMedium)
             }
             OutlinedButton(onClick = { clear(); VaultSyncManager.endJoin() }) { Text("Cancel") }
         }
         is Join.Answering -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            Text(if (step.problem == null) "Answering your other phone…" else "Can't reach Vigil's server. Still trying…", style = MaterialTheme.typography.bodyMedium)
+            Text(if (step.problem == null) "Answering your other phone…" else "Can't reach ShieldLark's server. Still trying…", style = MaterialTheme.typography.bodyMedium)
         }
         is Join.EnterDigits -> {
             var digits by remember { mutableStateOf("") }

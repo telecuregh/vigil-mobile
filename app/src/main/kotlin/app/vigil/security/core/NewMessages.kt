@@ -26,6 +26,11 @@ internal object NewMessages {
     fun smsEnabled() { prefs?.edit()?.putLong(SMS, System.currentTimeMillis())?.apply() }
 
     fun floor(now: Long, started: Long, connected: Long) = maxOf(1L, now - DAY, started, connected)
+    /** Reset point for a new grant. Unlike the eligibility window this never slides forward daily. */
+    fun connectedSince(account: String): Long {
+        val p = prefs ?: return 0L
+        return maxOf(p.getLong(START, 0L), p.getLong("new_mail_" + account.lowercase(), 0L))
+    }
     fun since(account: String? = null, now: Long = System.currentTimeMillis()): Long {
         val p = prefs
         val key = if (account == null) SMS else "new_mail_" + account.lowercase()

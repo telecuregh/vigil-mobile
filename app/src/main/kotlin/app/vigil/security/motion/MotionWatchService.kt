@@ -1,5 +1,7 @@
 package app.vigil.security.motion
 
+import app.vigil.security.core.SafetyPrompt
+
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -73,6 +75,7 @@ class MotionWatchService : Service(), SensorEventListener {
         val state: StateFlow<State> get() = _state
         private val _countdown = MutableStateFlow<Int?>(null)
         /** Seconds left before the SOS texts go, or null when no fall alert is waiting. */
+        internal val visiblePrompts = java.util.concurrent.atomic.AtomicInteger()
         val countdown: StateFlow<Int?> get() = _countdown
 
         fun hasAccelerometer(ctx: Context) = ctx.getSystemService(SensorManager::class.java).getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
@@ -132,7 +135,7 @@ class MotionWatchService : Service(), SensorEventListener {
         NotificationManagerCompat.from(this).cancel(NID_FALL)
         if (MotionPrefs.counting(this)) {
             MotionPrefs.setCounting(this, false)
-            showResult("Vigil was stopped during a fall countdown. Nobody was texted.")
+            showResult("ShieldLark was stopped during a fall countdown. Nobody was texted.")
         }
     }
 
@@ -159,7 +162,7 @@ class MotionWatchService : Service(), SensorEventListener {
         nm.createNotificationChannel(NotificationChannel(CH, tr("Motion watch"), NotificationManager.IMPORTANCE_LOW))
         val falls = MotionPrefs.fall(this)
         val text = when {
-            falls && fallProblem(this) != null -> "Fall alert can't help right now. Open Vigil."
+            falls && fallProblem(this) != null -> "Fall alert can't help right now. Open ShieldLark."
             MotionPrefs.snatch(this) && falls -> "Snatch lock and fall alert are on"
             falls -> "Fall alert is on"
             else -> "Snatch lock is on"
@@ -233,22 +236,30 @@ class MotionWatchService : Service(), SensorEventListener {
 
     // ---- fall alert ----
     private fun startFallAlert() {
-        if (!countdownRule.start(SystemClock.elapsedRealtime())) return
+        val started = SystemClock.elapsedRealtime()
+        if (!countdownRule.start(started)) return
         alertLock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vigil:fall-alert").also { it.acquire(90_000) }
-        EventLog.add(EventKind.SYSTEM, Severity.HIGH, "Possible fall", "Vigil is waiting 30 seconds for you to tap I'm OK.")
+        EventLog.add(EventKind.SYSTEM, Severity.HIGH, "Possible fall", "ShieldLark is waiting 30 seconds for you to tap I'm OK.")
         MotionPrefs.setCounting(this, true)
         startSound()
         _countdown.value = countdownRule.secondsLeft(SystemClock.elapsedRealtime())
-        showAlert()
+        runCatching { showAlert() }
         // Android only lets a background app open a screen when it may display over other apps; otherwise the notification is the way in.
         if (Settings.canDrawOverlays(this)) runCatching { startActivity(Intent(this, FallAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         countdownJob = scope.launch {
             while (countdownRule.running) {
                 delay(500)
                 val now = SystemClock.elapsedRealtime()
+                val shown = visiblePrompts.get() > 0 || (app.vigil.security.core.Notifier.canAlert(this@MotionWatchService, CH_FALL) &&
+                    runCatching { getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == NID_FALL } }.getOrDefault(false))
+                if (SafetyPrompt.mustPause(now - started, shown) && countdownRule.cancel()) {
+                    endAlarm()
+                    EventLog.add(EventKind.SYSTEM, Severity.HIGH, "Fall alert paused", "The cancellation prompt was unavailable. No automatic SOS was sent.")
+                    break
+                }
                 if (countdownRule.send(now)) { textContacts(); break }
                 val left = countdownRule.secondsLeft(now)
-                if (countdownRule.running && left != _countdown.value) { _countdown.value = left; showAlert() }
+                if (countdownRule.running && left != _countdown.value) { _countdown.value = left; runCatching { showAlert() } }
             }
         }
     }
@@ -266,7 +277,7 @@ class MotionWatchService : Service(), SensorEventListener {
         val left = _countdown.value ?: return
         val n = NotificationCompat.Builder(this, CH_FALL).setSmallIcon(R.drawable.ic_notif).setContentTitle(tr("Did you fall?"))
             .setContentText(tr(fallProblem(this) ?: "Texting your SOS contacts in $left seconds.")).setContentIntent(open)
-            .setTimeoutAfter(left * 1000L + 5_000L)   // Android removes it even if Vigil is stopped and can't
+            .setTimeoutAfter(left * 1000L + SafetyPrompt.TIMEOUT_MS - FallCountdown.DURATION_MS)
             .setCategory(NotificationCompat.CATEGORY_ALARM).setPriority(NotificationCompat.PRIORITY_MAX).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true).setOnlyAlertOnce(true)
             .addAction(0, tr("I'm OK"), action(ACTION_OK, 41)).addAction(0, tr("I need help"), action(ACTION_HELP, 42)).build()

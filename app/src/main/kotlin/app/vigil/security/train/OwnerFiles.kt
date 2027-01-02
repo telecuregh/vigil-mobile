@@ -121,7 +121,7 @@ internal object OwnerFiles {
         var text = ""
         try { text = run(ctx, stopped) }
         catch (e: CancellationException) { throw e }
-        catch (_: IOException) { text = tr("I could not reach Vigil's server. I will try again later.") }
+        catch (_: IOException) { text = tr("I could not reach ShieldLark's server. I will try again later.") }
         catch (e: Exception) { CrashReporter.recordCaught("OwnerFiles", e); text = tr("The check did not finish. I will try again later.") }
         finally { _state.value = State(false, text, ids(ctx, "no").size) }
         text
@@ -133,11 +133,11 @@ internal object OwnerFiles {
             val code = c.responseCode
             if (code == 402 || code == 403) return tr("These files come with a paid plan.")
             // A server that is older than the app, busy or broken says nothing about which files still count.
-            if (code != 200) return if (code == 404) "" else tr("I could not reach Vigil's server. I will try again later.")
+            if (code != 200) return if (code == 404) "" else tr("I could not reach ShieldLark's server. I will try again later.")
             Offers.parse(c.inputStream.use { KnowledgeSync.readCapped(it, Offers.MAX_LIST) }) ?: throw IOException("not a list")
         } finally { c.disconnect() }
         val good = offers.filter { Offers.genuine(it, BuildConfig.LICENSE_PUBKEY_HEX, BouncyCastleEd25519) }
-        if (good.size < offers.size) EventLog.add(EventKind.UPDATE, Severity.LOW, "Refused a file without Vigil's signature", "Files refused: ${offers.size - good.size}. Nothing was learned from them.", source = "lessons", tags = listOf("lessons"))
+        if (good.size < offers.size) EventLog.add(EventKind.UPDATE, Severity.LOW, "Refused a file without ShieldLark's signature", "Files refused: ${offers.size - good.size}. Nothing was learned from them.", source = "lessons", tags = listOf("lessons"))
         val sp = prefs(ctx); val sent = Library.all(ctx).filter { it.from != 0L }
         val plan = Offers.plan(good, sent.map { it.from }.toSet(), ids(ctx, "no"), good.associate { it.id to sp.getInt(tryKey(it.id), 0) })
         // One that a newer file of the same name replaces stays until the newer one is learned.
@@ -165,11 +165,11 @@ internal object OwnerFiles {
         sp.edit().putLong("last", System.currentTimeMillis()).apply()
         if (learned.isNotEmpty()) {
             Library.warm(ctx)
-            EventLog.add(EventKind.UPDATE, Severity.INFO, "Vigil learned new files", learned.joinToString(", ").take(400), source = "lessons", tags = listOf("lessons"))
+            EventLog.add(EventKind.UPDATE, Severity.INFO, "ShieldLark learned new files", learned.joinToString(", ").take(400), source = "lessons", tags = listOf("lessons"))
         }
         return when {
             learned.isNotEmpty() -> tr("New files learned: ${learned.size}")
-            lost -> tr("I could not reach Vigil's server. I will try again later.")
+            lost -> tr("I could not reach ShieldLark's server. I will try again later.")
             failed > 0 -> tr("Files I could not learn from: $failed")
             else -> tr("Nothing new. I have everything.")
         }

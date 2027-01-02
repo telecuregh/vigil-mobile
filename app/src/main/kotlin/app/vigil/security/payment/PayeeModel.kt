@@ -197,6 +197,9 @@ data class VerificationCase(
      * entries are what an attack story has to let go of.
      */
     val eventIds: List<Long> = emptyList(),
+    val channels: List<String> = emptyList(),
+    val manual: Boolean = false,
+    val callbacks: List<CallbackReceipt> = emptyList(),
 ) {
     val open: Boolean get() = status == CaseStatus.OPEN.name
 }

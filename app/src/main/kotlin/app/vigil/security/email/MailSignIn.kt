@@ -27,9 +27,9 @@ internal object MailSignIn {
         if (email.isBlank()) return
         val news = synchronized(lock) { change(lapsed(ctx), email, false).let { (s, n) -> if (n) sp(ctx).edit().putStringSet(KEY, s).apply(); n } }
         if (!news) return
-        val text = tr("Vigil can no longer open $email. New mail there is not being checked for scams. Open Email protection and connect it again.")
+        val text = tr("ShieldLark can no longer open $email. New mail there is not being checked for scams. Reconnect it in Settings → Feature setup → Email.")
         EventLog.add(EventKind.SYSTEM, Severity.LOW, TITLE, text, email)
-        Notifier.alert(ctx, TITLE, text, Severity.MEDIUM, route = "email")
+        Notifier.alert(ctx, TITLE, text, Severity.MEDIUM, route = "setup_email")
     }
 
     fun worked(ctx: Context, email: String) = synchronized(lock) {

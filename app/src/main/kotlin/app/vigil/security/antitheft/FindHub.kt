@@ -45,8 +45,8 @@ object FindHub {
 fun FindHubCard() {
     val ctx = LocalContext.current
     SectionCard("If this phone is lost or stolen") {
-        Text("Google's Find Hub can ring, find, lock or erase it from any browser at google.com/android/find. Vigil doesn't do this itself. " +
-            "Find Hub must be on before the phone goes missing, and Vigil can't see whether it is, so check now.", style = MaterialTheme.typography.bodySmall)
+        Text("Google's Find Hub can ring, find, lock or erase it from any browser at google.com/android/find. ShieldLark doesn't do this itself. " +
+            "Find Hub must be on before the phone goes missing, and ShieldLark can't see whether it is, so check now.", style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Button({ FindHub.open(ctx) }) { Text("Open Find Hub") }
             OutlinedButton({ FindHub.openHelp(ctx) }) { Text("How to set it up") }

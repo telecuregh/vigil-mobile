@@ -24,7 +24,7 @@ internal object Mismatch {
     /** Requests that real companies also make in some form, so they need more beside them. */
     private val MILD = setOf("n-app", "n-cancel", "n-profit", "n-job", "n-wire", "n-crypto", "n-papers", "n-police", "n-fee", "n-secret", "n-give")
     /** Proofs from the words alone that only say what is asked for. A bank change or a code is not among them: those are checked by a call. */
-    val REQUESTS = setOf("giftpay", "fee", "task", "prize", "jobfee", "prizefee", "loanfee", "reversal", "overpay", "invest", "incomebrag", "ticketpay", "qrpay", "family", "newnumber", "secret", "interest", "gold", "wrongnum", ScamAnalyzer.WORDING)
+    val REQUESTS = setOf("prizecharge", "prizecode", "giftpay", "fee", "task", "prize", "jobfee", "prizefee", "loanfee", "reversal", "overpay", "invest", "incomebrag", "ticketpay", "qrpay", "family", "newnumber", "secret", "interest", "gold", "wrongnum", ScamAnalyzer.WORDING)
     private val MAIL_IN_TEXT = Regex("""(?i)(?<![\w.+-])[\w.+-]{2,64}@((?:[a-z0-9-]+\.)+[a-z]{2,})(?![\w-])""")
     private val NAMELESS = Regex("""(?i)\b(?:dear|hello|attn:?|attention:?|greetings)\W+(?:to you\W+|my\W+)?(?:valued |esteemed |lucky |good )?(?:customer|client|user|member|account holder|beneficiary|friend|sir|madam|winner|one|in christ|e-?mail (?:user|owner)|owner|scam victim)\b""")
 
@@ -36,17 +36,17 @@ internal object Mismatch {
         val asks = Genuine.hits(text, emptyList()).filter { it.never.id in SENDS }
         if (domain.isBlank()) {
             // No address on show (a notification, the screen): only the links and the greeting can be held against what it says it is.
-            val brand = BrandList.named(fromName) ?: BrandList.claimed(text)
+            val brand = BrandMail.named(fromName) ?: BrandList.claimed(text)
             val odd = urls.filter { it.reputationTier == "UNKNOWN" && !UrlAnalyzer.isPrivateHost(it.host) && !ScamReasoner.isGovHost(it.host) && brand?.owns(it.host) != true }
             return Found(asks, buildList {
                 if (brand != null && odd.isNotEmpty()) add("It speaks for ${brand.label}, but a link goes to ${odd.maxBy { it.severity }.displayHost}")
-                if (odd.isNotEmpty()) add("A link goes to a site Vigil cannot connect with the sender (${odd.maxBy { it.severity }.displayHost})")
+                if (odd.isNotEmpty()) add("A link goes to a site ShieldLark cannot connect with the sender (${odd.maxBy { it.severity }.displayHost})")
                 if (NAMELESS.containsMatchIn(body.take(400))) add("It does not know your name")
             }, noAddress = true)
         }
         val gaps = LinkedHashSet<String>()
-        val kind = Genuine.kind(text); val brand = BrandList.named(fromName) ?: BrandList.claimed(text)
-        if (brand != null && !brand.owns(domain)) gaps += "It speaks for ${brand.label}, but the address is not ${brand.label}'s"
+        val kind = Genuine.kind(text); val brand = BrandMail.named(fromName) ?: BrandList.claimed(text)
+        if (brand != null && !BrandMail.represents(brand,domain)) gaps += "It speaks for ${brand.label}, but the address is not ${brand.label}'s"
         else if (free(reg) && (kind in OFFICIAL || BrandList.onlyRole(fromName) || OFFICE.containsMatchIn("$fromName\n${text.take(400)}\n${text.takeLast(300)}"))) gaps += "It speaks for an office or a company, but comes from a free mailbox (@$reg)"
         val reply = replyTo.substringAfterLast('@', "").trim('>', ' ').lowercase()
         if (reply.isNotBlank()) UrlFeaturizer.registeredDomain(reply).let { r -> if (r != reg && brand?.owns(reply) != true && MailTrail.service(reply).let { it.isBlank() || free(r) }) gaps += "Your answer would go to another address (@$reply)" }

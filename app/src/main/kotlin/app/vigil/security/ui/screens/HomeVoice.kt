@@ -84,8 +84,8 @@ internal fun HomeVoiceOrb(talk: VoiceTalk, height: Dp) {
     val ear by app.vigil.security.voice.BackgroundListening.ear.collectAsState()
     val status = when (talk.phase) {
         // Only when it is true at this moment.
-        Phase.IDLE -> if (awake && blocked.isEmpty() && ear == app.vigil.security.voice.EarState.HEARS) "Say \"Hey Vigil\" or tap the orb" else "Tap the orb to talk"
-        Phase.SPEAKING -> "Just talk to interrupt"
+        Phase.IDLE -> if (awake && blocked.isEmpty() && ear == app.vigil.security.voice.EarState.HEARS) "Say \"Hey ShieldLark\" or tap the orb" else "Tap the orb to talk"
+        Phase.SPEAKING -> if (VoicePrefs.talkOver(ctx)) "Just talk to interrupt" else "Tap the orb to interrupt"
         Phase.LISTENING -> "Listening"
         Phase.THINKING -> "Thinking"
     }
@@ -93,7 +93,7 @@ internal fun HomeVoiceOrb(talk: VoiceTalk, height: Dp) {
         Box(Modifier.fillMaxWidth().height(height)
             .clickable(role = Role.Button) { tap() }
             .spoken(when (talk.phase) {
-                Phase.IDLE -> "Talk to Vigil"
+                Phase.IDLE -> "Talk to ShieldLark"
                 Phase.LISTENING -> "I am done talking"
                 else -> "Interrupt and talk"
             })) {
@@ -120,7 +120,7 @@ internal fun HomeVoiceOrb(talk: VoiceTalk, height: Dp) {
                 Button({ talk.stop(); talk.tapped(action)?.let { android.widget.Toast.makeText(ctx, app.vigil.security.i18n.tr(it), android.widget.Toast.LENGTH_LONG).show() } }) { Text(raw(action.label)) }
             }
             val why by app.vigil.security.voice.BackgroundListening.problem.collectAsState()
-            if (active && why.isNotEmpty()) Text("This talk will end when you leave Vigil.", style = MaterialTheme.typography.bodySmall)
+            if (active && why.isNotEmpty()) Text("This talk will end when you leave ShieldLark.", style = MaterialTheme.typography.bodySmall)
             if (active && why.isNotEmpty()) Text(why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!active && app.vigil.security.edition.Edition.FULL) WakeStatus()
             if (talk.notice.isNotEmpty()) Text(talk.notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -141,7 +141,7 @@ internal fun VoiceGreetingSettings() {
     SectionCard("Voice greeting") {
         Row(Modifier.fillMaxWidth().toggleRow(on) { on = it; VoicePrefs.setGreetOnOpen(ctx, it) }, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Greet me when I open Vigil")
+                Text("Greet me when I open ShieldLark")
                 Text("Says one short greeting, once each time you open the app. Stays quiet on silent, vibrate, Do Not Disturb and during calls. Then it listens for ten seconds for your answer, if the microphone is allowed.",
                     style = MaterialTheme.typography.bodySmall)
             }
@@ -162,7 +162,7 @@ internal fun VigilSounds() {
     SectionCard("Sounds") {
         Row(Modifier.fillMaxWidth().toggleRow(open) { open = it; app.vigil.security.core.Quiet.setWhileOpen(ctx, it) }, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("No notification sounds while Vigil is open")
+                Text("No notification sounds while ShieldLark is open")
                 Text("The notices still appear.", style = MaterialTheme.typography.bodySmall)
             }
             Switch(checked = open, onCheckedChange = null)

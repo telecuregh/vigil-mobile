@@ -112,7 +112,7 @@ internal object LiveFacts {
         val codes = report.codes.groupingBy { it.kind }.eachCount()
         return LiveScene(LiveKind.LOOK, listOfNotNull(
             "Pictures checked: $checked",
-            "Vigil's rules: " + when (report.level) {
+            "ShieldLark's rules: " + when (report.level) {
                 LookLevel.DANGER -> "danger, signs of a scam"; LookLevel.CAUTION -> "caution"
                 LookLevel.NOTHING_FOUND -> "nothing found, which is not proof"; LookLevel.NOTHING_READ -> "nothing could be read"
             },
@@ -151,7 +151,7 @@ internal object LiveFacts {
             main?.takeIf { it.inRange && it.lastRssi != 0 }?.let { "Its signal: ${it.lastRssi} dBm" },
             main?.takeIf { it.inRange && it.lastRssi != 0 }?.let { "Its signal is ${trend.add(it.mac, it.lastRssi, now)}" },
             "Location: " + if (location) "on" else "no fix, so following cannot be judged",
-            "Vigil warns at ${BluetoothTracker.WARNING_LOCATION_COUNT} places over ${BluetoothTracker.WARNING_TIME_SPAN_MS / 60_000} minutes",
+            "ShieldLark warns at ${BluetoothTracker.WARNING_LOCATION_COUNT} places over ${BluetoothTracker.WARNING_TIME_SPAN_MS / 60_000} minutes",
             spyApps?.let { "Spy app findings on this phone: $it" },
             locationApps?.let { "Other apps that can always see the location: $it" },
         ), risk = following.isNotEmpty() || spyRisk, busy = watching)
@@ -169,8 +169,8 @@ internal object LiveFacts {
             "Radio modules of the kind skimmers use: ${radio.size}",
             radio.mapNotNull { it.signalStrength }.maxOrNull()?.let { "Strongest of them: $it dBm" },
             if (magnet) "Magnetic field: ${field.toInt()} microtesla" else "Magnet check: not running",
-            if (magnet) "Magnet reading is " + (if (field >= SkimmerDetector.MAGNETIC_ANOMALY_THRESHOLD) "over" else "under") + " Vigil's limit of ${SkimmerDetector.MAGNETIC_ANOMALY_THRESHOLD.toInt()} microtesla" else null,
-            "Vigil's risk level: ${risk.name.lowercase()}",
+            if (magnet) "Magnet reading is " + (if (field >= SkimmerDetector.MAGNETIC_ANOMALY_THRESHOLD) "over" else "under") + " ShieldLark's limit of ${SkimmerDetector.MAGNETIC_ANOMALY_THRESHOLD.toInt()} microtesla" else null,
+            "ShieldLark's risk level: ${risk.name.lowercase()}",
             "Limit: a magnet alone proves nothing, and many skimmers send no radio signal",
         ), risk = risk >= SkimmerDetector.RiskLevel.MEDIUM || radio.isNotEmpty(), busy = scanning)
     }
@@ -182,7 +182,7 @@ internal object LiveFacts {
             "Check: " + if (scanning) "running now" else "finished",
             "Wi-Fi networks in range: $networks",
             "Cell towers in range: $towers",
-            "Towers Vigil has learned: $knownTowers",
+            "Towers ShieldLark has learned: $knownTowers",
             "Warnings of a copied Wi-Fi network: ${n(ThreatType.EVIL_TWIN)}",
             "Warnings of a suspicious access point: ${n(ThreatType.ROGUE_AP)}",
             "Warnings of a tampered secure connection: ${n(ThreatType.SSL_STRIP)}",
@@ -205,7 +205,7 @@ internal object LiveFacts {
             d?.takeIf { it.rssi != 0 }?.let { "Its signal is ${trend.add(it.key, it.rssi, now)}" },
             d?.nearSince?.let { "Minutes near you without a break: ${minutes(it, now)}" },
             d?.let { "Pilot's position received: ${yes(it.pilotLat != null)}" },
-            "Vigil warns when one stays within ${DroneRules.NEAR_M.toInt()} meters for ${DroneRules.HOVER_MINUTES} minutes or returns on ${DroneRules.REPEAT_DAYS} days",
+            "ShieldLark warns when one stays within ${DroneRules.NEAR_M.toInt()} meters for ${DroneRules.HOVER_MINUTES} minutes or returns on ${DroneRules.REPEAT_DAYS} days",
             "Limit: a drone with its broadcast switched off cannot be heard",
         ), risk = drones.any { alerted(it) || DroneRules.reason(it.nearSince, now, emptySet()) != null }, busy = listening)
     }
@@ -222,13 +222,13 @@ internal object LiveFacts {
             connection?.let { "Connection: ${generation(it.gen)}" },
             connection?.dbm?.let { "Cell signal: $it dBm" },
             connection?.dbm?.let { "The signal is ${trend.add(connection.cid, it, now)}" },
-            connection?.takeIf { it.cid != null }?.let { "This tower: " + if (it.known) "seen before" else "new to Vigil" },
+            connection?.takeIf { it.cid != null }?.let { "This tower: " + if (it.known) "seen before" else "new to ShieldLark" },
             "Alerts in the last hour: ${recent.count { it.level == CgLevel.ALERT }}",
             "Warnings in the last hour: ${recent.count { it.level == CgLevel.WARNING }}",
             last?.let { "Newest one: ${finding(it.kind)}" },
             last?.let { "Minutes ago: ${minutes(it.ts, now)}" },
             history?.let { "Last ${it.days} days: ${it.towers} towers, ${it.twoGEpisodes} times on 2G for ${it.twoGMinutes} minutes, ${it.alerts} alerts, ${it.warnings} warnings" },
-            "Vigil warns after ${CellRules.DOWNGRADE_HOLD_MS / 1000} seconds on 2G while 4G or 5G is in reach",
+            "ShieldLark warns after ${CellRules.DOWNGRADE_HOLD_MS / 1000} seconds on 2G while 4G or 5G is in reach",
             "Limit: Android does not show apps whether the connection is encrypted",
         ), risk = recent.isNotEmpty(), busy = watching)
     }
@@ -279,7 +279,7 @@ internal object LiveFacts {
 
     /** What the scan and the check of the found devices came to, in numbers. */
     data class Devices(val joined: Int = 0, val nearby: Int = 0, val severe: Int = 0, val issues: Int = 0, val oldFirmware: Int = 0,
-                       val defaultPassword: Int = 0, val setupMode: Int = 0, val checked: Boolean = false)
+                       val passwordReviews: Int = 0, val possibleSetups: Int = 0, val checked: Boolean = false, val advisories: Int = 0, val factoryListed: Int = 0)
 
     fun devices(scanning: Boolean, checking: Boolean, d: Devices?): LiveScene {
         if (d == null && !scanning) return LiveScene(LiveKind.DEVICES, emptyList())
@@ -288,12 +288,14 @@ internal object LiveFacts {
             d?.let { "Devices on this network: ${it.joined}" },
             d?.let { "Devices nearby that have not joined it: ${it.nearby}" },
             d?.let { "Check for known problems: " + if (checking) "running now" else if (it.checked) "done" else "not done" },
-            d?.takeIf { it.checked }?.let { "Known problems found: ${it.issues}, serious: ${it.severe}" },
+            d?.takeIf { it.checked || it.issues > 0 }?.let { "Items to review: ${it.issues}, serious: ${it.severe}" },
             d?.takeIf { it.checked }?.let { "Devices with an update waiting: ${it.oldFirmware}" },
-            d?.takeIf { it.checked }?.let { "Models sold with a default password: ${it.defaultPassword}" },
-            d?.takeIf { it.checked }?.let { "Devices in open setup mode: ${it.setupMode}" },
-            "Limit: Vigil never logs in, so it cannot tell whether a password was changed",
-        ), risk = d != null && d.checked && d.issues > 0, busy = scanning || checking)
+            d?.takeIf { it.factoryListed > 0 }?.let { "Models documented with a factory password, current use unknown: ${it.factoryListed}" },
+            d?.takeIf { it.checked || it.passwordReviews > 0 }?.let { "Additional devices with login hints: ${it.passwordReviews}" },
+            d?.takeIf { it.checked || it.advisories > 0 }?.let { "Possible password advisory matches: ${it.advisories}" },
+            d?.takeIf { it.checked && it.possibleSetups > 0 }?.let { "Nearby names suggesting setup mode, ownership unknown: ${it.possibleSetups}" },
+            "ShieldLark never logs in. The current password and whether it changed are unknown.",
+        ), risk = d != null && d.issues > 0, busy = scanning || checking)
     }
 
     // ---- All of Threat Radar ----
@@ -312,7 +314,7 @@ internal object LiveFacts {
             "Tracker watch: " + if (r.watching) "on" else "off",
             "Bluetooth devices in range: ${r.inRange}",
             "Tracker tags in range: ${r.tags}",
-        ) + parts.mapNotNull { (name, n) -> n?.let { "Vigil's $name warnings: $it" } } + listOfNotNull(
+        ) + parts.mapNotNull { (name, n) -> n?.let { "ShieldLark's $name warnings: $it" } } + listOfNotNull(
             "Warnings in total: $total",
             if (open.isEmpty()) null else "Not checked yet: ${open.joinToString()}",
         ), risk = total > 0, busy = r.scanning || r.watching)

@@ -32,7 +32,7 @@ enum class Enrollment {
         /** Commands that do nothing to the person: check in, and look for an app update (which still has to be signed and accepted). */
         val ALWAYS_OK = setOf("SYNC_NOW", "FORCE_UPDATE")
         const val REFUSED_PERSONAL = "refused: personal phones can't be controlled from the console"
-        const val REFUSED_UNCONFIRMED = "refused: the person has not confirmed on this phone that an organization manages it (Vigil, More, Organization)"
+        const val REFUSED_UNCONFIRMED = "refused: the person has not confirmed on this phone that an organization manages it (ShieldLark, More, Organization)"
 
         /** Titles of the entries Vigil writes to the phone's own encrypted log when the person joins or leaves an organization. */
         const val LOG_JOINED = "Enrolled in organization"

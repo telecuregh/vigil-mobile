@@ -128,13 +128,8 @@ object VoiceAuthenticator {
                 if (matchScore > 0.75f) matchedContact = vp.contactName
             }
         }
-        // also check all voiceprints to see if it matches someone else
-        if (matchedContact == null) {
-            for (vp in _voiceprints.value) {
-                val sim = cosineSimilarity(embedding, vp.embedding.toFloatArray())
-                if (sim > 0.75f) { matchedContact = vp.contactName; matchScore = sim; break }
-            }
-        }
+        // A similar voice can be replayed or cloned. Never infer a different contact's identity.
+        if (matchedContact != null) indicators += "A similar voice cannot verify who is calling."
 
         // 2. AI-voice check: the same trained model the live call monitor uses (one model, one answer everywhere)
         val model = app.vigil.security.deepfake.DeepfakeDetector.scoreBuffer(ctx, FloatArray(audio.size) { audio[it] / 32768f })
@@ -151,7 +146,6 @@ object VoiceAuthenticator {
                 VoiceVerdict.SUSPICIOUS
             }
             syntheticScore >= 0.55f -> VoiceVerdict.SUSPICIOUS
-            matchedContact != null && matchScore > 0.75f -> VoiceVerdict.VERIFIED
             else -> VoiceVerdict.UNVERIFIED
         }
 

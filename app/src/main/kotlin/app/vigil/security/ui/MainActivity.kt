@@ -7,7 +7,12 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
@@ -42,6 +47,8 @@ import app.vigil.security.vault.VaultStore
 
 /** Single-activity app. Also the entry point for shared text/.eml (email scanner) and http(s) links (link checker). */
 class MainActivity : FragmentActivity() {
+    internal var sensitiveScreen = true
+    private val detectiveShare = mutableStateOf<Intent?>(null)
     private val pendingIntent = mutableStateOf<Intent?>(null)
     private val startRoute = mutableStateOf<String?>(null)
 
@@ -50,7 +57,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         runCatching { app.vigil.security.behavioral.BehavioralCollector.attach(this) }
         VaultStore.init(this)
-        OverlayGuard.harden(this)
+        OverlayGuard.harden(this) { sensitiveScreen }
         consume(intent)
         val report = app.vigil.security.core.CrashReporter
         if (report.crashLoop(this)) report.showPlain(this) { showScreens() } else showScreens()
@@ -65,7 +72,7 @@ class MainActivity : FragmentActivity() {
                 val style = if (dark) androidx.activity.SystemBarStyle.dark(t) else androidx.activity.SystemBarStyle.light(t, t)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
-            VigilTheme { Root(pendingIntent, startRoute); app.vigil.security.core.CrashReportDialog(); app.vigil.security.motion.FallCountdownOverlay() }
+            VigilTheme { Root(pendingIntent, startRoute, detectiveShare = detectiveShare); app.vigil.security.core.CrashReportDialog(); app.vigil.security.motion.FallCountdownOverlay() }
         }
     }
 
@@ -103,9 +110,14 @@ class MainActivity : FragmentActivity() {
                 }
             }
             // OAuth2 redirect for email sign-in (Microsoft): must reach the email screen, not the link checker
-            i.action == Intent.ACTION_VIEW && i.data?.scheme == "app.vigil.security" && (i.data?.host == "oauth2callback" || i.data?.path == "/oauth2callback") -> { pendingIntent.value = i; startRoute.value = "email" }
+            i.action == Intent.ACTION_VIEW && i.data?.scheme == "app.vigil.security" && (i.data?.host == "oauth2callback" || i.data?.path == "/oauth2callback") -> { pendingIntent.value = i; startRoute.value = FeatureSetup.EMAIL.route }
             i.action == Intent.ACTION_VIEW && (i.data?.scheme == "http" || i.data?.scheme == "https") -> { pendingIntent.value = i; startRoute.value = "links" }
-            i.action == Intent.ACTION_SEND || i.action == Intent.ACTION_PROCESS_TEXT -> { pendingIntent.value = i; startRoute.value = "email" }
+            i.action == Intent.ACTION_SEND || i.action == Intent.ACTION_PROCESS_TEXT -> {
+                val forDetective = i.action == Intent.ACTION_PROCESS_TEXT || i.type?.startsWith("image/") == true ||
+                    (i.type == "text/plain" && !i.hasExtra(Intent.EXTRA_STREAM) && !i.hasExtra(Intent.EXTRA_SUBJECT))
+                if (forDetective) detectiveShare.value = i else pendingIntent.value = i
+                startRoute.value = if (forDetective) "detective" else "email"
+            }
             i.action == Intent.ACTION_ASSIST -> { app.vigil.security.voice.AppOpens.asked = true; startRoute.value = "home" }
             i.hasExtra("route") -> startRoute.value = i.getStringExtra("route")
         }
@@ -120,6 +132,9 @@ class MainActivity : FragmentActivity() {
         runCatching { app.vigil.security.update.UpdateManager.checkIfDue(this) }
         runCatching { app.vigil.security.baseline.Baseline.checkSoon(this, app.vigil.security.baseline.Trigger.APP_OPENED) }
         runCatching { app.vigil.security.guardian.Guardian.onAppOpened(this) }
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            app.vigil.security.iot.HomeGuardian.check(applicationContext, appOpened = true)
+        }
         // Drive detection resumes here (Vigil is on screen, so Android allows the location service to start).
         if (Prefs.driveDetection && !app.vigil.security.driving.DriveMonitorService.running.value)
             runCatching { app.vigil.security.driving.DriveMonitorService.start(this) }
@@ -152,20 +167,66 @@ class MainActivity : FragmentActivity() {
 data class Dest(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
 val DESTS = listOf(
-    Dest("home", "Home", Icons.Outlined.Home, Icons.Outlined.Home),
-    Dest("scan", "Scan", Icons.Outlined.CropFree, Icons.Outlined.CropFree),
-    Dest("protect", "Protect", Icons.Outlined.Shield, Icons.Outlined.Shield),
-    Dest("cases", "Cases", Icons.Outlined.Folder, Icons.Outlined.Folder),
+    Dest("home", "Home", Icons.Outlined.Home, Icons.Filled.Home),
+    Dest("scan", "Scan", Icons.Outlined.CropFree, Icons.Filled.CropFree),
+    Dest("assistant", "Ask AI", Icons.Outlined.AutoAwesome, Icons.Filled.AutoAwesome),
+    Dest("cases", "Cases", Icons.Outlined.Notifications, Icons.Filled.Notifications),
+    Dest("protect", "Protect", Icons.Outlined.Shield, Icons.Filled.Shield),
 )
+
+private val bottomRoutes = DESTS.map { it.route }.toSet()
+
+/** A tool can be opened from several tabs. Respect the actual parent before guessing from its name. */
+private fun bottomSelection(current: String?, parent: String?): String = when {
+    current == null -> "home"
+    current in bottomRoutes -> current
+    parent != null && parent in bottomRoutes && parent != "home" -> parent
+    current in setOf("more", "license", "settings", "updates") || FeatureSetup.entries.any { it.route == current } -> "home"
+    current in setOf("log", "changed_ratings", "proof", "incidents", "detective", "evidence") -> "cases"
+    current in setOf("links", "filescan", "app_check", "look", "safe_share", "receipt", "deepfake_shield",
+        "brokers", "broker_tracker", "privacy_activity", "app_notices") -> "scan"
+    else -> "protect"
+}
+
+private fun NavHostController.openBottomTab(route: String) {
+    // Read the controller at tap time. During a fast switch the last composition can be one tap behind.
+    val from = currentDestination?.route ?: return
+    if (from == route) {
+        currentBackStackEntry?.closeFeatureGroup()
+        return
+    }
+    val parent = previousBackStackEntry?.destination?.route
+    if (route != "home" && parent == route) {
+        previousBackStackEntry?.closeFeatureGroup()
+        popBackStack()
+        return
+    }
+    // Only save a standalone tab. Restoring [Scan, tool] for a tap on Scan reopens the tool.
+    val saveTab = parent == "home" && from in bottomRoutes
+    if (route == "home") {
+        popBackStack("home", inclusive = false, saveState = saveTab)
+        return
+    }
+    navigate(route) {
+        popUpTo("home") { saveState = saveTab }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
 
 /* ── Root composable ───────────────────────────────────────────────── */
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Root(pending: MutableState<Intent?>, startRoute: MutableState<String?>, nav: NavHostController = rememberNavController()) {
+fun Root(pending: MutableState<Intent?>, startRoute: MutableState<String?>, nav: NavHostController = rememberNavController(), detectiveShare: MutableState<Intent?> = remember { mutableStateOf(null) }) {
     val back by nav.currentBackStackEntryAsState()
     val current = back?.destination?.route
 
     var onboarded by remember { mutableStateOf(Prefs.onboarded) }
+    val hostActivity = androidx.compose.ui.platform.LocalContext.current as? MainActivity
+    androidx.compose.runtime.SideEffect {
+        hostActivity?.sensitiveScreen = !onboarded || app.vigil.security.overlay.ObscuredGesture.sensitive(current)
+    }
 
     // Deep links / notification taps. The NavHost only exists once onboarding is finished, so keep the
     // request pending until then, and never navigate to a route that is not registered (that would crash).
@@ -180,7 +241,8 @@ fun Root(pending: MutableState<Intent?>, startRoute: MutableState<String?>, nav:
         var tries = 0
         while (!nav.isRouteRegistered(r) && tries < 20) { kotlinx.coroutines.delay(50); tries++ }
         startRoute.value = null
-        nav.go(r)
+        // Replacing the active destination would discard the share just consumed by its screen.
+        if (r !in setOf("detective", "email", FeatureSetup.EMAIL.route) || nav.currentDestination?.route != r) nav.go(r)
     }
 
     // Buttons inside alert details ("Open Threat Radar"...) ask for a screen through EventNav.
@@ -191,58 +253,62 @@ fun Root(pending: MutableState<Intent?>, startRoute: MutableState<String?>, nav:
 
     Scaffold(
         bottomBar = {
-            NavigationBar(
+            if (!WindowInsets.isImeVisible) NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
                 tonalElevation = 0.dp,
             ) {
-                DESTS.forEach { d ->
-                    val selected = d.route == when (current) {
-                        null, "home", "more", "license", "settings", "updates", "assistant" -> "home"
-                        "cases", "log", "incidents", "evidence" -> "cases"
-                        "scan", "links", "filescan", "app_check", "look", "safe_share", "receipt", "deepfake_shield" -> "scan"
-                        else -> "protect"
+                val useShortLabels = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.65f
+                val selectedRoute = remember(back) {
+                    bottomSelection(current, nav.previousBackStackEntry?.destination?.route)
+                }
+                // Material's default space between items is outside both hit targets. One row divides
+                // the full usable width into five adjacent buttons while the bar handles system insets.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    DESTS.forEach { d ->
+                        val selected = d.route == selectedRoute
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { nav.openBottomTab(d.route) },
+                            icon = {
+                                Icon(
+                                    if (selected) d.selectedIcon else d.icon,
+                                    contentDescription = if (useShortLabels) d.label else null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            label = if (useShortLabels) null else { {
+                                Text(
+                                    d.label,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 2,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                )
+                            } },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                        )
                     }
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            if (d.route == "home") {
-                                // Dashboard is the start screen: just go back to it. (Saving/restoring its state here
-                                // restored the tab you were on, so tapping Dashboard from More stayed on More.)
-                                if (!nav.popBackStack("home", inclusive = false)) nav.navigate("home") { launchSingleTop = true }
-                            } else nav.navigate(d.route) {
-                                popUpTo("home") { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                if (selected) d.selectedIcon else d.icon,
-                                contentDescription = d.label,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        },
-                        label = {
-                            Text(
-                                d.label,
-                                fontSize = 13.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                maxLines = 1,
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0f),
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    )
                 }
             }
         },
     ) { pad ->
-        NavHost(nav, startDestination = "home", modifier = Modifier.padding(pad)) {
+        // Consume system insets once. Keep map, camera and live sensor canvases full width.
+        val immersive = current in setOf("map", "tracker_map", "look", "sensor_vision", "browser", "drone_watch", "threat_radar", "assistant")
+        val frame = Modifier.padding(pad).consumeWindowInsets(pad).imePadding().fillMaxSize()
+            .wrapContentWidth(Alignment.CenterHorizontally)
+            .then(if (immersive) Modifier else Modifier.widthIn(max = 840.dp))
+            .fillMaxWidth()
+        NavHost(
+            nav, startDestination = "home", modifier = frame,
+            enterTransition = { if (targetState.destination.route in bottomRoutes) EnterTransition.None else fadeIn() },
+            exitTransition = { if (targetState.destination.route in bottomRoutes) ExitTransition.None else fadeOut() },
+        ) {
 
             /* ── Core tab destinations ─────────────────────────────── */
             composable("cases") { CasesHub(nav) }
@@ -268,11 +334,15 @@ fun Root(pending: MutableState<Intent?>, startRoute: MutableState<String?>, nav:
             composable("privacy")    { Gated(Licensing.Feature.PRIVACY) { PrivacyScreen() } }
             composable("honeypot")   { Gated(Licensing.Feature.HONEYPOT) { HoneypotScreen() } }
             composable("settings")   { SettingsGate { SettingsScreen(nav) } }
+            for (area in FeatureSetup.entries) composable(area.route) {
+                SetupDestination(area, pending) { nav.popBackStack() }
+            }
             composable("crash_reports") { app.vigil.security.core.CrashReportScreen() }
             if (Edition.FULL) composable("updates")    { if (Edition.FULL) UpdatesScreen() }
             composable("log")        { LogScreen() }
+            composable("changed_ratings") { LogScreen(changes = true) }
             composable("train")      { app.vigil.security.ui.screens.TrainScreen() }
-            composable("license")    { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { LicenseEntry() } }
+            composable("license")    { PlanScreen(onClose = { nav.popBackStack() }, onHome = { nav.openBottomTab("home") }) }
             if (Edition.FULL) composable("org")        { if (Edition.FULL) OrganizationScreen() }
             composable("applock")    { Gated(Licensing.Feature.APP_LOCK) { SettingsGate { AppLockScreen(nav) } } }
             composable("ransomware") { Gated(Licensing.Feature.RANSOMWARE) { RansomwareScreen() } }
@@ -290,6 +360,12 @@ fun Root(pending: MutableState<Intent?>, startRoute: MutableState<String?>, nav:
             if (Edition.FULL) composable("family_location") { Gated(Licensing.Feature.FAMILY_LOCATION) { if (Edition.FULL) FamilyLocationScreen() } }
             if (!Edition.FULL) composable(EditionRules.ROUTE) { app.vigil.security.edition.EditionScreen() }
             composable("family")          { Gated(Licensing.Feature.FAMILY_LOCATION) { FamilyScreen() } }
+            composable("brokers") { BrokerRemovalScreen { nav.popBackStack() } }
+            composable("broker_tracker") { BrokerRemovalScreen(startInTracker = true) { nav.popBackStack() } }
+            composable("privacy_activity") { PrivacyActivityScreen({ nav.popBackStack() }, { nav.go("live_traffic") }) }
+            composable("live_traffic") { LiveTrafficScreen({ nav.popBackStack() }, { nav.go(it) }) }
+            composable("app_notices") { AppNoticeScreen { nav.popBackStack() } }
+            composable("ad_privacy") { AppNoticeScreen(startAds = true) { nav.popBackStack() } }
             composable("identity")        { Gated(Licensing.Feature.IDENTITY) { IdentityProtectionScreen() } }
             composable("vpn")             { Gated(Licensing.Feature.VPN_GUARD) { VpnScreen() } }
             composable("parental")        { Gated(Licensing.Feature.PARENTAL) { ParentalControlScreen() } }
@@ -317,10 +393,11 @@ fun Root(pending: MutableState<Intent?>, startRoute: MutableState<String?>, nav:
             composable("scam_intel") { Gated(Licensing.Feature.SCAM_INTEL) { ScamIntelScreen() } }
 
             /* ── v5 independent security engines ───────────────────── */
+            composable("detective") { app.vigil.security.detective.DetectiveScreen(nav, detectiveShare) }
             composable("incidents")  { app.vigil.security.incident.AttackStoryScreen(onBack = { nav.popBackStack() }) }
             composable("evidence")   { EvidenceCenterScreen(onBack = { nav.popBackStack() }) }
             composable("threat_intel") { app.vigil.security.threatintel.ThreatIntelCenterScreen(onBack = { nav.popBackStack() }) }
-            composable("ai_gateway") { AiGatewayScreen(onBack = { nav.popBackStack() }) }
+            composable("ai_gateway") { AiGatewayScreen(onBack = { nav.popBackStack() }, openIdentity = { nav.navigate("identity") }) }
             composable("knowledge") { Gated(Licensing.Feature.AI_ASSISTANT) { app.vigil.security.knowledge.KnowledgeScreen(onBack = { nav.popBackStack() }) } }
             composable("subscriptions") { Gated(Licensing.Feature.AI_ASSISTANT) { app.vigil.security.money.MoneyScreen(onBack = { nav.popBackStack() }) } }
             composable("guardian") { SettingsGate { app.vigil.security.guardian.GuardianScreen(onBack = { nav.popBackStack() }) } }
@@ -340,6 +417,6 @@ fun NavHostController.isRouteRegistered(route: String): Boolean = runCatching { 
 /** Safe navigation: unregistered routes are ignored instead of crashing the app. */
 fun NavHostController.go(wanted: String) {
     val route = EditionRules.destination(wanted, Edition.FULL)
-    if (!isRouteRegistered(route)) { android.util.Log.w("Vigil", "Ignoring navigation to unregistered route: $route"); return }
+    if (!isRouteRegistered(route)) { android.util.Log.w("ShieldLark", "Ignoring navigation to unregistered route: $route"); return }
     navigate(route) { launchSingleTop = true }
 }

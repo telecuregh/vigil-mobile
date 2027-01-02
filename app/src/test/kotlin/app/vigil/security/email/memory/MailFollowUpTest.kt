@@ -9,6 +9,16 @@ class MailFollowUpTest {
     private val sent = prior.copy(sent=true, providerSent=true, address=current.account, to="Club <club@example.org>")
     private fun note(vararg items: MailItem) = MailFollowUp.describe(current,items.toList())
 
+    @Test fun exactAddressContextDoesNotNeedASubjectOrConferTrust() {
+        assertTrue(MailFollowUp.addressHistory(current,listOf(sent)).contains("Sent history"))
+        assertTrue(MailFollowUp.addressHistory(current,listOf(prior)).contains("Earlier mail"))
+        for (unrelated in listOf(sent.copy(providerSent=false), sent.copy(account="work@example.org"),
+            prior.copy(at=current.at),prior.copy(address="other@example.org"),prior.copy(at=1))) {
+            assertEquals("",MailFollowUp.addressHistory(current,listOf(unrelated)))
+        }
+        assertEquals("",MailFollowUp.addressHistory(current,emptyList()))
+    }
+
     @Test fun distinguishesSentFromReceived() {
         assertTrue(note(sent).contains("Sent folder"))
         assertTrue(note(prior).contains("from this address"))

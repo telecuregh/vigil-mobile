@@ -1,5 +1,7 @@
 package app.vigil.security.ml
 
+import app.vigil.security.traffic.openObservedConnection
+
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -116,13 +118,23 @@ object PhishList {
      * Why [url] (on [host]) is on a live phishing list, or null if it isn't (or the list isn't downloaded yet).
      * The host and each parent domain are checked ("login.evil.example" also matches "evil.example"), plus the exact link.
      */
-    fun check(host: String, url: String): String? {
-        return checkEntitled(host, url, app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.LIVE_LINKS))
-    }
-
-    internal fun checkEntitled(host: String, url: String, entitled: Boolean): String? {
+    data class Match(val reason: String, val actionable: Boolean)
+    fun match(host: String, url: String, now: Long = System.currentTimeMillis(),
+              entitled: Boolean = app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.LIVE_LINKS)): Match? {
         if (!entitled) return null
         val f = filter ?: return null
+        val hit = lookup(f, host, url) ?: return null
+        val age = PhishPolicy.ageText(now, f.builtAt)
+        val actionable = f.builtAt <= now && PhishPolicy.canBlock(now, f.builtAt, f.falseHitRate)
+        return Match(if (actionable) "$hit · $age" else "Unverified match on an outdated or unreliable phishing list ($age).", actionable)
+    }
+
+    fun check(host: String, url: String): String? = match(host, url)?.takeIf { it.actionable }?.reason
+
+    internal fun checkEntitled(host: String, url: String, entitled: Boolean): String? =
+        if (!entitled) null else filter?.let { lookup(it, host, url) }
+
+    private fun lookup(f: Filter, host: String, url: String): String? {
         val hh = host.lowercase(Locale.ROOT).trimEnd('.')
         if (hh.isBlank()) return null
         val parts = hh.split('.')
@@ -155,9 +167,9 @@ object PhishList {
         val etag = sp.getString("etag", "").orEmpty()
         // The live list is a paid service (about 3 MB twice a day per phone). Free keeps the on-phone link checks.
         if (!app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.LIVE_LINKS)) return ready
-        val c = (URL(app.vigil.security.enterprise.EnterpriseClient.baseUrl() + "/api/device/phishlist").openConnection() as HttpURLConnection).apply {
+        val c = (URL(app.vigil.security.enterprise.EnterpriseClient.baseUrl() + "/api/device/phishlist").openObservedConnection("Phishing list") as HttpURLConnection).apply {
             connectTimeout = 15_000; readTimeout = 60_000
-            setRequestProperty("User-Agent", "Vigil/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("User-Agent", "ShieldLark/${BuildConfig.VERSION_NAME}")
             app.vigil.security.enterprise.EnterpriseClient.authHeaders(ctx).forEach { (k, v) -> setRequestProperty(k, v) }
             if (target.exists() && etag.isNotBlank()) setRequestProperty("If-None-Match", etag)
         }

@@ -176,7 +176,7 @@ INT|Check how recent the reputation result is and confirm the actual domain.|New
 SAN|Keep an unfamiliar link closed and verify the sender through another channel.|A test result only describes what was observed during that check.
 SCR|Read the specific evidence behind the warning before deciding what to do.|A rating ranks concerns. It isn't a measured probability of harm.
 WRN|Check what the message asks you to do. A discount or deadline alone is weak evidence.|Ordinary advertising and fraudulent messages can use the same words.
-INC|Contact the affected provider immediately through a trusted channel and review recent activity.|The provider can check transactions or sessions that Vigil can't see.
+INC|Contact the affected provider immediately through a trusted channel and review recent activity.|The provider can check transactions or sessions that ShieldLark can't see.
 EVL|Compare missed threats and false alarms on separately labeled examples.|Repeated versions of the same example can exaggerate performance.
 RED|Use synthetic examples and test accounts under your control.|Tests should avoid exposing real accounts or private messages.
 PRV|Review what data is needed and share only the minimum with the intended recipient.|Even a screenshot can contain more information than intended.

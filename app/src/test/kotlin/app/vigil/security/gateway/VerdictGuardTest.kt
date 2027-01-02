@@ -16,7 +16,7 @@ class VerdictGuardTest {
 
     /** Every AI answer there can be: none at all, or any label with any outcome (a "scam" it could not prove amounts to NONE). */
     private val answers: List<AiAnswer?> = listOf<AiAnswer?>(null) +
-        labels.flatMap { l -> outcomes.map { o -> AiAnswer(l, o, if (o == Outcome.NONE) "" else "Vigil's AI reads this as a scam. “pay now”") } }
+        labels.flatMap { l -> outcomes.map { o -> AiAnswer(l, o, if (o == Outcome.NONE) "" else "ShieldLark's AI reads this as a scam. “pay now”") } }
 
     @Test fun orderings() {
         assertTrue(rank(Outcome.NONE) < rank(Outcome.CHECK) && rank(Outcome.CHECK) < rank(Outcome.ALERT))
@@ -48,7 +48,7 @@ class VerdictGuardTest {
             assertFalse(what, g.held && g.raised)
             // The rule's words are always shown; the AI's words are shown as findings only when it did not want lower.
             if (rule != Outcome.NONE) assertTrue(what, "rule evidence" in g.evidence)
-            if (g.held) assertFalse(what, "Vigil's AI" in g.evidence)
+            if (g.held) assertFalse(what, "ShieldLark's AI" in g.evidence)
             if (g.raised && ai!!.evidence.isNotBlank()) assertTrue(what, ai.evidence in g.evidence)
             assertEquals(what, listOfNotNull("ai-held".takeIf { g.held }, "ai-injection".takeIf { g.injected }), g.tags)
         }
@@ -81,7 +81,7 @@ class VerdictGuardTest {
     }
 
     @Test fun theAiCanStillRaise() {
-        val ai = AiAnswer("scam", Outcome.ALERT, "Vigil's AI: The IRS does not text people. “you owe \$1,500”")
+        val ai = AiAnswer("scam", Outcome.ALERT, "ShieldLark's AI: The IRS does not text people. “you owe \$1,500”")
         val g = VerdictGuard.merge(Outcome.NONE, "", ai)
         assertEquals(Outcome.ALERT, g.outcome)
         assertTrue(g.raised && !g.held && !g.injected)

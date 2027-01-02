@@ -1,5 +1,6 @@
 package app.vigil.security.ui.screens
 
+import app.vigil.security.deepfake.CallAudioService
 import app.vigil.security.i18n.shownDetail
 import android.Manifest
 import android.content.Intent
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -34,6 +36,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -49,7 +52,11 @@ import app.vigil.security.core.isThreat
 import app.vigil.security.core.SecurityScore
 import app.vigil.security.core.Severity
 import app.vigil.security.license.Licensing
+import app.vigil.security.license.PlanCatalog
 import app.vigil.security.license.Tier
+import app.vigil.security.i18n.tr
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.runtime.saveable.rememberSaveable
 import app.vigil.security.overlay.OverlayGuard
 import app.vigil.security.family.FamilyLocationStore
 import app.vigil.security.vault.VaultStore
@@ -69,6 +76,8 @@ import androidx.compose.ui.semantics.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(nav: NavHostController) {
+    val phoneReview by app.vigil.security.ai.PhoneDetection.review.collectAsState()
+    LaunchedEffect(Unit) { app.vigil.security.ai.PhoneDetection.whileVisible() }
     val updateState by app.vigil.security.update.UpdateManager.state.collectAsState()
     var updatePutOff by remember { mutableIntStateOf(Prefs.dismissedUpdateVersion) }
     var deviceRiskOff by remember { mutableStateOf(Prefs.dismissedDeviceRisk) }
@@ -82,32 +91,38 @@ fun HomeScreen(nav: NavHostController) {
     var tick by remember { mutableIntStateOf(0) }
     rememberOnResume { tick++ }
 
-    val now = System.currentTimeMillis()
+    val now by produceState(System.currentTimeMillis(), tick) {
+        while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(30_000) }
+    }
     val weekAgo = now - 7 * 86_400_000L
     // Threats = real MEDIUM+ events recorded in the last 7 days (not capped by the list we display)
     val threatEvents = events.filter { it.ts > weekAgo && it.severity >= Severity.MEDIUM && it.isThreat }
-    val recentThreats = threatEvents.take(8)
+    var showOverview by rememberSaveable { mutableStateOf(false) }
     val threats7d = events.count { it.ts > weekAgo && it.severity >= Severity.HIGH && it.isThreat }
     // What the tools found when their results are read together (see Insights): only proven alerts, at least two per finding.
     val insights = remember(events) { app.vigil.security.core.Insights.build(events) }
     // Score reflects what is ACTUALLY running (permissions / system services), not just the preference toggles
-    val (score, factors) = remember(tick, threats7d) { SecurityScore.compute(ctx, threats7d) }
-    val sev = SecurityScore.band(score)
+    val listener by app.vigil.security.screening.VigilNotificationListener.connectionState.collectAsState()
+    val accessibility by app.vigil.security.overlay.VigilAccessibilityService.connected.collectAsState()
+    val paused by app.vigil.security.identity.PrivacyActivity.paused.collectAsState()
+    val (score, factors) = remember(tick, threats7d, license, listener, accessibility, paused) { SecurityScore.compute(ctx, threats7d) }
+
 
     // Live status — every value comes from the real engine/store
+    val tier = Licensing.tier
+    val vaultAccess = Licensing.permits(tier, Licensing.Feature.VAULT)
+    val familyAccess = app.vigil.security.edition.Edition.FULL && Licensing.permits(tier, Licensing.Feature.FAMILY_LOCATION)
     val vpnState by VigilVpnService.connectionState.collectAsState()
     val vpnConnected = vpnState == VpnState.CONNECTED
-    val vaultUnlocked by VaultStore.unlocked.collectAsState()
-    val vaultItems by VaultStore.items.collectAsState()
     val vaultValue = when {
-        !VaultStore.exists() -> "Not set up"
-        !vaultUnlocked -> "Locked"
-        else -> "${vaultItems.size} items"
+        !vaultAccess || !VaultStore.exists() -> "Not set up"
+        !VaultStore.unlocked.collectAsState().value -> "Locked"
+        else -> "${VaultStore.items.collectAsState().value.size} items"
     }
-    val familyMembers = if (app.vigil.security.edition.Edition.FULL) FamilyLocationStore.members.collectAsState().value else emptyList()
+    val familyMembers = if (familyAccess) FamilyLocationStore.members.collectAsState().value else emptyList()
     val familyOthers = familyMembers.filter { !it.isSelf }
     // Latest-fix lookups hit SQLite, so they run off the main thread
-    val familyOnline = if (!app.vigil.security.edition.Edition.FULL) 0 else produceState(0, familyOthers, tick) {
+    val familyOnline = if (!familyAccess) 0 else produceState(0, familyOthers, tick) {
         value = withContext(Dispatchers.IO) {
             val cutoff = System.currentTimeMillis() - 15 * 60_000L
             runCatching { familyOthers.count { m -> (FamilyLocationStore.getLatestLocation(m.id)?.timestamp ?: 0L) > cutoff } }.getOrDefault(0)
@@ -116,8 +131,44 @@ fun HomeScreen(nav: NavHostController) {
     val familyValue = if (familyOthers.isEmpty()) "None added" else "$familyOnline of ${familyOthers.size} online"
 
     val voice = rememberVoiceTalk()
+    HomeMeterSession()
+    val checking = voiceCheckActive()
+    var askVoice by rememberSaveable { mutableStateOf(false) }
+    var showResult by remember { mutableStateOf(false) }
+    var detailId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val urgent = threatEvents.maxWithOrNull(compareBy({ it.severity }, { it.ts }))
+    val related = linkedWarnings(attacks, threatEvents)
+    val review = phoneReview?.takeIf { it.reason != null && it.ids.isNotEmpty() && it.ids.all { id -> events.any { it.id == id } } }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(checking) {
+        if (checking) {
+            askVoice = false
+            showResult = true
+            list.scrollToItem(0)
+        }
+    }
+    if (askVoice && !checking) HomeCheckDialog({ askVoice = false }) { nav.go(it) }
+    if (detailId != null) events.firstOrNull { it.id == detailId }?.let { e ->
+        EventDetailDialog(e) { detailId = null }
+    }
 
+    val pastVoicePanel by remember { derivedStateOf { list.firstVisibleItemIndex > 1 } }
     Scaffold(
+        bottomBar = {
+            // Keep an exit visible even if an active session scrolls out of view.
+            if (checking && pastVoicePanel) {
+                Button({ CallAudioService.stop(ctx) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
+                    Icon(Icons.Outlined.Stop, null)
+                    Text("Stop voice check")
+                }
+            } else if (voice.phase != app.vigil.security.voice.Phase.IDLE) {
+                OutlinedButton({ voice.stop() }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Icon(Icons.Outlined.Stop, null)
+                    Text("Stop voice assistant")
+                }
+            }
+        },
         topBar = {
             TopAppBar(
                 title = {
@@ -125,12 +176,12 @@ fun HomeScreen(nav: NavHostController) {
                         BrandMark()
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            "Vigil", modifier = Modifier.asHeading(),
-                            style = MaterialTheme.typography.headlineMedium,
+                            "ShieldLark", modifier = Modifier.asHeading(),
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        if (license != null && license!!.tier == Tier.ENTERPRISE) {
+                        if (license?.tier == Tier.ENTERPRISE && !largeText() && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 440) {
                             Spacer(Modifier.width(8.dp))
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
@@ -149,20 +200,17 @@ fun HomeScreen(nav: NavHostController) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = { nav.go("log") }) { Icon(Icons.Outlined.Notifications,"Alerts") }
+                    IconButton(onClick = { nav.go("log") }) {
+                        BadgedBox(badge = { if (urgent != null || related || review != null) Badge() }) {
+                            Icon(Icons.Outlined.Notifications, "Alerts")
+                        }
+                    }
                     IconButton(onClick = { nav.go("more") }) { Icon(Icons.Outlined.AccountCircle,"Account and more") }
-                    FilledTonalIconButton(
-                        onClick = { nav.go("settings") },
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        ),
-                    ) {
+                    IconButton(onClick = { nav.go("settings") }) {
                         Icon(Icons.Outlined.Settings, "Settings")
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                ),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
         },
     ) { pad ->
@@ -170,18 +218,55 @@ fun HomeScreen(nav: NavHostController) {
             Modifier
                 .fillMaxSize()
                 .padding(pad),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            state = list,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item("status") {
+                HomeScreening(factors, voice, checking, { askVoice = true }, { nav.go(FeatureSetup.CALLS.route) })
+            }
+            if (checking) item("voice") { HomeVoiceSession() }
+            if (urgent != null) item(key = urgent.id) {
+                ThreatCard(urgent, onOpen = { detailId = urgent.id },
+                    onDismiss = { Thread { runCatching { EventLog.dismiss(urgent.id) } }.start() })
+            }
+            if (related) item("related") {
+                Portal("Review related warnings", Icons.Outlined.Timeline) { nav.go("incidents") }
+            } else if (urgent == null && review != null) item("review") {
+                Portal("Review recent warnings", Icons.Outlined.Flag) { nav.go("log") }
+            }
+            if (!checking && showResult) item("result") {
+                val result by CallAudioService.state.collectAsState()
+                if (result.message.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(result.message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    IconButton({ showResult = false }) { Icon(Icons.Outlined.Close, "Dismiss") }
+                }
+            }
+            item("network") {
+                HomeTraffic(checking || urgent != null || related || review != null) { nav.go("live_traffic") }
+            }
+            item("actions") { EverydayActions(nav, tier) { askVoice = true } }
+            item("overview") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton({ showOverview = !showOverview }, Modifier.weight(1f).expands(showOverview)) {
+                        Text(if (showOverview) "Hide overview" else "Protection overview")
+                        Icon(if (showOverview) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
+                    }
+                    if (urgent != null || review != null) {
+                        TextButton({ nav.go("log") }) { Text("Review warnings") }
+                    }
+                }
+            }
+            if (showOverview) item {
+                ProtectionSummary(score, factors, threatEvents.size, threats7d,
+                    onFix = { fixProtection(ctx, nav, it) }, open = { nav.go(it) })
+            }
+            if (uncertain > 0) item {
+                TextButton({ nav.go("log") }) { Text("Needs review · $uncertain older warnings") }
+            }
+
             // ---- A protection that stopped working (draws nothing when all is well) ----
             item { app.vigil.security.guardian.ProtectionWatchCard(onOpen = { nav.go("guardian") }) }
-
-            // ---- What the detectors found and dates coming up (draws nothing when there is nothing) ----
-            item { app.vigil.security.agent.AgentFindingsCard() }
-            if (app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.AI_ASSISTANT)) item { app.vigil.security.money.MoneyCard(onOpen = { nav.go("subscriptions") }) }
-
-            // ---- An attack in progress comes before everything else on this screen ----
-            if (attacks.isNotEmpty()) item { app.vigil.security.incident.AttackStoryBanner(onOpen = { nav.go("incidents") }) }
 
             // ---- Device-risk warning (rooted / instrumented phone) ----
             if (showDeviceRiskBanner() && !deviceRiskOff) item {
@@ -193,164 +278,37 @@ fun HomeScreen(nav: NavHostController) {
                 UpdateBanner(updateState) { vc -> Prefs.dismissedUpdateVersion = vc; updatePutOff = vc }
             }
 
-            item {
-                val assistant = Licensing.has(Licensing.Feature.AI_ASSISTANT)
-                val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(when(hour) {
-                        in 5..11 -> "Good morning"
-                        in 12..17 -> "Good afternoon"
-                        else -> "Good evening"
-                    }, style = MaterialTheme.typography.displaySmall)
-                    val device = androidx.compose.ui.platform.LocalConfiguration.current
-                    val orbHeight = if (device.screenWidthDp > device.screenHeightDp) 126.dp
-                        else ((device.screenWidthDp - 38) / 1.37f).coerceIn(145f, 290f).dp
-                    HomeVoiceOrb(voice, orbHeight)
-                    Portal(if(assistant) "Ask Vigil" else "Check a link", Icons.Outlined.GraphicEq) {
-                        nav.go(if(assistant) "assistant" else "links")
-                    }
-                    val tools = listOf(
-                        Dest("screening","Calls & SMS",Icons.Outlined.Phone,Icons.Outlined.Phone),
-                        Dest("vpn","VPN Guard",Icons.Outlined.Shield,Icons.Outlined.Shield),
-                        Dest("vault_hub","Vault",Icons.Outlined.Lock,Icons.Outlined.Lock),
-                        Dest("sos","Emergency SOS",Icons.Outlined.Sos,Icons.Outlined.Sos)
-                    )
-                    tools.chunked(2).forEach { pair ->
-                        val tile = !largeText()
-                        SideBySide(spacing = 12.dp, pieces = pair.map<Dest, @Composable (Modifier) -> Unit> { d -> { m -> Portal(d.label,d.icon,m,tile) { nav.go(d.route) } } }.toTypedArray())
-                    }
-                }
-            }
-            // ---- Animated Security Score Ring ----
-            item {
-                key(tick) {
-                    AnimatedSecurityScoreCard(score = score, severity = sev, factors = factors, onFix = { fixProtection(ctx, nav, it) })
-                }
-            }
-
-            // ---- Quick Status Pills ----
-            item {
+            // Only show the status strip for services on this plan.
+            if (vaultAccess) item {
                 SideBySide(spacing = 8.dp, pieces = arrayOf<@Composable (Modifier) -> Unit>({
                     StatusPill(
                         label = "VPN",
                         value = when (vpnState) { VpnState.CONNECTED -> "Connected"; VpnState.CONNECTING -> "Connecting"; VpnState.ERROR -> "Error"; else -> "Off" },
                         color = if (vpnConnected) Color(0xFF4CAF50).readable() else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = it,
-                    )
-                }, {
-                    StatusPill(
-                        label = "Threats",
-                        value = "${threatEvents.size}",
-                        color = if (threatEvents.isEmpty()) Color(0xFF4CAF50).readable() else Color(0xFFFF5252).readable(),
-                        modifier = it,
+                        modifier = it.clickable(role = Role.Button) { nav.go("vpn") },
                     )
                 }, {
                     StatusPill(
                         label = "Vault",
                         value = vaultValue,
                         color = Mint,
-                        modifier = it,
+                        modifier = it.clickable(role = Role.Button) { nav.go("vault_hub") },
                     )
-                }) + (if (!app.vigil.security.edition.Edition.FULL) emptyArray() else arrayOf<@Composable (Modifier) -> Unit>({
+                }) + (if (!familyAccess) emptyArray() else arrayOf<@Composable (Modifier) -> Unit>({
                     StatusPill(
                         label = "Family",
                         value = familyValue,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = it,
+                        modifier = it.clickable(role = Role.Button) { nav.go("family") },
                     )
                 })))
             }
 
-            // ---- The connected picture ----
+            // ---- What the detectors found and dates coming up (draws nothing when there is nothing) ----
+            item { app.vigil.security.agent.AgentFindingsCard() }
+            if (app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.AI_ASSISTANT)) item { app.vigil.security.money.MoneyCard(onOpen = { nav.go("subscriptions") }) }
+
             if (insights.isNotEmpty()) item { InsightsCard(insights) }
-
-            // ---- Active Threat Cards ----
-            if (uncertain>0) item {
-                TextButton({ nav.go("log") }) { Text("Needs review · $uncertain older warnings") }
-            }
-            if (recentThreats.isNotEmpty()) {
-                item {
-                    Text(
-                        "Threats in the last 7 days", modifier = Modifier.asHeading(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                // Tap: open what it's about (the map for a tracker). Swipe it away or tap X to dismiss it.
-                items(recentThreats.take(3), key = { it.id }) { e ->
-                    ThreatCard(e, onOpen = { app.vigil.security.ui.openEvent(e) }, onDismiss = { Thread { runCatching { app.vigil.security.core.EventLog.dismiss(e.id) } }.start() })
-                }
-                if (threatEvents.size > 3) {
-                    item {
-                        TextButton(
-                            onClick = { nav.go("log") },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("View all ${threatEvents.size} threats")
-                            Spacer(Modifier.width(4.dp))
-                            Icon(Icons.Filled.ArrowForward, null, Modifier.size(16.dp))
-                        }
-                    }
-                }
-            } else {
-                item {
-                    SectionCard {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(Icons.Filled.CheckCircle, null, tint = Mint, modifier = Modifier.size(24.dp))
-                            Text(
-                                "No medium or high-risk events in the last 7 days.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Protection centers reuse existing licensed navigation destinations.
-            item { Text("Protection centers", modifier = Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-            items(protectionCenters) { center ->
-                var expanded by remember(center.title) { mutableStateOf(false) }
-                SectionCard {
-                    Column(Modifier.fillMaxWidth()) {
-                        TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth().expands(expanded)) {
-                            Text(center.title, modifier = Modifier.weight(1f))
-                            Text(if (expanded) "−" else "+", Modifier.decorative())
-                        }
-                        if (expanded) {
-                            center.tools.forEach { tool ->
-                                TextButton(onClick = { nav.go(tool.second) }, modifier = Modifier.fillMaxWidth()) { Text(tool.first) }
-                            }
-                            if (center.title == "AI Shield") Text("Media indicators are experimental. Check the original source before acting.", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-
-            // ---- Recent Activity Feed ----
-            item {
-                Text(
-                    "Recent Activity",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 4.dp).asHeading(),
-                )
-            }
-            val recentActivity = events.take(5)
-            if (recentActivity.isEmpty()) {
-                item {
-                    Text(
-                        "No recent activity recorded.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            items(recentActivity.size) { i ->
-                SectionCard { EventRow(recentActivity[i]) }
-            }
 
             // Bottom spacer for nav bar
             item { Spacer(Modifier.height(16.dp)) }
@@ -358,142 +316,117 @@ fun HomeScreen(nav: NavHostController) {
     }
 }
 
-// ---- Animated Security Score Card ----
 @Composable
-private fun AnimatedSecurityScoreCard(
-    score: Int,
-    severity: Severity,
-    factors: List<SecurityScore.Factor>,
-    onFix: (String) -> Unit,
+private fun ProtectionSummary(
+    score: Int, factors: List<SecurityScore.Factor>, alerts: Int, highAlerts: Int,
+    onFix: (String) -> Unit, open: (String) -> Unit,
 ) {
-    val animatedProgress by animateFloatAsState(
-        targetValue = score / 100f,
-        animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-        label = "scoreAnim",
-    )
-
-    val scoreColor by animateColorAsState(
-        targetValue = when {
-            score >= 80 -> Color(0xFF4CAF50).readable()
-            score >= 50 -> Color(0xFFFFC107).readable()
-            else -> Color(0xFFFF5252).readable()
-        },
-        animationSpec = tween(600),
-        label = "scoreColor",
-    )
-
-    // Pulsing glow for the ring
-    val infiniteTransition = rememberInfiniteTransition(label = "scoreGlow")
-    val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.15f,
-        targetValue = 0.35f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "glowPulse",
-    )
-
-    SectionCard {
-        Column(
-            Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(12.dp))
-
-            // Canvas-based animated ring with glow
-            val ring = if (largeText()) 250.dp else 180.dp   // the words inside it need the room
-            Box(
-                modifier = Modifier.size(ring).picture("Security Score, $score out of 100"),
-                contentAlignment = Alignment.Center,
-            ) {
-                val trackColor = MaterialTheme.colorScheme.outlineVariant
-                Canvas(Modifier.fillMaxSize().decorative()) {
-                    val strokeW = 14.dp.toPx()
-                    val glowStrokeW = 22.dp.toPx()
-                    val padding = glowStrokeW / 2
-                    val arcSize = Size(size.width - glowStrokeW, size.height - glowStrokeW)
-                    val topLeft = Offset(padding, padding)
-
-                    // Outer glow behind the arc
-                    drawArc(
-                        color = scoreColor.copy(alpha = glowAlpha),
-                        startAngle = -90f,
-                        sweepAngle = 360f * animatedProgress,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = glowStrokeW, cap = StrokeCap.Round),
-                    )
-
-                    // Track
-                    drawArc(
-                        color = trackColor,
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
-                    )
-
-                    // Animated fill
-                    drawArc(
-                        brush = Brush.sweepGradient(
-                            listOf(scoreColor.copy(alpha = 0.4f), scoreColor),
-                        ),
-                        startAngle = -90f,
-                        sweepAngle = 360f * animatedProgress,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
-                    )
+    val gaps = factors.filter { !it.ok && it.inPlan }.sortedByDescending { it.weight }
+    var showAll by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    SecurityPanel {
+        val accent = MaterialTheme.colorScheme.primary
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Protection overview", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, color = accent)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("$score", style = MaterialTheme.typography.displayMedium, color = Color.White)
+                    Text(" / 100", style = MaterialTheme.typography.titleSmall)
                 }
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        "$score",
-                        style = MaterialTheme.typography.displayLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = scoreColor,
-                        letterSpacing = (-2).sp,
-                    )
-                    Text(
-                        "Security Score",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text("Protections active in your plan: "+factors.count { it.inPlan && it.ok }+" / "+factors.count { it.inPlan },
+                    style = MaterialTheme.typography.bodySmall)
+                Text(when {
+                    alerts > 0 -> "Warnings in the last 7 days · $alerts"
+                    gaps.isNotEmpty() -> "Inactive protections in your plan · ${gaps.size}"
+                    else -> "No recent warnings."
+                }, style = MaterialTheme.typography.bodySmall)
             }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Score label
-            Text(
-                when {
-                    score >= 85 -> "Well protected"
-                    score >= 65 -> "Good, a few gaps"
-                    score >= 40 -> "Needs attention"
-                    else -> "Significant gaps"
-                },
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Medium,
-                color = scoreColor,
-            )
-
-            // Protections that are not actually running right now — each one is a tappable fix
-            val unmet = factors.filter { !it.ok && it.inPlan }
-            if (unmet.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                unmet.take(if (Prefs.expertMode) unmet.size else 3).forEach { f ->
-                    TextButton(onClick = { onFix(f.label) }) {
-                        Text("${f.label} is not active (-${f.weight}) — fix", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
-                    }
-                }
+            if (!largeText()) VigilShield(Modifier.size(108.dp))
+        }
+        Button({ open("scan") }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = MaterialTheme.shapes.small,
+            colors = ButtonDefaults.buttonColors(containerColor = SignalBlue, contentColor = Color.White)) {
+            Icon(Icons.Outlined.CropFree,null)
+            Spacer(Modifier.width(8.dp))
+            Text("Scan this device")
+        }
+        val next = gaps.firstOrNull()
+        if (alerts > 0 || next != null) {
+            TextButton({
+                if (alerts > 0) open("log") else next?.let { onFix(it.label) }
+            }, Modifier.fillMaxWidth()) {
+                Text(if (alerts > 0) "Review warnings" else "Review ${next?.label}",color=Color.White)
+                Icon(Icons.Filled.ChevronRight,null)
             }
-
-            Spacer(Modifier.height(8.dp))
+        }
+    }
+    TextButton({ showAll = !showAll }, Modifier.fillMaxWidth().expands(showAll)) {
+        Text(if (showAll) "Hide protection details" else "Review protection and coverage")
+    }
+    if (showAll) {
+        val ctx = LocalContext.current
+        val report by app.vigil.security.malware.AppCheck.report.collectAsState()
+        val progress by app.vigil.security.malware.AppCheck.progress.collectAsState()
+        val enabled = factors.filter { it.inPlan }
+        val points = enabled.sumOf { it.weight }.coerceAtLeast(1)
+        Text("Score based on enabled protections. Recent high or critical warnings deduct up to 15 points.",
+            style = MaterialTheme.typography.bodySmall)
+        Text("High or critical in 7 days: $highAlerts · −"+highAlerts.coerceIn(0,5)*3)
+        for (factor in enabled.sortedBy { it.ok }) {
+            TextButton({ onFix(factor.label) }, Modifier.fillMaxWidth()) {
+                Text(factor.label, Modifier.weight(1f))
+                Text(if (factor.ok) "Active" else "Inactive", color = if (factor.ok)
+                    MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                Text(" · "+(factor.weight * 100 / points)+"%")
+                Icon(Icons.Filled.ChevronRight, null)
+            }
+        }
+        Text("Coverage outside the score", Modifier.asHeading(), style = MaterialTheme.typography.titleMedium)
+        for ((channel, name) in listOf(app.vigil.security.VigilApp.CH_ALERTS to "Scam alerts",
+                app.vigil.security.VigilApp.CH_FAMILY to "Family alerts")) {
+            val available = app.vigil.security.core.Notifier.canAlert(ctx, channel)
+            TextButton({
+                val intent = if (app.vigil.security.core.Notifier.canNotify(ctx))
+                    Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_CHANNEL_ID, channel)
+                else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                runCatching { ctx.startActivity(intent.putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+                    .onFailure { open("settings") }
+            }, Modifier.fillMaxWidth()) {
+                Text(name, Modifier.weight(1f))
+                Text(if (available) "Allowed" else "Blocked")
+                Icon(Icons.Filled.ChevronRight, null)
+            }
+        }
+        if (Licensing.has(Licensing.Feature.FILE_SCAN)) {
+            val status = report
+            val running = progress
+            TextButton({ open("app_check") }, Modifier.fillMaxWidth()) {
+                Text(when {
+                    running != null -> "Checking apps · "+running.first+" / "+running.second
+                    status == null -> "Check installed apps · No scan this session"
+                    else -> "App scan · "+(status.checked-status.unread)+" / "+status.checked+
+                        " fully read · "+java.text.DateFormat.getTimeInstance().format(java.util.Date(status.at))
+                }, Modifier.weight(1f))
+                Icon(Icons.Filled.ChevronRight, null)
+            }
+        }
+        if (Licensing.has(Licensing.Feature.LIVE_LINKS)) {
+            val age = app.vigil.security.ml.PhishList.ageText()
+            TextButton({ open("setup_links") }, Modifier.fillMaxWidth()) {
+                Text("Phishing list · $age", Modifier.weight(1f))
+                Icon(Icons.Filled.ChevronRight, null)
+            }
+        }
+        TextButton({ open("sos") }, Modifier.fillMaxWidth()) {
+            Text(if (!app.vigil.security.sos.SosManager.hasPermissions(ctx)) "SOS · SMS permission needed"
+                else if (Prefs.sosContacts.isEmpty()) "SOS · Choose emergency contacts"
+                else "SOS · Review contacts and message", Modifier.weight(1f))
+            Icon(Icons.Filled.ChevronRight, null)
+        }
+        Licensing.recheckBy()?.let { time ->
+            TextButton({ open("license") }, Modifier.fillMaxWidth()) {
+                Text("Plan · Verify online by "+java.text.DateFormat.getDateInstance().format(java.util.Date(time)), Modifier.weight(1f))
+                Icon(Icons.Filled.ChevronRight, null)
+            }
         }
     }
 }
@@ -544,62 +477,32 @@ private fun ThreatCard(event: app.vigil.security.core.SecurityEvent, onOpen: () 
 }
 
 @Composable
-private fun ThreatCardBody(event: app.vigil.security.core.SecurityEvent, onOpen: () -> Unit, onDismiss: () -> Unit) {
-    val badgeColor = when (event.severity) {
-        Severity.CRITICAL, Severity.HIGH -> Color(0xFFFF5252).readable()
-        Severity.MEDIUM -> Color(0xFFFFC107).readable()
-        else -> Color(0xFF4CAF50).readable()
-    }
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        ),
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(badgeColor),
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                if (largeText()) Text(event.severity.name, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = badgeColor)
-                Text(
-                    event.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = roomyLines(1),
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    shownDetail(event),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = roomyLines(2),
-                    overflow = TextOverflow.Ellipsis,
-                )
+internal fun ThreatCardBody(event: app.vigil.security.core.SecurityEvent, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    val warning = homeWarning(event)
+    val dark = MaterialTheme.colorScheme.surface.luminance() < .5f
+    val accent = if (dark) Color(0xffffcb81) // a11y-on: #332817
+                 else Color(0xff8b4200) // a11y-on: #fff8ec
+    val warningBackground = if (dark) Color(0xff332817) // a11y-on: #ffffff
+                            else Color(0xfffff8ec) // a11y-on: #0b2140
+    Surface(shape = RoundedCornerShape(20.dp), color = warningBackground,
+        contentColor = if (dark) Color.White else Color(0xff0b2140), // a11y-on: #fff8ec
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .35f))) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Flag, null, tint = accent)
+                Spacer(Modifier.width(6.dp))
+                Text(warning.channel, Modifier.weight(1f), color = accent,
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text(formatTimeAgo(event.ts), style = MaterialTheme.typography.bodySmall, color = accent)
+                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Dismiss", tint = accent) }
             }
-            if (!largeText()) Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = badgeColor.copy(alpha = 0.15f),
-            ) {
-                Text(
-                    event.severity.name,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = badgeColor,
-                )
+            Text(warning.heading, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(warning.advice, style = MaterialTheme.typography.bodyMedium)
+            Button(onOpen, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) {
+                Text("Review warning")
+                Icon(Icons.Outlined.ChevronRight, null)
             }
-            IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -768,7 +671,7 @@ private fun fixProtection(ctx: android.content.Context, nav: NavHostController, 
 @Composable
 private fun InsightsCard(insights: List<app.vigil.security.core.Insights.Insight>) {
     var open by remember { mutableStateOf<String?>(null) }
-    app.vigil.security.ui.SectionCard(title = "What Vigil sees across all your protection") {
+    app.vigil.security.ui.SectionCard(title = "What ShieldLark sees across all your protection") {
         insights.take(4).forEachIndexed { i, it ->
             if (i > 0) HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
             Column(Modifier.fillMaxWidth().expands(open == it.id).clickable(role = Role.Button) { open = if (open == it.id) null else it.id }) {
@@ -791,3 +694,133 @@ private fun InsightsCard(insights: List<app.vigil.security.core.Insights.Insight
     }
 }
 
+@Composable
+private fun EverydayActions(nav: NavHostController, tier: Tier, voiceCheck: () -> Unit) {
+    val ctx = LocalContext.current
+    val full = app.vigil.security.edition.Edition.FULL
+    val chosen = preferredHomeFocus()
+    val focus = remember(tier, full, chosen) { PlanCatalog.focus(tier, full, chosen) }
+    val options = remember(tier, full) {
+        val choices = PlanCatalog.choices(tier, full)
+        val familyKeys = PlanCatalog.familySetups(full).map { it.key }
+        if (tier == Tier.FAMILY) choices.sortedBy { if (it.key in familyKeys) 0 else 1 } else choices
+    }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var group by rememberSaveable(tier, focus.key) { mutableStateOf<String?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (focus.key == "basics") "Quick checks" else focus.title, Modifier.weight(1f).asHeading(), style = MaterialTheme.typography.titleMedium)
+            TextButton({ choosing = true }) { Text("Edit shortcuts") }
+        }
+        val useTiles = !largeText() && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 360
+        val shortcut: @Composable (String, Modifier) -> Unit = { route, size ->
+            Portal(focus.labels[route] ?: shortcutLabel(route),
+                if (route == "links" && focus.key == "basics") Icons.Outlined.Sms else shortcutIcon(route), size, tile = useTiles) {
+                if (focus.tools(route).size == 1) nav.go(route) else group = route
+            }
+        }
+        if (useTiles) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (route in focus.routes) shortcut(route, Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            for (route in focus.routes) shortcut(route, Modifier.fillMaxWidth())
+        }
+        OutlinedButton({ nav.go("sos") }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.Support, null)
+            Spacer(Modifier.width(8.dp))
+            Text("Emergency SOS")
+        }
+    }
+
+    group?.takeIf { it in focus.routes }?.let { route ->
+        AlertDialog(
+            onDismissRequest = { group = null },
+            title = { Text(focus.labels[route] ?: shortcutLabel(route)) },
+            text = {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(focus.tools(route), key = { it }) { tool ->
+                        Portal(shortcutLabel(tool), shortcutIcon(tool)) {
+                            group = null
+                            if (tool == "deepfake") voiceCheck() else nav.go(tool)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ group = null }) { Text("Close") } }
+        )
+    }
+
+    if (choosing) AlertDialog(
+        onDismissRequest = { choosing = false },
+        title = { Text("Choose daily shortcuts") },
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (tier == Tier.FAMILY) item {
+                    Text("Shortcuts only. Sharing, location and parental controls stay unchanged.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                items(options, key = { it.key }) { option ->
+                    val selected = option.key == focus.key
+                    Row(Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) {
+                        ctx.chooseHomeFocus(option.key)
+                        choosing = false
+                    }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(option.title, style = MaterialTheme.typography.titleSmall)
+                            Text(option.routes.joinToString(" · ") { tr(option.labels[it] ?: shortcutLabel(it)) },
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton({ choosing = false }) { Text("Close") } },
+        dismissButton = { TextButton({
+            ctx.chooseHomeFocus(null)
+            choosing = false
+        }) { Text("Use plan defaults") } }
+    )
+}
+
+internal fun shortcutLabel(route: String) = when (route) {
+    "deepfake" -> "Voice check"
+    "incidents" -> "Conversation timeline"
+    "links" -> "Check a link"
+    "payment" -> "Verify payment"
+    "screening" -> "Calls & SMS"
+    "sos" -> "Emergency SOS"
+    "family_location" -> "Family map"
+    "family" -> "Family"
+    "email" -> "Email protection"
+    "vault_manager" -> "Secure vault"
+    else -> protectionCenters.firstNotNullOf { center -> center.tools.firstOrNull { it.second == route }?.first }
+}
+
+internal fun shortcutIcon(route: String) = when (route) {
+    "deepfake" -> Icons.Outlined.Mic
+    "incidents" -> Icons.Outlined.Timeline
+    "links" -> Icons.Outlined.Link
+    "payment", "subscriptions" -> Icons.Outlined.CreditCard
+    "screening" -> Icons.Outlined.Phone
+    "sos" -> Icons.Outlined.Sos
+    "parental" -> Icons.Outlined.FamilyRestroom
+    "caregiver" -> Icons.Outlined.HealthAndSafety
+    "filescan" -> Icons.Outlined.Folder
+    "receipt" -> Icons.AutoMirrored.Outlined.ReceiptLong
+    "callerid" -> Icons.Outlined.PersonSearch
+    "email" -> Icons.Outlined.MailOutline
+    "live_traffic" -> Icons.Outlined.SwapVert
+    "privacy_activity" -> Icons.Outlined.History
+    "app_notices" -> Icons.Outlined.PrivacyTip
+    "browser" -> Icons.Outlined.Language
+    "vault_manager" -> Icons.Outlined.Lock
+    "breach" -> Icons.Outlined.Warning
+    "identity" -> Icons.Outlined.Fingerprint
+    "family_location", "family", "org" -> Icons.Outlined.Groups
+    "codeword" -> Icons.Outlined.Key
+    "remotehelp" -> Icons.Outlined.SupportAgent
+    else -> Icons.Outlined.Shield
+}

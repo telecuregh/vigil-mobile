@@ -10,7 +10,7 @@ class BackgroundRulesTest {
     @Test fun wakePhraseAtTheStart() {
         assertEquals("what time is it", WakePhrase.match("Hey Vigil, what time is it")?.rest)
         assertEquals("", WakePhrase.match("hey vigil")?.rest)
-        assertEquals("qué hora es", WakePhrase.match("Oye Vigil, qué hora es")?.rest)
+        assertEquals("qué hora es", WakePhrase.match("Oye ShieldLark, qué hora es")?.rest)
     }
 
     @Test fun commonMishearings() {
@@ -28,7 +28,7 @@ class BackgroundRulesTest {
     @Test fun lockedAnswersHarmlessQuestions() {
         assertEquals(LockedGate.Reply.TIME, gate("What time is it?"))
         assertEquals(LockedGate.Reply.DATE, gate("what's the date today"))
-        assertEquals(LockedGate.Reply.HELLO, gate("good morning Vigil"))
+        assertEquals(LockedGate.Reply.HELLO, gate("good morning ShieldLark"))
         assertEquals(LockedGate.Reply.ASK, gate("how far away is the moon"))
         assertEquals(LockedGate.Reply.ASK, gate("what is phishing"))
         assertEquals(LockedGate.Reply.ASK, gate("tell me a joke"))

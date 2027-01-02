@@ -45,7 +45,7 @@ object ControlRules {
             // A long row is a message or an article: its opening words say what it is.
             val head = if (label.length > 80) label.take(30) else label
             when {
-                node == null -> "Tap something Vigil cannot identify."
+                node == null -> "Tap something ShieldLark cannot identify."
                 label.none { it.isLetterOrDigit() } -> "Tap a button with no name in $app."
                 RISKY.containsMatchIn(head) || (label.length <= 80 && PRICE.containsMatchIn(label)) -> "Tap “${node.text.take(60)}” in $app."
                 label.trimEnd('.', '!') in PLAIN_YES && state.nodes.any { val t = norm(it.text); RISKY.containsMatchIn(t) || PRICE.containsMatchIn(t) } ->
@@ -117,8 +117,8 @@ object ControlRules {
     /** Never done, with or without approval. */
     fun refusal(step: AgentStep, screen: UiScreen?, ownPkg: String): String? {
         val acts = step is AgentStep.Tap || step is AgentStep.Type || step is AgentStep.Scroll || step is AgentStep.Back
-        if (acts && screen?.pkg == ownPkg) return "Vigil does not press its own buttons."
-        if (step is AgentStep.OpenUrl && webUrl(step.url) == null) return "Vigil only opens web addresses."
+        if (acts && screen?.pkg == ownPkg) return "ShieldLark does not press its own buttons."
+        if (step is AgentStep.OpenUrl && webUrl(step.url) == null) return "ShieldLark only opens web addresses."
         if (step is AgentStep.Tap && screen != null) {
             val n = screen.nodes.firstOrNull { it.id == step.id } ?: return "That item is not on the screen any more."
             if (screen.pkg in SETTINGS_PKGS && (alsoPressed(screen.nodes, step.id) + n.label).any { PROTECTED_ROW.containsMatchIn(norm(it)) }) return "This page guards your phone's security. Only you can change it."
@@ -130,9 +130,9 @@ object ControlRules {
         }
         if (step is AgentStep.Type) {
             val n = screen?.nodes?.firstOrNull { it.id == step.id } ?: return "That item is not on the screen any more."
-            if (n.password) return "Vigil never types passwords, codes or card numbers."
+            if (n.password) return "ShieldLark never types passwords, codes or card numbers."
             if (!n.editable) return "That is not a text box."
-            if (Regex("(?<!\\d)(?:\\d[ -]?){13,19}(?!\\d)").containsMatchIn(step.text)) return "Vigil never types passwords, codes or card numbers."
+            if (Regex("(?<!\\d)(?:\\d[ -]?){13,19}(?!\\d)").containsMatchIn(step.text)) return "ShieldLark never types passwords, codes or card numbers."
         }
         return null
     }

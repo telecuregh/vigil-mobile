@@ -32,16 +32,16 @@ object PhoneFactsText {
     fun attack(stories: List<StoryFact>, warnings24h: Int, time: (Long) -> String): FactsAnswer {
         if (stories.isEmpty()) {
             return FactsAnswer("Attack stories", buildString {
-                appendLine("Vigil does not see an attack in progress.")
+                appendLine("ShieldLark does not see an attack in progress.")
                 appendLine("An attack story is two or more warnings that share the same number, website or app. There is no open one right now.")
                 appendLine(if (warnings24h == 0) "No separate warnings were recorded in the last 24 hours either."
                     else "$warnings24h separate warning${if (warnings24h == 1) " was" else "s were"} recorded in the last 24 hours. Ask \"show alerts\" to see ${if (warnings24h == 1) "it" else "them"}.")
-                append("This only covers what Vigil's protections saw. Ask \"protection gaps\" to check that none are off.")
+                append("This only covers what ShieldLark's protections saw. Ask \"protection gaps\" to check that none are off.")
             }, "incidents", false)
         }
         val ranked = stories.sortedWith(compareByDescending<StoryFact> { it.level }.thenByDescending { it.updatedAt })
         return FactsAnswer("Attack stories", buildString {
-            appendLine(if (ranked.size == 1) "Vigil sees 1 possible attack in progress." else "Vigil sees ${ranked.size} possible attacks in progress.")
+            appendLine(if (ranked.size == 1) "ShieldLark sees 1 possible attack in progress." else "ShieldLark sees ${ranked.size} possible attacks in progress.")
             for (s in ranked.take(3)) {
                 appendLine()
                 appendLine("${level(s.level)} · ${s.title.take(120)}")
@@ -63,9 +63,9 @@ object PhoneFactsText {
         val recorded = driftEvents(events, now, 7)
         val lines = baseline?.changes?.takeIf { it.isNotEmpty() } ?: recorded.map { "${time(it.ts)} · ${level(it.level)} · ${it.title.take(140)}" }
         return FactsAnswer("Change Watch", buildString {
-            if (baseline?.learning == true) appendLine("Vigil is still learning what is normal for this phone, so some changes are not compared yet.")
+            if (baseline?.learning == true) appendLine("ShieldLark is still learning what is normal for this phone, so some changes are not compared yet.")
             if (lines.isEmpty()) {
-                appendLine(if (baseline != null) "Vigil found no open change on this phone." else "Vigil has not recorded any change to this phone's apps or sensitive settings in the last 7 days.")
+                appendLine(if (baseline != null) "ShieldLark found no open change on this phone." else "ShieldLark has not recorded any change to this phone's apps or sensitive settings in the last 7 days.")
             } else {
                 appendLine(if (lines.size == 1) "1 change needs a look:" else "${lines.size} changes need a look:")
                 lines.take(8).forEach { appendLine("• $it") }
@@ -73,7 +73,7 @@ object PhoneFactsText {
                 appendLine("If a change was you, mark it \"This was me\". If not, remove the app or undo the setting, then check again.")
             }
             if (baseline != null && baseline.checkedAt > 0) appendLine("Last compared ${time(baseline.checkedAt)}.")
-            append("Vigil watches new apps with special access, accessibility services, device admin apps, default SMS and phone apps, VPN and private DNS, certificates and USB debugging.")
+            append("ShieldLark watches new apps with special access, accessibility services, device admin apps, default SMS and phone apps, VPN and private DNS, certificates and USB debugging.")
         }.trim(), "baseline", lines.isNotEmpty())
     }
 
@@ -88,14 +88,14 @@ object PhoneFactsText {
             e !in cases && e.level >= 2 && e.kind in MESSAGE_KINDS && MONEY_WORDS.containsMatchIn((e.title + " " + e.detail).lowercase())
         }.sortedByDescending { it.ts }
         if (cases.isEmpty() && messages.isEmpty()) {
-            return FactsAnswer("Trusted payees", "Vigil has not recorded anyone asking you for money in the last $days days.\n" +
-                "That covers the texts, chats and emails Vigil screens. It cannot see calls, or apps you have not let it screen.\n" +
+            return FactsAnswer("Trusted payees", "ShieldLark has not recorded anyone asking you for money in the last $days days.\n" +
+                "That covers the texts, chats and emails ShieldLark screens. It cannot see calls, or apps you have not let it screen.\n" +
                 "If someone is asking now, paste the message after \"Check payment:\" and call the person on the number you saved before sending anything.", "payment", false)
         }
         fun who(e: FactEvent) = e.source.ifBlank { "unknown sender" }.take(60)
         return FactsAnswer("Trusted payees", buildString {
             val senders = (cases + messages).map(::who).distinct()
-            appendLine("In the last $days days Vigil recorded ${cases.size + messages.size} request${if (cases.size + messages.size == 1) "" else "s"} for money from ${senders.size} sender${if (senders.size == 1) "" else "s"}.")
+            appendLine("In the last $days days ShieldLark recorded ${cases.size + messages.size} request${if (cases.size + messages.size == 1) "" else "s"} for money from ${senders.size} sender${if (senders.size == 1) "" else "s"}.")
             if (cases.isNotEmpty()) {
                 appendLine().appendLine("Payment warnings")
                 cases.take(5).forEach { appendLine("• ${time(it.ts)} · ${who(it)} · ${level(it.level)} · ${it.title.take(120)}") }
@@ -125,32 +125,37 @@ object PhoneFactsText {
         shown: String, level: Int, reasons: List<String>, inContacts: Boolean, blocked: Boolean,
         /** What threat intelligence says, already in plain words, or null when it has no entry. */
         intel: String?, events: List<FactEvent>, now: Long, time: (Long) -> String,
+        name: String? = null, source: String? = null, reported: Boolean = false,
+        callReport: app.vigil.security.screening.CallReport? = null,
     ): FactsAnswer {
         val digits = shown.filter(Char::isDigit)
         val history = events.filter { it.ts in (now - 90 * DAY)..now && it.level >= 2 && about(it, digits) }.sortedByDescending { it.ts }
-        val flagged = level >= 2 || blocked || intel != null || history.isNotEmpty()
+        val flagged = level >= 2 || blocked || intel != null || history.isNotEmpty() || reported
         return FactsAnswer("Number check", buildString {
+            val label = name ?: if (inContacts) "Saved contact" else callReport?.headline ?: "Unknown caller"
+            appendLine(if (name != null && source != null) "$label · $source" else label)
             appendLine(shown)
-            when {
-                blocked -> appendLine("This number is on your block list.")
-                level >= 3 -> appendLine("High risk: Vigil's number checks flag this number.")
-                level == 2 -> appendLine("Suspicious: Vigil's number checks found something to be careful about.")
-                flagged -> appendLine("Vigil has warnings on record for this number.")
-                else -> appendLine("Vigil has no warning for this number on this phone.")
+            if (!flagged) {
+                if (callReport != null) {
+                    if (name != null) appendLine(callReport.headline)
+                    append(callReport.detail)
+                } else append("No local warnings. Caller ID can be spoofed.")
+                return@buildString
             }
-            reasons.distinct().take(4).forEach { appendLine("• ${it.take(200)}") }
-            if (intel != null) appendLine("• Threat intelligence: ${intel.take(240)}")
-            if (inContacts) appendLine("• It is in your contacts. A saved number can still be faked or its owner's phone taken over.")
-            if (history.isNotEmpty()) {
-                appendLine("• Vigil flagged ${history.size} call${if (history.size == 1) "" else "s"} or message${if (history.size == 1) "" else "s"} from it in the last 90 days. Latest: ${time(history[0].ts)} · ${history[0].title.take(120)}")
-            }
-            appendLine()
-            append(if (flagged) "Do not call back, pay or share codes. If it claims to be a company or someone you know, reach them on a number you already had."
-                else "No warning is not proof that a number is safe: caller ID can be faked. If the caller asks for money, codes or remote access, hang up and call back on a number you already had.")
+            appendLine(when {
+                blocked -> "Blocked"
+                level >= 3 -> "High risk"
+                level == 2 || reported -> "Possible spam"
+                else -> "Previous warnings"
+            })
+            val firstReason = reasons.firstOrNull { it != "Saved contact" && it != "On your block list" }
+            if (callReport != null && firstReason?.startsWith(callReport.headline) == true) appendLine(callReport.detail)
+            else firstReason?.let { appendLine(it.take(120)) }
+            if (intel != null) appendLine(intel.take(120))
+            if (history.isNotEmpty()) appendLine("${history.size} flagged · ${time(history[0].ts)} · ${history[0].title.take(70)}")
+            append("Do not call back, pay or share codes.")
         }.trim(), "callerid", flagged)
     }
 
-    /** Used when the question did not include a number. */
-    fun numberNeeded(): FactsAnswer = FactsAnswer("Number check", "Add the number to your question: type \"Is this number safe:\" and then the number. " +
-        "I check it against this phone's own records; the number is not sent anywhere.", "callerid", false)
+    fun numberNeeded() = FactsAnswer("Number check", "Which number should I check?", "callerid", false)
 }

@@ -43,7 +43,7 @@ class WatchEngineTest {
         // The wait starts over, so the earlier blip does not count.
         assertNull(see(b.memory, t0 + 40_000, lost(SCREEN, Why.ACCESS)).notice)
     }
-    @Test fun `switched off in Vigil is a choice, and clears a notice`() {
+    @Test fun `switched off in ShieldLark is a choice, and clears a notice`() {
         val r = confirmed(working(TEXTS), t0, lost(TEXTS))
         val off = see(r.memory, t0 + day, Reading(TEXTS, State.CHOSEN_OFF))
         assertTrue(off.stops.isEmpty()); assertTrue(off.clearNotice); assertTrue(off.back.isEmpty())
@@ -119,7 +119,7 @@ class WatchEngineTest {
             FilterState(GuardStatus(if (run) GuardState.ACTIVE else GuardState.OFF), run, if (ours) VpnState.CONNECTED else VpnState.DISCONNECTED), other, if (err) GuardEnd.FAILED else GuardEnd.NONE)
         assertEquals(State.WORKING, n(sw = true, run = true, other = true).state)
         assertEquals("the person switched it off", State.CHOSEN_OFF, n().state)
-        assertEquals("switched off in Vigil, then another VPN used: no stop", State.CHOSEN_OFF, n(other = true).state)
+        assertEquals("switched off in ShieldLark, then another VPN used: no stop", State.CHOSEN_OFF, n(other = true).state)
         assertEquals(Why.OTHER_VPN, n(sw = true, other = true).why)
         assertEquals(Why.NOT_RUNNING, n(sw = true).why)
         assertEquals(Why.FAILED, n(err = true).why)

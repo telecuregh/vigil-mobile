@@ -1,5 +1,10 @@
 package app.vigil.security.vault
 
+import app.vigil.security.traffic.Outbound
+import app.vigil.security.traffic.observedStatus
+
+import app.vigil.security.traffic.openObservedConnection
+
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -33,7 +38,7 @@ class VaultSyncHttp(
         if (!base.startsWith("https://")) return VaultSyncReply(0)
         var connection: HttpURLConnection? = null
         try {
-            val c = URL("$base/api/vault-sync$path").openConnection() as HttpURLConnection
+            val c = URL("$base/api/vault-sync$path").openObservedConnection("Vault sync") as HttpURLConnection
             connection = c
             c.requestMethod = method
             c.connectTimeout = 15_000
@@ -50,7 +55,8 @@ class VaultSyncHttp(
                 c.setFixedLengthStreamingMode(body.size)
                 c.outputStream.use { it.write(body) }
             }
-            val status = c.responseCode
+            val status = if (body != null && path in setOf("/doc", "/attachment", "/group/rotate"))
+                c.observedStatus(Outbound.VAULT) else c.responseCode
             val stream: InputStream? = if (status < 400) c.inputStream else c.errorStream
             val bytes = stream?.use { read(it, maxReply) } ?: VaultSyncReply.NO_BYTES
             val revision = c.getHeaderField("X-Vault-Revision")?.trim()?.toLongOrNull() ?: -1L

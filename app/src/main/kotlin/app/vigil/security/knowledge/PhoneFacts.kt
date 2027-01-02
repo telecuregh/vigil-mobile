@@ -1,6 +1,9 @@
 package app.vigil.security.knowledge
 
 import android.content.Context
+import app.vigil.security.callerid.CallerId
+import app.vigil.security.callerid.CallerIdOverlay
+import app.vigil.security.callerid.RecentCallers
 import app.vigil.security.baseline.Baseline
 import app.vigil.security.baseline.FacetStatus
 import app.vigil.security.core.EventLog
@@ -75,13 +78,28 @@ object PhoneFacts {
         }
     }
 
+    fun caller(ctx: Context, current: Boolean): FactsAnswer {
+        fun unavailable(reason: String) = FactsAnswer("Caller ID", reason, "callerid", false)
+        if (ctx.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked)
+            return unavailable("Unlock your phone to see caller ID.")
+        if (current) {
+            val ringing = CallerIdOverlay.ringingNumber ?: return unavailable("No caller ID available right now.")
+            return number(ctx, ringing)
+        }
+        val calls = RecentCallers.read(ctx, limit = 1) ?: return unavailable("Allow call history to see the last caller.")
+        val last = calls.firstOrNull() ?: return unavailable("No recent calls found.")
+        return number(ctx, last.number ?: return unavailable("Hidden number"))
+    }
+
     fun number(ctx: Context, raw: String?): FactsAnswer {
         val number = raw?.takeIf { it.count(Char::isDigit) >= 7 } ?: return PhoneFactsText.numberNeeded()
-        val verdict = NumberIntel.assess(ctx, number)
+        val info = CallerId.known(ctx, number)
+        val verdict = NumberIntel.assessCall(ctx, number)
         val blocked = runCatching { NumberIntel.isBlocked(number) }.getOrDefault(false)
         return PhoneFactsText.number(verdict.number.ifBlank { number }, level(verdict.severity), verdict.reasons, verdict.inContacts, blocked,
             // No separate threat-intelligence line: NumberIntel.assess already asks the signed threat list about the number
             // and says what it found in its reasons, so a second line would repeat it.
-            intel = null, events = events(), now = System.currentTimeMillis(), time = ::time)
+            intel = null, events = events(), now = System.currentTimeMillis(), time = ::time,
+            name = info?.name, source = info?.sourceLabel(), callReport = verdict.callReport, reported = info?.let { it.isSpam || it.isSuspicious } == true)
     }
 }

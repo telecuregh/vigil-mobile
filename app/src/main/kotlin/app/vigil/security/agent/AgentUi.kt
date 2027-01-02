@@ -117,14 +117,14 @@ fun AgentSettings(onClose: () -> Unit) {
     AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClose) { Text("Done") } }, title = { Text("Assistant tasks") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (Edition.FULL) "Vigil can switch settings, open apps, use your browser and work through tasks step by step. Sending, deleting, installing and calls wait for your tap. Paying, signing in, signing and giving permission are left to you. It does not act in banking or password apps and never types passwords or codes."
-                    else "This edition of Vigil from Google Play cannot control the phone.")
+                Text(if (Edition.FULL) "ShieldLark can switch settings, open apps, use your browser and work through tasks step by step. Sending, deleting, installing and calls wait for your tap. Paying, signing in, signing and giving permission are left to you. It does not act in banking or password apps and never types passwords or codes."
+                    else "This edition of ShieldLark from Google Play cannot control the phone.")
                 Text("The AI on this phone is small. It handles short tasks and often fails at long ones.", style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth().toggleRow(advanced) { on -> if (on) asking = true else { Brain.set(ctx, false); advanced = false } },
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Advanced brain", fontWeight = FontWeight.SemiBold)
-                        Text("A strong AI through your Vigil server, for harder tasks and questions. Off unless you turn it on.", style = MaterialTheme.typography.bodySmall)
+                        Text("A strong AI through your ShieldLark server, for harder tasks and questions. Off unless you turn it on.", style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(checked = advanced, onCheckedChange = null)
                 }
@@ -170,7 +170,7 @@ fun AgentSettings(onClose: () -> Unit) {
             })
     }
     if (asking) AlertDialog(onDismissRequest = { asking = false }, title = { Text("Turn on Advanced brain?") },
-        text = { Text("Your requests, the things you asked me to remember, recent answers, and the words on the screen while a task runs or a page is read will go to your Vigil server and from there to the AI company set up on it. Email addresses, phone numbers and long numbers are removed first, and banking and password screens are never sent. Names, messages and other text on those screens are sent.") },
+        text = { Text("Your requests, the things you asked me to remember, recent answers, and the words on the screen while a task runs or a page is read will go to your ShieldLark server and from there to the AI company set up on it. Email addresses, phone numbers and long numbers are removed first, and banking and password screens are never sent. Names, messages and other text on those screens are sent.") },
         dismissButton = { TextButton({ asking = false }) { Text("Cancel") } },
         confirmButton = { Button({ Brain.set(ctx, true); advanced = true; asking = false }) { Text("Turn on") } })
 }

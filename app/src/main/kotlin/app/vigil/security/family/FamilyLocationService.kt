@@ -1,5 +1,8 @@
 package app.vigil.security.family
 
+import app.vigil.security.traffic.Outbound
+import app.vigil.security.traffic.observedStatus
+
 import app.vigil.security.i18n.tr
 import android.Manifest
 import android.app.Notification
@@ -116,7 +119,7 @@ class FamilyLocationService : Service() {
         val lastError: StateFlow<String?> get() = _lastError
 
         private fun computeIdleStatus(): String = when {
-            Prefs.orgToken.isBlank() -> "Local only. This device is not enrolled with a Vigil console, so nothing leaves the phone."
+            Prefs.orgToken.isBlank() -> "Local only. This device is not enrolled with a ShieldLark console, so nothing leaves the phone."
             else -> "Console sync ready. Locations are sent while sharing is on."
         }
 
@@ -135,11 +138,11 @@ class FamilyLocationService : Service() {
                 return false
             }
             if (!noticeCanShow(ctx)) {
-                _lastError.value = "Allow Vigil's notifications first, Family Location too. This phone has to show that it is sharing its location."
+                _lastError.value = "Allow ShieldLark's notifications first, Family Location too. This phone has to show that it is sharing its location."
                 return false
             }
             if (!app.vigil.security.core.ForegroundStart.locationAllowed(ctx)) {
-                _lastError.value = "Open Vigil to start sharing, or set Location to \"Allow all the time\"."
+                _lastError.value = "Open ShieldLark to start sharing, or set Location to \"Allow all the time\"."
                 return false
             }
             return try {
@@ -274,7 +277,7 @@ class FamilyLocationService : Service() {
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, tr("Family Location"), NotificationManager.IMPORTANCE_LOW).apply {
-                    description = tr("Shows while Vigil shares your location with family")
+                    description = tr("Shows while ShieldLark shares your location with family")
                     setShowBadge(false)
                 }
             )
@@ -289,7 +292,7 @@ class FamilyLocationService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notif)
-            .setContentTitle(tr("Vigil Family"))
+            .setContentTitle(tr("ShieldLark Family"))
             .setContentText(tr(text))
             .setOngoing(true)
             .setContentIntent(pi)
@@ -472,17 +475,17 @@ class FamilyLocationService : Service() {
         val visible = noticeCanShow(this)
         if (Prefs.familyLocationSharing) FamilySharing.hold(this, !visible)
         if (!FamilySharing.mayShare(visible, sos)) {
-            _syncStatus.value = "Paused: Vigil's notifications are off, so this phone could not show that it is sharing. Allow them to go on."
+            _syncStatus.value = "Paused: ShieldLark's notifications are off, so this phone could not show that it is sharing. Allow them to go on."
             return
         }
         if (!app.vigil.security.license.Licensing.has(app.vigil.security.license.Licensing.Feature.FAMILY_LOCATION)) {
-            _syncStatus.value = "Local only. Sharing your location with family is part of the Vigil Family plan, so nothing leaves the phone."
+            _syncStatus.value = "Local only. Sharing your location with family is part of the ShieldLark Family plan, so nothing leaves the phone."
             return
         }
         val token = Prefs.orgToken
         val baseUrl = runCatching { EnterpriseClient.baseUrl() }.getOrDefault("")
         if (token.isBlank() || baseUrl.isBlank()) {
-            _syncStatus.value = "Local only. This device is not enrolled with a Vigil console, so nothing leaves the phone."
+            _syncStatus.value = "Local only. This device is not enrolled with a ShieldLark console, so nothing leaves the phone."
             return
         }
         val now = System.currentTimeMillis()
@@ -496,21 +499,28 @@ class FamilyLocationService : Service() {
             put("lat", loc.latitude)
             put("lon", loc.longitude)
             put("accuracyM", loc.accuracy.toDouble())
+            put("observedAt", loc.timestamp)
+            put("familyAlertAcks", org.json.JSONArray(app.vigil.security.enterprise.SyncDelivery.receipts(this@FamilyLocationService, token)))
             put("reason", if (sos) "sos" else "family")
         }
         try {
             val conn = SecureHttp.openConnection("$baseUrl/api/device/location")
             try {
+                conn.instanceFollowRedirects = false
                 conn.requestMethod = "POST"
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.setRequestProperty("Authorization", "Bearer $token")
                 conn.doOutput = true
                 OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
-                val code = conn.responseCode
+                val code = conn.observedStatus(Outbound.LOCATION)
                 if (code in 200..299) {
                     val body = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
-                    _syncStatus.value = "Synced to your Vigil console at ${timeNow()}."
-                    handleServerReply(body)
+                    _syncStatus.value = "Synced to your ShieldLark console at ${timeNow()}."
+                    if (token == Prefs.orgToken) {
+                        app.vigil.security.enterprise.SyncDelivery.receive(this, token,
+                            kotlinx.serialization.json.Json.parseToJsonElement(body) as kotlinx.serialization.json.JsonObject)
+                        handleServerReply(body)
+                    }
                 } else {
                     _syncStatus.value = when (code) {
                         401, 403 -> "Console rejected this device (HTTP $code). Re-enroll in Organization settings."
@@ -528,6 +538,7 @@ class FamilyLocationService : Service() {
     /** The server's answer to POST /api/device/location: geofence crossings for THIS device and alerts about the family. */
     private fun handleServerReply(body: String) {
         val obj = runCatching { JSONObject(body) }.getOrNull() ?: return
+        if (!obj.optBoolean("locationAccepted", true)) _syncStatus.value = "This fix was out of date. The server kept its previous location."
         obj.optLong("liveUntil", 0L).takeIf { it > System.currentTimeMillis() }?.let { goLive(this, it) }
         obj.optJSONArray("geofenceTransitions")?.let { arr ->
             for (i in 0 until arr.length()) {

@@ -278,7 +278,7 @@ object CellGuard {
         val r = report(days)
         val df = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", java.util.Locale.US)
         return buildString {
-            appendLine("Vigil Cell Guard report (last $days days)")
+            appendLine("ShieldLark Cell Guard report (last $days days)")
             appendLine("Created ${df.format(java.util.Date())}")
             appendLine()
             appendLine("Networks: ${r.networks.joinToString().ifBlank { "none recorded" }}")

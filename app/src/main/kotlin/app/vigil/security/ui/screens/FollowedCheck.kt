@@ -70,9 +70,9 @@ fun openAndroidTrackerAlerts(ctx: Context) {
 fun trackerEvidence(d: BluetoothTracker.TrackedDevice): String {
     val f = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
     return buildString {
-        appendLine("Vigil tracker report")
+        appendLine("ShieldLark tracker report")
         appendLine("Device: ${BluetoothTracker.labelFor(d)}${BluetoothTracker.kindLine(d).takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""}")
-        d.identity?.let { appendLine("How Vigil knows: ${it.how}") }
+        d.identity?.let { appendLine("How ShieldLark knows: ${it.how}") }
         appendLine("Bluetooth address: ${d.mac}")
         appendLine("First seen: ${f.format(Date(d.firstSeenMs))}")
         appendLine("Last seen: ${f.format(Date(d.lastSeenMs))}")
@@ -84,7 +84,7 @@ fun trackerEvidence(d: BluetoothTracker.TrackedDevice): String {
             appendLine("${f.format(Date(it.timestampMs))}  https://maps.google.com/?q=${"%.5f".format(it.latitude)},${"%.5f".format(it.longitude)}")
         }
         appendLine()
-        appendLine("Recorded on this phone by Vigil. Times and places are when this phone detected the tag.")
+        appendLine("Recorded on this phone by ShieldLark. Times and places are when this phone detected the tag.")
     }
 }
 
@@ -110,7 +110,7 @@ fun FindTrackerDialog(mac: String, onClose: () -> Unit) {
     // Keep scanning while searching.
     LaunchedEffect(Unit) { if (!BluetoothTracker.monitoring.value) BluetoothTracker.startMonitoring(ctx) }
     val connectPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (!ok) soundMsg = "Vigil needs the Nearby devices permission to make the tag beep."
+        if (!ok) soundMsg = "ShieldLark needs the Nearby devices permission to make the tag beep."
     }
     fun needConnect() = Build.VERSION.SDK_INT >= 31 &&
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
@@ -124,7 +124,7 @@ fun FindTrackerDialog(mac: String, onClose: () -> Unit) {
                 if (d == null) { Text("This tracker isn't in range right now. Walk around your car, bag or coat slowly."); return@Column }
                 Text(BluetoothTracker.labelFor(d), fontWeight = FontWeight.Medium)
                 BluetoothTracker.kindLine(d).takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                d.identity?.let { Text("How Vigil knows: ${it.how}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
+                d.identity?.let { Text("How ShieldLark knows: ${it.how}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
                 val fresh = System.currentTimeMillis() - d.lastSeenMs < 15_000
                 // -100 dBm (far) .. -40 dBm (on top of it)
                 val heat = if (fresh) ((d.lastRssi + 100) / 60f).coerceIn(0f, 1f) else 0f
@@ -144,7 +144,7 @@ fun FindTrackerDialog(mac: String, onClose: () -> Unit) {
 
                 if (!BluetoothTracker.canTrack(d.type)) Text(
                     "This is not a tracker tag (${BluetoothTracker.labelFor(d)}), so there's nothing to make beep. " +
-                        "It's listed only because Vigil can hear it.",
+                        "It's listed only because ShieldLark can hear it.",
                     style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center
                 ) else Button(enabled = !playing, onClick = {
                     if (needConnect()) { connectPerm.launch(Manifest.permission.BLUETOOTH_CONNECT); return@Button }
@@ -165,7 +165,7 @@ fun FindTrackerDialog(mac: String, onClose: () -> Unit) {
 
                 HorizontalDivider()
                 Text("If you find it", fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
-                Text("1. Don't throw it away. It's evidence.\n2. Photograph it and where it was hidden.\n3. Remove the battery to stop the tracking (AirTag: press and twist the back).\n4. Give it and the report above to the police. An AirTag's owner can be identified by Apple with a court order.\n5. If you feel unsafe, call 911.",
+                Text("1. Don't throw it away. It's evidence.\n2. Photograph it and where it was hidden.\n3. Remove the battery to stop the tracking (AirTag: press and twist the back).\n4. Give it and the report above to the police. An AirTag's owner can be identified by Apple with a court order.\n5. If you feel unsafe, call your local emergency number.",
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
                 TextButton({ BluetoothTracker.dismissDevice(d.mac); onClose() }) { Text("This is mine, stop alerting") }
             }
@@ -179,17 +179,27 @@ fun FollowedCheckScreen() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val monitoring by BluetoothTracker.monitoring.collectAsState()
+    val hasLocation by BluetoothTracker.locationAvailable.collectAsState()
+    val trackerError by BluetoothTracker.lastError.collectAsState()
     val devices by BluetoothTracker.devices.collectAsState()
     val stalker by StalkerwareScanner.lastResult.collectAsState()
     val scanning by StalkerwareScanner.scanning.collectAsState()
     var findMac by remember { mutableStateOf<String?>(null) }
     var fixApp by remember { mutableStateOf<StalkerwareScanner.AppThreat?>(null) }
-    var bgApps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-    var btMsg by remember { mutableStateOf<String?>(null) }
+    var bgApps by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var loadingApps by remember { mutableStateOf(true) }
+    var checkedApps by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        if (!monitoring) (app.vigil.security.radar.TrackerWatchService.start(ctx) || BluetoothTracker.startMonitoring(ctx)).also { if (!it) btMsg = "Tracker detection needs Bluetooth, Location and Nearby devices permission. Open Threat Radar to allow them." }
-        launch(Dispatchers.IO) { runCatching { StalkerwareScanner.runFullScan(ctx) } }
+        // A failed check must not opt the phone into background monitoring or
+        // create a "Tracker Watch has stopped" alert on the Home screen.
+        if (!monitoring && BluetoothTracker.startMonitoring(ctx)) {
+            app.vigil.security.radar.TrackerWatchService.start(ctx)
+        }
+        launch {
+            checkedApps = runCatching { StalkerwareScanner.runFullScan(ctx).totalAppsScanned > 0 }.getOrDefault(false)
+            loadingApps = false
+        }
         bgApps = withContext(Dispatchers.IO) { backgroundLocationApps(ctx) }
     }
     findMac?.let { FindTrackerDialog(it) { findMac = null } }
@@ -198,28 +208,36 @@ fun FollowedCheckScreen() {
     val following = devices.filter { !it.dismissed && it.alertLevel >= BluetoothTracker.AlertLevel.WARNING }
     val nearbyTags = devices.filter { !it.dismissed && it.inRange && BluetoothTracker.isTag(it.type) && it !in following }
     val spy = stalker?.threats.orEmpty()
-    val verdict = when {
-        following.isNotEmpty() || spy.any { it.threatLevel >= StalkerwareScanner.ThreatLevel.STALKERWARE } -> 2
-        spy.isNotEmpty() || nearbyTags.isNotEmpty() -> 1
-        else -> 0
+    val watching = monitoring && trackerError == null
+    val verdict = trackerSummary(
+        alert = following.isNotEmpty() || spy.any { it.threatLevel >= StalkerwareScanner.ThreatLevel.STALKERWARE },
+        review = spy.isNotEmpty() || nearbyTags.isNotEmpty(), monitoring = watching, hasLocation = hasLocation,
+        checking = scanning || loadingApps, appsChecked = checkedApps, locationAppsChecked = bgApps != null
+    )
+    val tint = when (verdict) {
+        TrackerSummary.ALERT -> RED
+        TrackerSummary.WATCHING -> GREEN
+        TrackerSummary.CHECKING -> MaterialTheme.colorScheme.primary
+        else -> AMBER
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Am I being followed?", modifier = Modifier.asHeading(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Surface(color = listOf(GREEN, AMBER, RED)[verdict].copy(alpha = 0.12f), shape = MaterialTheme.shapes.medium) {
+        Surface(color = tint.copy(alpha = 0.12f), shape = MaterialTheme.shapes.medium) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(when (verdict) { 2 -> "⚠ Signs you are being tracked"; 1 -> "Some things to check"; else -> if (scanning) "Checking…" else "✓ No electronic tracking found" },
-                    fontWeight = FontWeight.Bold, fontSize = 18.sp, color = listOf(GREEN, AMBER, RED)[verdict])
-                Text("Vigil checks for hidden tracker tags, spy apps and apps that can see where you are. It can't see a person following you without a device.",
+                Text(verdict.title, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = tint)
+                Text("ShieldLark checks for hidden tracker tags, spy apps and apps that can see where you are. It can't see a person following you without a device.",
                     style = MaterialTheme.typography.bodySmall)
             }
         }
 
         SectionCard("Hidden tracker tags (AirTag, Tile, SmartTag…)") {
-            btMsg?.let { Text(it, modifier = Modifier.announced(), style = MaterialTheme.typography.bodySmall, color = RED) }
-            Text(if (monitoring) "Watching for tags that move with you. A tag needs to be seen at several places before Vigil calls it a follower, so keep this on as you go about your day."
-                else "Tracker detection is off.", style = MaterialTheme.typography.bodySmall)
-            if (!monitoring) Button({ EventNav.request.value = "threat_radar" }) { Text("Turn on in Threat Radar") }
+            Text(when {
+                !watching -> trackerError ?: "Tracker detection is off."
+                !hasLocation -> "Waiting for location to check whether tags move with you."
+                else -> "Watching for tags that move with you. A tag needs to be seen at several places before ShieldLark calls it a follower, so keep this on as you go about your day."
+            }, modifier = Modifier.announced(), style = MaterialTheme.typography.bodySmall)
+            if (!watching) Button({ EventNav.request.value = "threat_radar" }) { Text("Turn on in Threat Radar") }
             following.forEach { d ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -232,19 +250,19 @@ fun FollowedCheckScreen() {
             nearbyTags.forEach { d ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val away = d.estimatedDistanceM.let { m -> if (m.isNaN()) "" else ", about ${app.vigil.security.core.Units.short(m)} away" }
-                    Text("${BluetoothTracker.trackerTypeLabel(d.type)} nearby$away (not following you so far)", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Text("${BluetoothTracker.trackerTypeLabel(d.type)} nearby$away", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                     TextButton({ findMac = d.mac }) { Text("Find") }
                 }
             }
-            if (following.isEmpty() && nearbyTags.isEmpty() && monitoring) Text("✓ No tracker is following you.", color = GREEN)
             if (monitoring) OutlinedButton({ TrackerMapFocus.mac.value = null; EventNav.request.value = "tracker_map" }) { Text("🗺 Live map of what's around you") }
             TextButton({ openAndroidTrackerAlerts(ctx) }) { Text("Android's own tracker alerts") }
         }
 
         SectionCard("Spy apps on this phone") {
             when {
-                scanning -> Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Scanning apps…") }
-                spy.isEmpty() -> Text("✓ No spy apps found.", color = GREEN)
+                scanning || loadingApps -> Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Scanning apps…") }
+                !checkedApps && spy.isEmpty() -> Text("App check incomplete", color = AMBER)
+                spy.isEmpty() -> Text("No spy apps found in the apps checked.", color = GREEN)
                 else -> spy.forEach { t ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -258,11 +276,13 @@ fun FollowedCheckScreen() {
         }
 
         SectionCard("Who can see your location") {
-            if (app.vigil.security.edition.Edition.FULL && Prefs.familyLocationSharing) Text("• Your Vigil family can see you (you turned this on). Change it in Family location.", style = MaterialTheme.typography.bodySmall)
-            if (bgApps.isEmpty()) Text("✓ No other apps can see your location all the time.", color = GREEN)
+            if (app.vigil.security.edition.Edition.FULL && Prefs.familyLocationSharing) Text("• Your ShieldLark family can see you (you turned this on). Change it in Family location.", style = MaterialTheme.typography.bodySmall)
+            val visibleApps = bgApps
+            if (visibleApps == null) Text("Background location access unavailable", color = AMBER)
+            else if (visibleApps.isEmpty()) Text("No background location access found in the apps checked.")
             else {
                 Text("These apps can see your location even when you're not using them:", style = MaterialTheme.typography.bodySmall)
-                bgApps.forEach { (pkg, label) ->
+                visibleApps.forEach { (pkg, label) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(label, Modifier.weight(1f))
                         TextButton({ go(ctx, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))) }) { Text("Turn off") }
@@ -276,15 +296,18 @@ fun FollowedCheckScreen() {
         val trend = remember { SignalTrend() }
         LiveAiCard(LiveKind.TRACKERS, scene = {
             val apps = StalkerwareScanner.lastResult.value?.threats
-            LiveFacts.trackers(BluetoothTracker.monitoring.value, BluetoothTracker.devices.value, BluetoothTracker.locationAvailable.value, System.currentTimeMillis(), trend,
-                spyApps = apps?.size, spyRisk = !apps.isNullOrEmpty(), locationApps = bgApps.size)
+            LiveFacts.trackers(watching, BluetoothTracker.devices.value, BluetoothTracker.locationAvailable.value, System.currentTimeMillis(), trend,
+                spyApps = apps?.size?.takeIf { checkedApps || it > 0 }, spyRisk = !apps.isNullOrEmpty(), locationApps = bgApps?.size)
         })
 
         SectionCard("If a person is following you") {
             Text("• Go somewhere public and busy, like a store or a gas station.\n• Don't go home. Drive to a police station.\n• Change direction a few times; someone who stays behind you is following.\n• Note the car, plate and what they look like.",
                 style = MaterialTheme.typography.bodySmall)
+            Text("If you are in danger, call your local emergency number.", style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Button({ go(ctx, Intent(Intent.ACTION_DIAL, Uri.parse("tel:911"))) }, colors = ButtonDefaults.buttonColors(containerColor = RED)) { Text("Call 911") }
+                Button({ runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL)) }.onFailure {
+                    android.widget.Toast.makeText(ctx, tr("If you are in danger, call your local emergency number."), android.widget.Toast.LENGTH_LONG).show()
+                } }, colors = ButtonDefaults.buttonColors(containerColor = RED)) { Text("Open the dialer") }
                 OutlinedButton({ EventNav.request.value = "sos" }) { Text("SOS to family") }
             }
         }
@@ -292,8 +315,8 @@ fun FollowedCheckScreen() {
 }
 
 /** Apps (not Vigil) that hold "allow all the time" location. */
-private fun backgroundLocationApps(ctx: Context): List<Pair<String, String>> {
-    if (Build.VERSION.SDK_INT < 29) return emptyList()
+private fun backgroundLocationApps(ctx: Context): List<Pair<String, String>>? {
+    if (Build.VERSION.SDK_INT < 29) return null
     val pm = ctx.packageManager
     return runCatching {
         @Suppress("DEPRECATION")
@@ -306,5 +329,5 @@ private fun backgroundLocationApps(ctx: Context): List<Pair<String, String>> {
             req.indices.any { req[it] == Manifest.permission.ACCESS_BACKGROUND_LOCATION && (fl[it] and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0 }
         }.map { it.packageName to (runCatching { pm.getApplicationLabel(pm.getApplicationInfo(it.packageName, 0)).toString() }.getOrDefault(it.packageName)) }
             .sortedBy { it.second.lowercase() }
-    }.getOrDefault(emptyList())
+    }.getOrNull()
 }

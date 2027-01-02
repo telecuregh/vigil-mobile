@@ -71,7 +71,7 @@ internal object VaultClipboard {
         runCatching { WorkManager.getInstance(ctx).enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<VaultClipWorker>().setInitialDelay(ClipRules.CLEAR_MS + 2_000, TimeUnit.MILLISECONDS).build()) }
             .onFailure { CrashReporter.recordCaught("VaultClipboard.schedule", it) }
-        Toast.makeText(ctx, tr("$label copied. Vigil empties the clipboard in about 45 seconds."), Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, tr("$label copied. ShieldLark empties the clipboard in about 45 seconds."), Toast.LENGTH_SHORT).show()
     }
 
     private fun look(cm: ClipboardManager, mark: String): ClipHolds {

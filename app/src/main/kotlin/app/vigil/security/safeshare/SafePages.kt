@@ -40,13 +40,13 @@ internal object SafePages {
         val read = try {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)) { d, info, _ ->
                 val w = info.size.width; val h = info.size.height
-                if (w.toLong() * h > MOST_PIXELS) throw CannotUse("This picture is too large for Vigil. Crop it or make it smaller first.")
+                if (w.toLong() * h > MOST_PIXELS) throw CannotUse("This picture is too large for ShieldLark. Crop it or make it smaller first.")
                 d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 d.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
                 val s = min(sqrt(pixels.toDouble() / (w.toDouble() * h)), 16_000.0 / max(w, h))
                 if (s < 1) d.setTargetSize(max(1, (w * s).toInt()), max(1, (h * s).toInt()))
             }
-        } catch (e: CannotUse) { throw e } catch (_: Exception) { throw CannotUse("Vigil could not open this picture. It may be damaged, or not a picture.") }
+        } catch (e: CannotUse) { throw e } catch (_: Exception) { throw CannotUse("ShieldLark could not open this picture. It may be damaged, or not a picture.") }
         try {
             val flat = Bitmap.createBitmap(read.width, read.height, Bitmap.Config.ARGB_8888, false)
             Canvas(flat).apply { drawColor(Color.WHITE); drawBitmap(read, 0f, 0f, null) }
@@ -59,7 +59,7 @@ internal object SafePages {
         init {
             val fd = ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
             r = try { PdfRenderer(fd) } catch (e: Throwable) { runCatching { fd.close() }
-                throw CannotUse(if (e is SecurityException) "This PDF is locked with a password. Save a copy without the password and choose that one." else "This PDF is damaged or protected with a password, so Vigil can't open it.") }
+                throw CannotUse(if (e is SecurityException) "This PDF is locked with a password. Save a copy without the password and choose that one." else "This PDF is damaged or protected with a password, so ShieldLark can't open it.") }
         }
         val pages get() = r.pageCount
         class Page(val bitmap: Bitmap, val pw: Float, val ph: Float)

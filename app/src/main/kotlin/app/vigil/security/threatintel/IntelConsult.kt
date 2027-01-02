@@ -31,7 +31,7 @@ object IntelConsult {
     fun link(f: IntelFinding, score: Float, userTrusted: Boolean, exactLink: Boolean): LinkEffect {
         val subject = if (exactLink) "This exact link" else "This site"
         val text = "$subject is ${f.listedBy()}${qualifier(f.band)}${described(f)}"
-        if (userTrusted) return LinkEffect(score, "$text. You marked this site as trusted, so Vigil did not change its verdict", false)
+        if (userTrusted) return LinkEffect(score, "$text. You marked this site as trusted, so ShieldLark did not change its verdict", false)
         return when (f.band) {
             IntelBand.PROOF -> LinkEffect(maxOf(score, if (f.score >= 90) 0.92f else 0.8f), text, true)
             IntelBand.SUPPORT -> LinkEffect(if (score >= 0.5f) maxOf(score, minOf(score + 0.2f, 0.89f)) else 0.5f, text, false)
@@ -97,6 +97,6 @@ object IntelConsult {
         }
         band == IntelBand.SUPPORT -> "More than one sign points to a threat, but it is not proven. Treat it with care."
         band == IntelBand.HINT -> "One weak report only. It is a hint, not proof. Be a little more careful than usual."
-        else -> "Nothing Vigil has lists this. That is not proof it is safe; Vigil's other checks still apply."
+        else -> "Nothing ShieldLark has lists this. That is not proof it is safe; ShieldLark's other checks still apply."
     }
 }

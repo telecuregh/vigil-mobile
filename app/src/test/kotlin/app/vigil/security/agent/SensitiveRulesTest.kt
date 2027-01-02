@@ -42,7 +42,7 @@ class SensitiveRulesTest {
             assertEquals(t, Why.SECURITY_PAGE, why(screen("com.android.settings", "Settings", title = t)))
         assertEquals(Why.SECURITY_PAGE, why(screen("com.android.vending", "Play Store", text("Play Protect"))))
         assertEquals(Why.SECURITY_PAGE, why(screen("com.android.settings", "Settings", text("Allow X to have full control of your device?"))))
-        assertEquals(Why.SECURITY_PAGE, why(screen("com.android.settings", "Settings", text("App info"), text("Vigil"))))
+        assertEquals(Why.SECURITY_PAGE, why(screen("com.android.settings", "Settings", text("App info"), text("ShieldLark"))))
         // The front page of Settings merely lists these as rows.
         assertNull(why(screen("com.android.settings", "Settings", text("Settings"), UiNode(0, clickable = true), text("Accessibility", parent = 1))))
         assertNull(why(screen("com.android.settings", "Settings", title = "Display")))

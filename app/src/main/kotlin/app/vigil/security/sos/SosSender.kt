@@ -119,7 +119,7 @@ object SosSender {
     fun stop(ctx: Context, id: Long) { val app = ctx.applicationContext; scope.launch { change(app, id) { SosRules.stop(it, System.currentTimeMillis()) } } }
 
     /** The watch gets the news later, if a text leaves (or none will) after it was told "not yet". */
-    fun oweWatch(ctx: Context, id: Long, node: String) { val app = ctx.applicationContext; scope.launch { change(app, id) { it.copy(watch = node, owesWatch = true) } } }
+    fun oweWatch(ctx: Context, id: Long, node: String, request: String = "") { val app = ctx.applicationContext; scope.launch { change(app, id) { it.copy(watch = node, owesWatch = true, watchRequest = request) } } }
 
     /** After Vigil was closed, or the phone restarted. Texts that still wait go on. */
     fun resume(ctx: Context) {
@@ -347,7 +347,7 @@ object SosSender {
     private fun tell(ctx: Context, old: SosBook, next: SosBook) {
         for (a in next.alerts) {
             val r = SosRules.result(a)
-            if (a.owesWatch && (r.sent > 0 || r.over)) scope.launch { if (paid(ctx, a.id)) WatchBridge.reply(ctx, a.watch, WatchBridge.PATH_SOS_STATUS, r.sent > 0, SosWords.status(r), SosWords.wire(r)) }
+            if (a.owesWatch && (r.sent > 0 || r.over)) scope.launch { if (paid(ctx, a.id)) WatchBridge.reply(ctx, a.watch, WatchBridge.PATH_SOS_STATUS, r.sent > 0, SosWords.status(r), SosWords.wire(r), a.watchRequest) }
             if (r.answered && old.alerts.none { it == a }) log(a, r)
         }
         notice(ctx)

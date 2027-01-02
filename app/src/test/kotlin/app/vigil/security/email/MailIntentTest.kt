@@ -21,6 +21,21 @@ class MailIntentTest {
         "Your password was changed successfully.",
         "Your payment is confirmed. Thank you for your order."
     )
+    @Test fun aFailedSenderCheckDoesNotMakeOrdinaryTextAConfirmedScam() {
+        val proposed = ScamJudge.Decision(ScamJudge.Outcome.ALERT, "AI")
+        for (quote in listOf("Reply all", "immediately", "write a review")) {
+            val report = EmailScanner.scanRaw(null, "", "", quote,
+                extraFindings = listOf("DMARC failed"), senderCheck = SenderCheck.FORGED)
+            val verdict = ScamJudge.Verdict("scam", "", "", quote, "")
+            assertEquals(Severity.MEDIUM, report.severity)
+            assertTrue(report.summary.startsWith("Sender verification failed"))
+            assertNull(EmailAlertPolicy.nextRisk(report))
+            val decision = SenderProof.weigh(report, verdict, proposed)
+            assertEquals(ScamJudge.Outcome.CHECK, decision.outcome)
+            assertFalse(decision.evidence.contains("scam"))
+        }
+    }
+
     @Test fun noticesAreNotDemands() {
         val bad = notices.mapNotNull { text ->
             val r = read(text)

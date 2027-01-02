@@ -7,6 +7,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhoneNumbersTest {
+    @Test fun blockUsesOriginalNumberAndSkipsOptionalChecks() {
+        listOf("DEAL24", "Bank 1234567", "72727", "555+12345", "911").forEach {
+            assertEquals(false, PhoneNumbers.canBlock(it))
+        }
+        assertTrue(PhoneNumbers.canBlock("+1 (212) 555-0147"))
+        assertEquals(LocalCall.Blocked, localCall(true) { error("Should not query contacts") })
+    }
+
     private val none: (String) -> Boolean = { false }
 
     @Test fun `a national number is completed with the phone's country, not as a US one`() {

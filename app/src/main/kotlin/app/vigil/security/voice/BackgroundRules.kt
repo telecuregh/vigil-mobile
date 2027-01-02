@@ -10,9 +10,9 @@ object WakePhrase {
     private val CALLS = setOf("hey", "hay", "hei", "ey", "oye", "hi", "hello", "ok", "okay", "hola", "a", "he", "they", "hate")
     /** Calls that are ordinary words too, so the name after them has to be heard exactly. */
     private val WEAK = setOf("a", "he", "they", "hate")
-    private val NAMES = setOf("vigil", "vigils", "vigile", "vigel", "vigal", "vijil", "vigial", "virgil", "vergil", "visual", "vigo", "bigil", "bijil", "vegil", "vidgel",
+    private val NAMES = setOf("shieldlark", "vigil", "vigils", "vigile", "vigel", "vigal", "vijil", "vigial", "virgil", "vergil", "visual", "vigo", "bigil", "bijil", "vegil", "vidgel",
         "village", "vijay", "vigilant", "vigilante", "virgin", "vidal", "vitual", "virtual", "fidgel", "fijil", "figil", "widgel", "wigil", "vijal", "vegel", "vigilia")
-    private val EXACT = setOf("vigil", "vigils", "vijil", "vigel", "vigal", "virgil", "bigil")
+    private val EXACT = setOf("shieldlark", "vigil", "vigils", "vijil", "vigel", "vigal", "virgil", "bigil")
     /** The name heard as two words. */
     private val SPLIT = setOf("vi gil", "vi jil", "vee jil", "vee jill", "vig il", "v gil", "vi jill", "v jill", "the jill", "be jill", "vi gill", "vid jill", "vigi l")
     private val JOINED = setOf("heyvigil", "hayvigil", "heyvirgil", "heyvisual")
@@ -87,7 +87,8 @@ object WakePhrase {
     // Measured split transcriptions of an isolated greeting. Only accept after
     // the speaker pauses, never as a prefix of conversation or a command.
     private fun splitGreeting(words: List<String>) = words.size == 3 && words[0] == "hey" &&
-        ((words[1] == "real" && words[2] == "yell") || (words[1] == "every" && words[2] == "jail"))
+        ((words[1] == "real" && words[2] == "yell") ||
+            (words[1] == "every" && (words[2] == "jail" || words[2] == "yale")))
 
     fun partialCall(text:String,taught:Set<String>):Boolean {
         val words=spokenWords(text)
@@ -139,6 +140,12 @@ object WakePhrase {
         if (words.isEmpty() || words.size != found.size || ordinary(words) || noun(words, 0)) return null
         fun rest(used: Int) = Match(heard.substring(found[used - 1].range.last + 1).trimStart(' ', ',', '.', '!', '?', ':', ';', '-').trim())
         if (splitGreeting(words)) return Match("")
+        // Accept only deliberate calls to the new name. Keep trained legacy phrases intact.
+        if (words[0] == "heyshieldlark") return rest(1)
+        if (words[0] in CALLS && words[0] !in WEAK) {
+            if (words.getOrNull(1) == "shieldlark") return rest(2)
+            if (words.getOrNull(1) == "shield" && words.getOrNull(2) == "lark") return rest(3)
+        }
         if (words[0] in JOINED) return rest(1)
         if (words.size >= 3 && words[0] == "hey" && words[1] == "videl" && words[2] in ASKS) return rest(2)
         if (words.size > 1 && words[0] in CALLS && (words[1] in EXACT || words[0] !in WEAK && (words[1] in NAMES || near(words[1])))) return rest(2)
@@ -169,7 +176,7 @@ object WakePhrase {
             }
             if (words[at] in JOINED) return rest(at + 1)
             // The bare name, clearly heard, at the very start.
-            if (at == 0 && words[0] in setOf("vigil", "vijil") && words.size in 2..BEFORE + 3 && words[1] !in CALLS) return rest(1)
+            if (at == 0 && words[0] in setOf("shieldlark", "vigil", "vijil") && words.size in 2..BEFORE + 3 && words[1] !in CALLS) return rest(1)
             if (words[at] !in CALLS || at + 1 >= words.size || noun(words, at)) continue
             val name = words[at + 1]
             val weak = words[at] in WEAK
@@ -190,9 +197,9 @@ object LockedGate {
 
     private val TIME = Regex("(?:what(?: is|s)? (?:the )?time(?: is it)?(?: now)?|what time is it(?: now)?|que hora es|dime la hora)")
     private val DATE = Regex("(?:what(?: is|s)? (?:the )?(?:date|day)(?: is it)?(?: today)?|what (?:date|day) is (?:it|today)|what(?: is|s) todays date|que (?:dia|fecha) es(?: hoy)?)")
-    private val HELLO = Regex("(?:hi|hello|hey|good morning|good afternoon|good evening|how are you|hola|buenos dias|buenas tardes|buenas noches|como estas)(?: vigil)?")
-    private val THANKS = Regex("(?:thanks|thank you|gracias|muchas gracias)(?: vigil)?")
-    private val MADE = Regex("(?:who (?:made|created|built) (?:you|vigil)|quien te (?:creo|hizo))")
+    private val HELLO = Regex("(?:hi|hello|hey|good morning|good afternoon|good evening|how are you|hola|buenos dias|buenas tardes|buenas noches|como estas)(?: (?:shield ?lark|vigil))?")
+    private val THANKS = Regex("(?:thanks|thank you|gracias|muchas gracias)(?: (?:shield ?lark|vigil))?")
+    private val MADE = Regex("(?:who (?:made|created|built) (?:you|shield ?lark|vigil)|quien te (?:creo|hizo))")
     private val CAN = Regex("(?:what can you do|que puedes hacer)")
 
     /** Words that point at the person's own things. */

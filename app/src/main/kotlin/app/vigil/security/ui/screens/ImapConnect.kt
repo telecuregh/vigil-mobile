@@ -12,6 +12,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.vigil.security.email.ImapMail
+import app.vigil.security.email.MailHealth
+import app.vigil.security.i18n.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -28,6 +30,7 @@ fun ImapConnectCard(offer: String = "", onChanged: () -> Unit) {
     var host by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var removeError by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf(false) }
     // Google would not let this account in the other way: the form opens with its address filled in.
     LaunchedEffect(offer) { if (offer.isNotBlank()) { email = offer; open = true } }
@@ -38,11 +41,25 @@ fun ImapConnectCard(offer: String = "", onChanged: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(raw(a.email), style = MaterialTheme.typography.bodyMedium)
-                    if (app.vigil.security.email.MailSignIn.isLapsed(ctx, a.email)) Text(SIGN_IN_ENDED, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    MailboxCoverage("imap", a.email)
                 }
-                TextButton({ ImapMail.remove(ctx, a.email); scope.launch(Dispatchers.IO) { app.vigil.security.email.memory.MailStore.get(ctx).forget(a.email) }; accounts = ImapMail.accounts(ctx); onChanged() }) { Text("Disconnect") }
+                TextButton({
+                    scope.launch {
+                        val removed = withContext(Dispatchers.IO) {
+                            ImapMail.remove(ctx, a.email).also {
+                                if (it) app.vigil.security.email.memory.MailSync.forget(ctx, a.email)
+                            }
+                        }
+                        removeError = !removed
+                        if (removed) {
+                            accounts = ImapMail.accounts(ctx)
+                            onChanged()
+                        }
+                    }
+                }) { Text("Disconnect") }
             }
         }
+        if (removeError) Text("Could not disconnect this mailbox. Please try again.", color = MaterialTheme.colorScheme.error)
         if (!open) {
             OutlinedButton({ open = true }, Modifier.fillMaxWidth()) { Text(if (accounts.isEmpty()) "Connect with an app password" else "Add another mailbox") }
         } else {
@@ -73,4 +90,41 @@ fun ImapConnectCard(offer: String = "", onChanged: () -> Unit) {
             Text("Read-only. Mail is scanned on your phone and never uploaded. The password is stored encrypted on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+
+@Composable
+internal fun MailboxCoverage(provider: String, email: String) {
+    val ctx = LocalContext.current
+    val changes by MailHealth.changes.collectAsState()
+    val key = app.vigil.security.email.EmailFetcher.cursorKey(provider, email)
+    val state = remember(key, changes) { MailHealth.read(ctx, key) }
+    val lapsed = remember(key, changes) { app.vigil.security.email.MailSignIn.isLapsed(ctx, email) }
+    val now by produceState(System.currentTimeMillis(), changes) {
+        while (true) {
+            value = System.currentTimeMillis()
+            kotlinx.coroutines.delay(60_000)
+        }
+    }
+    val date = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT) }
+    fun whenAt(at: Long) = date.format(java.util.Date(at))
+    val style = MaterialTheme.typography.bodySmall
+    val error = MaterialTheme.colorScheme.error
+    val warning = when {
+        lapsed -> SIGN_IN_ENDED
+        state.running && now - state.attempted > 10 * 60_000L -> "The last mail check did not finish."
+        state.running -> "Checking new mail…"
+        state.failed -> "Mail check incomplete. ShieldLark will retry."
+        state.pending > 0 -> "More mail remains to be checked."
+        state.completed == 0L -> "No completed mail check yet."
+        now - state.completed > 60 * 60_000L -> "No completed mail check in the past hour."
+        else -> null
+    }
+    if (warning != null) Text(warning, style = style,
+        color = if (lapsed || state.failed || state.running && now - state.attempted > 10 * 60_000L ||
+            state.completed > 0 && now - state.completed > 60 * 60_000L) error else MaterialTheme.colorScheme.onSurfaceVariant)
+    if (state.attempted != 0L) Text(tr("Last attempt") + " · " + whenAt(state.attempted), style = style)
+    if (state.completed != 0L) Text(tr("Last completed check") + " · " + whenAt(state.completed), style = style)
+    if (state.pending > 0) Text(tr("Known pending messages") + " · " + state.pending, style = style)
+    if (state.gapAt > 0) Text(tr("Some mail was missed") + " · " + whenAt(state.gapAt), style = style, color = error)
 }

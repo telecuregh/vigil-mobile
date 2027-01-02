@@ -60,7 +60,7 @@ internal object SensorExcerpt {
             SensorExcerpt.select("Selected observation · "+java.util.Date()+"\n"+text)
             EventNav.request.value="assistant"
         }else EventNav.request.value="license"
-    }){Text("Ask Vigil about this reading")}
+    }){Text("Ask ShieldLark about this reading")}
 }
 
 @Composable fun VisionScreen(){
@@ -332,7 +332,7 @@ private data class MagneticPoint(val x:Float,val y:Float,val z:Float,val magnitu
     if(streaming) Button({stop()}){Text("Stop thermal stream")}
     else {
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)){
-            Button({refresh();status="Found ${devices.size} USB serial candidates. Only select your Vigil bridge."}){Text("Find USB")}
+            Button({refresh();status="Found ${devices.size} USB serial candidates. Only select your ShieldLark bridge."}){Text("Find USB")}
             OutlinedButton({pick.launch(arrayOf("text/*","application/csv","application/octet-stream"))}){Text("Import CSV")}
         }
         devices.forEach{device->
@@ -361,7 +361,7 @@ private data class MagneticPoint(val x:Float,val y:Float,val z:Float,val magnitu
             }){Text("Connect bridge · %04x:%04x · #%d".format(device.vendorId,device.productId,device.deviceId))}
         }
     }
-    Text("Requires the Vigil MLX90640 bridge for live heat imaging. A USB serial port alone does not establish compatibility. CSV accepts a 32 × 24 Celsius grid. Reflections and material properties affect readings. Do not use for medical or safety decisions.",style=MaterialTheme.typography.bodySmall)
+    Text("Requires the ShieldLark MLX90640 bridge for live heat imaging. A USB serial port alone does not establish compatibility. CSV accepts a 32 × 24 Celsius grid. Reflections and material properties affect readings. Do not use for medical or safety decisions.",style=MaterialTheme.typography.bodySmall)
 }
 
 @Composable private fun ImportedViewer() {

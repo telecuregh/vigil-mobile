@@ -326,11 +326,25 @@ internal object ScamWorld {
     private val WALLETS = listOf(
         "mobile money", "mobile wallet", "wallet", "momo", "m-pesa", "mpesa", "m pesa", "airtel money",
         "orange money", "telecel cash", "vodafone cash", "at money", "tigo pesa", "mixx by yas", "wave",
+        "gcash", "maya wallet", "upi", "pix", "bizum", "mercado pago", "yape", "nequi", "billetera",
+        "carteira digital", "यूपीआई", "bkash", "easypaisa", "jazzcash", "paytm", "phonepe", "zalopay",
         "moov money", "free money", "ecocash", "emola", "m-kesh", "mkesh", "telebirr",
         "cbe birr", "zaad", "evc plus", "edahab", "opay", "palmpay", "fawry",
         "المحفظة", "محفظتك", "فودافون كاش", "اورنج كاش", "أورنج كاش")
+    // A collect request is itself a payment instruction. The sender, country and
+    // currency need not be known to check which direction the money would move.
+    private val APPROVAL_CONTEXT = WALLETS + listOf(
+        "collect request", "request to pay", "request-to-pay")
     private val WALLET_APPROVE = listOf(
         "approve the prompt", "accept the prompt", "approve this request", "approve the payment", "approve the debit",
+        "approve the collect request", "approve this collect request", "accept the collect request", "accept this collect request",
+        "approve the upi collect request", "accept the upi collect request", "enter your upi pin", "approve this payment request",
+        "approve the request to pay", "accept the request to pay", "accept the payment request", "approve the withdrawal",
+        "approve this debit", "authorise the debit", "authorize the debit", "approve the cash out", "approve the cash-out",
+        "validez la demande de paiement", "confirmez le paiement", "acceptez la demande de paiement",
+        "aprueba la solicitud", "apruebe la solicitud", "acepta la solicitud de pago", "acepte la solicitud de pago",
+        "autoriza el pago", "autorice el pago", "confirme o pagamento", "aprove a cobrança", "aceite a cobrança",
+        "रिक्वेस्ट स्वीकार करें", "यूपीआई पिन डालें", "upi पिन डालें",
         "enter your pin", "enter your momo pin", "confirm the withdrawal", "approve the request",
         "validez la demande", "acceptez la demande", "confirmez le retrait", "entrez votre code secret",
         "kubali ombi", "thibitisha ombi", "weka pin yako", "ingiza pin", "thibitisha malipo",
@@ -338,16 +352,23 @@ internal object ScamWorld {
         "وافق على الطلب", "وافق على السحب", "أدخل الرقم السري", "ادخل الرقم السري")
     private val WALLET_CREDIT = listOf(
         "to receive", "to get your refund", "to claim", "to collect your money", "to reverse", "to cancel the debit",
+        "to get paid", "to collect your refund", "to release your funds", "to cancel the withdrawal",
+        "para recibir el dinero", "para recibir su dinero", "para recibir tu dinero", "para recibir el reembolso",
+        "para recibir el pago", "para cobrar el reembolso", "para cancelar el débito", "पैसे पाने के लिए", "पैसे प्राप्त करने के लिए",
         "pour recevoir", "pour obtenir votre remboursement", "pour toucher", "pour annuler",
         "kupokea", "ili upokee", "ili upate", "kurejeshewa", "kufuta muamala",
         "para receber", "para obter o reembolso", "para cancelar", "para resgatar",
         "لاستلام", "لتلقي", "لاسترداد", "لإلغاء التحويل")
     private val WALLET_ERROR = listOf(
-        "wrong transfer", "sent in error", "by mistake", "wrong number", "mistakenly", "par erreur",
+        "wrong transfer", "wrong payment", "mistaken transfer", "sent in error", "by mistake", "wrong number", "mistakenly", "accidentally sent", "par erreur",
         "mauvais numéro", "kimakosa", "kwa makosa", "namba isiyo sahihi", "por engano", "por erro",
         "بالخطأ", "بالغلط", "رقم خاطئ")
     private val WALLET_RETURN = listOf(
         "send it back", "send back", "send the money back", "transfer it back", "refund me", "pay me back",
+        "send the funds back", "send the amount back", "send the difference back", "refund the difference",
+        "return the excess", "refund the excess", "send back the difference", "reverse it to", "reverse the payment to", "reverse the money to",
+        "reverse the transfer to", "reverse the amount to", "reverse to this number", "refund the money to", "send it back to",
+        "send it to this number", "refund to this number", "return the funds to", "envíame el dinero de vuelta",
         "renvoyez", "renvoie", "remboursez-moi", "retourne les fonds", "nirudishie", "rudisha pesa", "nitumie tena",
         "devolva", "devolve", "envie de volta", "mande de volta", "أعد المبلغ", "اعد المبلغ", "رجع الفلوس", "حولها لي")
     private val WALLET_PREPAY = listOf(
@@ -360,19 +381,130 @@ internal object ScamWorld {
         "empréstimo", "subsídio", "prémio", "prêmio", "reembolso", "القرض", "قرض", "الجائزة", "المنحة", "جائزة")
     private val WALLET_CAUTION = listOf(
         "never approve", "don't approve", "do not approve", "never pay", "do not pay", "never enter", "do not enter",
+        "never accept", "don't accept", "do not accept", "do not authorize", "do not authorise", "never confirm",
+        "ne validez pas", "n’acceptez pas", "n'acceptez pas", "ne confirmez pas", "no apruebe", "no apruebes",
+        "no acepte", "no aceptes", "nunca apruebes", "nunca apruebe", "no autorice", "no autorices",
+        "não aprove", "nunca aprove", "não confirme", "usithibitishe", "usiingize", "न डालें", "नहीं डालें", "स्वीकार न करें",
         "ne validez jamais", "ne payez jamais", "ne cliquez pas", "ne partagez jamais", "usikubali", "usilipe", "usiweke",
         "nunca aceite", "não aceite", "nunca pague", "não pague", "لا توافق", "لا تدفع", "لا تدخل")
 
-    private fun walletProofs(text: String, out: MutableList<Proof>) {
-        if (!has(text, WALLETS)) return
-        val p = text.replace(Regex("""\s+"""), " ")
-        if (has(p, WALLET_CAUTION)) return
-        if (near(p, WALLET_APPROVE, WALLET_CREDIT, 100))
-            out += Proof("walletprompt", "Asks you to authorize a wallet action to receive money or cancel a debit. Decline unexpected requests and check your own wallet directly.", true)
-        if (near(p, WALLET_ERROR, WALLET_RETURN, 120))
-            out += Proof("reversal", "Claims a mistaken wallet payment and asks for money back. Check your account and use the provider's official reversal process.", true)
-        if (near(p, WALLET_PREPAY, WALLET_PAYOUT, 100))
-            out += Proof("walletfee", "Demands money upfront for a promised payout. Check the offer independently with the provider before paying.", true)
+    /** Setup signs may cross a message boundary. An action must be present in the new text. */
+    internal enum class Cue(val setup: Boolean = false) {
+        NEW_NUMBER(true), WALLET_ERROR(true), WALLET_CREDIT(true), WORK(true), SECRECY(true), AGENCY(true), SUPPORT(true), PRIZE(true), SCRATCH(true), PRIZE_FEE, CARD_SECRET,
+        APPROVE, RETURN, PAY, POSSIBLE_PAYMENT, UPFRONT, DEBT, HAND_OVER, BOUNDARY
+    }
+
+    private val history = Regex("""(?im)^[ \t]*(?:>|on [^\n]{1,180} wrote:|[- ]*original message[- ]*\r?$)""")
+    private val webAddress = Regex("""(?i)(?:https?://|www\.)\S+|\b[\w-]+\.[a-z]{2,}(?:/\S*)?""")
+    private val caution = Regex("""\b(?:beware|scammers?|fraudsters?|example of|never|do not (?:send|pay|transfer|approve|refund)|don't (?:send|pay|transfer|approve|refund)|no need to|already paid|payment received|i paid|we will not|we won't)\b""")
+    private val sentYou = Regex("""\bi sent you\b""")
+    private val transferOrder = Regex("""\b(?:m[aá]ndame (?:dinero|plata)|env[ií]ame dinero|transfi[eé]reme|hazme una transferencia|schick mir geld|leih mir geld|fais-moi un virement|envoie-moi de l'argent|mandami dei soldi|prestami dei soldi|fammi un bonifico|leen me geld|maak over|faz um pix|manda um pix)\b""")
+    private val statement = Regex("""\b(?:(?:i|we|they|he|she)(?:'ll| will| can| should| might| could| may| want to| need to| have to| already)? (?:send|pay|transfer|wire|approve|buy)|(?:do not|don't|dont|avoid|never) (?:wire|lend|deposit|buy|purchase|cover|give|share|tell|transfer|pay|send|approve|refund)|no (?:me )?(?:mandes|envies|envíes|transfieras)|nicht uberweisen|nicht überweisen|sin pagar)\b""")
+    private val transferAsk = Regex("""\b(?:pay|wire|send|transfer|lend|deposit|buy|purchase|cover)\b[^.!?\n]{0,38}(?:\b(?:funds|money|cash|deposit|fee|bill|payment|gift cards?|cedis|ghs|dollars)\b|[$€£₵₹]\s*\d)""")
+    private val feeAsk = Regex("""\b(?:pay|send|transfer|deposit)\b[^.!?\n]{0,45}\b(?:registration|application|training|activation|processing|upfront|advance) (?:fee|deposit|payment)\b""")
+    private val secrecy = Regex("""\b(?:between us|keep (?:it|this) secret|do not tell|don't tell|keep this private|tell nobody)\b""")
+    private val agencyClaim = Regex("""\b(?:from|with|this is|representing) (?:the )?(?:irs|hmrc|fbi|ghana revenue authority|tax office|police|social security administration)\b""")
+    private val debt = Regex("""\b(?:you owe|pay now|pay (?:the|your) (?:fine|debt|taxes|penalty)|settle (?:the|your) debt)\b""")
+    private val supportClaim = Regex("""\b(?:fraud (?:team|department)|security (?:team|department)|technical support|account support|bank support)\b""")
+    private val handOver = Regex("""\b(?:send|share|tell|read|give|forward|text|reply)\b[^.!?\n]{0,30}\b(?:otp|pin|one[ -]time (?:code|password)|security code|verification code|login code|passcode)\b""")
+
+    internal fun cues(body: String): Set<Cue> {
+        if (body.length > 1200) return setOf(Cue.BOUNDARY)
+        val active = body.take(history.find(body)?.range?.first ?: body.length)
+        val p = Canon.plain(Household.withoutOffers(Advice.without(webAddress.replace(active, " "))))
+        if (p.isBlank() || statement.containsMatchIn(p) || caution.containsMatchIn(p) || has(p, WALLET_CAUTION) || aware(p) ||
+            ScamSpanish.warns(p) || QuietRequest.aboutScams(p) || Household.celebration(p)) return setOf(Cue.BOUNDARY)
+        // Record only an explicit wallet mistake. An ordinary transfer still ends the sequence.
+        if (sentYou.containsMatchIn(p)) return if (near(p, WALLETS, WALLET_ERROR, 120))
+            setOf(Cue.WALLET_ERROR) else setOf(Cue.BOUNDARY)
+        return buildSet {
+            if (PrizeRequests.won(p)) add(Cue.PRIZE)
+            if (PrizeRequests.card(p)) add(Cue.SCRATCH)
+            if (PrizeRequests.fee(p)) add(Cue.PRIZE_FEE)
+            if (PrizeRequests.code(p)) add(Cue.CARD_SECRET)
+            if (has(p, NEW_NUMBER)) add(Cue.NEW_NUMBER)
+            if (has(p, WALLETS) && has(p, WALLET_ERROR)) add(Cue.WALLET_ERROR)
+            if (has(p, APPROVAL_CONTEXT) && has(p, WALLET_CREDIT) && !nonFinancial.containsMatchIn(p)) add(Cue.WALLET_CREDIT)
+            if (has(p, WALLET_APPROVE) && !declinedApproval(p)) add(Cue.APPROVE)
+            if (has(p, WALLET_RETURN) && !noReturn.containsMatchIn(p)) add(Cue.RETURN)
+            if (has(p, JOB)) add(Cue.WORK)
+            if (secrecy.containsMatchIn(p)) add(Cue.SECRECY)
+            if (agencyClaim.containsMatchIn(p)) add(Cue.AGENCY)
+            if (supportClaim.containsMatchIn(p)) add(Cue.SUPPORT)
+            if (transferAsk.containsMatchIn(p) || transferOrder.containsMatchIn(p)) add(Cue.PAY)
+            else if (has(p, MONEY_ASK)) add(Cue.POSSIBLE_PAYMENT)
+            if (feeAsk.containsMatchIn(p)) add(Cue.UPFRONT)
+            if (debt.containsMatchIn(p)) add(Cue.DEBT)
+            if (handOver.containsMatchIn(p)) add(Cue.HAND_OVER)
+        }
+    }
+
+    private val refused = Regex("""\b(?:declined|refused|rejected|failed|unable|chose not) to (?:approve|accept|authori[sz]e|confirm)|\b(?:did not|didn't|cannot|can't|should not|shouldn't|must not|never|do not|don't) (?:approve|accept|authori[sz]e|confirm|enter)\b""")
+    private val nonFinancial = Regex("""\bto (?:receive|claim) (?:a |an |the |your )?(?:receipt|confirmation|notifications?|alerts?|updates?|statements?|messages?|goods|delivery|order|tickets?|email|sms)\b""")
+    internal fun declinedApproval(text: String) = refused.containsMatchIn(text) || has(text, WALLET_CAUTION)
+
+    private val creditNotice = listOf("you have received", "you received", "you've received", "payment received",
+        "money received", "funds received", "has been credited", "you have been credited", "wallet credited", "payment confirmed", "cash received",
+        "vous avez reçu", "umepokea", "você recebeu", "has recibido", "ha recibido")
+    private val noReturn = Regex("""\b(?:don't|do not|never|should not|must not|declined to|refused to|failed to|unable to|no need to|will automatically|we will|i will) (?:send|transfer|reverse|refund|return|pay)|\b(?:ne renvoyez pas|usirudishe|não devolva|no devuelvas)\b""")
+    private val walletSpace = Regex("""\s+""")
+    // AMOUNT elsewhere only looks for the first digit after a currency prefix.
+    // The deposit clause needs a complete amount, including multi-digit local formats.
+    private const val WALLET_NUMBER = """\p{Nd}{1,16}(?:[ .,'’٬٫]\p{Nd}{1,3}){0,5}"""
+    private const val WALLET_UNIT = """(?:[\p{Sc}]|r[$]|usd|gbp|eur|sgd|inr|php|mxn|brl|bdt|pkr|vnd|idr|myr|aed|sar|cop|pen|rs\.?|rp\.?|pesos?|rupees?)"""
+    private val depositAmount = Regex("""(?:$WALLET_UNIT\s{0,3}$WALLET_NUMBER|$WALLET_NUMBER\s{0,3}$WALLET_UNIT)""")
+    private val depositToUnlock = Regex("""(?:^|[.:!?;]\s*|\b(?:please|kindly|you must|you need to) )deposit (?:a further |another )?([^!?;]{1,32}?) (?:to (?:unlock|release|withdraw|access)|before you can withdraw) (?:your |the |pending ){0,3}(?:earnings|commissions?|profits?|withdrawal)\b""")
+
+    // Ignore a standalone code reminder only. A warning quoting a payment request remains intact.
+    private val codeReminder = Regex("""(?m)(?:^|(?<=[.!?;]))[ \t]*(?:never|do not|don't) share (?:your |the )?(?:otp|pin|verification code)(?: with anyone)?[.!?;](?=\s|$)""")
+    private val releaseOrder = Regex("""(?:^|[.!?;:\n])\s*(?:please |kindly )?(?:(?:release|ship|hand over|dispatch) (?:the |my )?(?:goods|item|order|parcel|package|phone|it) (?:right now|now|immediately|without checking|before checking)|(?:entrega|envía) (?:el pedido|el paquete|la mercancía) (?:ahora|ya)|(?:entregue|envie) (?:o pedido|a mercadoria) agora|(?:livrez|expédiez) (?:le colis|la marchandise) maintenant)\b""")
+
+    /** Require all three signals in a short span. A credit notice alone should never ask a seller to ship. */
+    private fun handover(p: String): Proof? {
+        val order = releaseOrder.find(p) ?: return null
+        val claim = p.substring(maxOf(0, order.range.first - 260), order.range.first)
+        if (!has(claim, creditNotice) || !(AMOUNT.containsMatchIn(claim) || AfricaMoney.hasAmount(claim))) return null
+        return Proof("walletgoods", "A payment claim pressures you to hand over goods. Open your own wallet and check the transaction before releasing anything.", true)
+    }
+
+    /** An incoming credit is a claim, not proof. Only flag an accompanying request to send money back. */
+    internal fun walletReturn(text: String): Proof? {
+        if (!has(text, WALLET_RETURN)) return null
+        val p = text.take(history.find(text)?.range?.first ?: text.length).replace(walletSpace, " ")
+        if (noReturn.containsMatchIn(p) || has(p, WALLET_CAUTION) || aware(p) || ScamSpanish.warns(p)) return null
+        val receipt = before(p, creditNotice, WALLET_RETURN, 260) &&
+            (AMOUNT.containsMatchIn(p) || AfricaMoney.hasAmount(p))
+        if (!(receipt || near(p, WALLET_ERROR, WALLET_RETURN, 120)) || !has(p, APPROVAL_CONTEXT)) return null
+        return Proof("reversal", "Claims a mistaken wallet payment and asks for money back. Check your account and use the provider's official reversal process.", true)
+    }
+
+    /** A normal collect request does not say that authorizing a payment releases a credit. */
+    internal fun walletApproval(text: String): Proof? {
+        if (!has(text, APPROVAL_CONTEXT)) return null
+        val current = text.take(history.find(text)?.range?.first ?: text.length)
+        val p = current.replace(walletSpace, " ")
+        if (!near(p, WALLET_APPROVE, WALLET_CREDIT, 100) || declinedApproval(p) ||
+            nonFinancial.containsMatchIn(p) || aware(p) || ScamSpanish.warns(p)) return null
+        return Proof("walletprompt", "Asks you to authorize a wallet action to receive money or cancel a debit. Decline unexpected requests and check your own wallet directly.", true)
+    }
+
+    /** The message screener, receipt viewer and manual payment review use the same evidence. */
+    internal fun walletProofs(text: String): List<Proof> {
+        if (!has(text, APPROVAL_CONTEXT)) return emptyList()
+        val p = text.take(history.find(text)?.range?.first ?: text.length).replace(codeReminder, " ")
+        if (aware(p) || ScamSpanish.warns(p)) return emptyList()
+        return buildList {
+            walletApproval(p)?.let(::add)
+            walletReturn(p)?.let(::add)
+            if (!has(p, WALLETS) || has(p, WALLET_CAUTION)) return@buildList
+            handover(p)?.let(::add)
+            val normalized = p.replace(walletSpace, " ")
+            if (near(normalized, WALLET_PREPAY, WALLET_PAYOUT, 100) || depositToUnlock.findAll(normalized).any {
+                    val amount = it.groupValues[1]
+                    depositAmount.matches(amount) || AfricaMoney.amount.matches(amount)
+                })
+                add(Proof("walletfee", "Demands money upfront for a promised payout. Check the offer independently with the provider before paying.", true))
+        }
     }
 
     internal fun allowlisted(u: UrlVerdict) = UrlFeaturizer.parse(u.finalUrl).let { UrlFeaturizer.isAllowlisted(it) }
@@ -421,6 +553,8 @@ internal object ScamWorld {
         else -> null
     }
 
+    private val deliveryUpdate = Regex("""\b(?:mettre (?:vos|tes) (?:informations|coordonnées|coordonnees) [àa] jour|mettez [àa] jour vos (?:informations|coordonnées|coordonnees)|actualisez vos (?:informations|coordonnées|coordonnees))\b""")
+    private val deliveryProblem = Regex("""\b(?:probl[eè]me (?:d['’]acheminement|de livraison)|[eé]chec de livraison|livraison (?:impossible|suspendue))\b""")
     private val EN = listOf("the", "your", "you", "and", "for", "is", "to")
     private fun english(p: String) = EN.count { has(p, listOf(it)) } >= 2
     private val PART = Regex("[^a-z0-9]+")
@@ -446,12 +580,12 @@ internal object ScamWorld {
             return out
         }
 
-        if (!alert) walletProofs(p, out)
+        out += walletProofs(p)
         if (has(p, NEW_NUMBER) && (has(p, MONEY_ASK) || amount))
             out += Proof("family", "A \"new number\" or broken-phone story asking for money. Call the person on their old number before sending anything.", true)
         if (near(p, SEND_WORDS, CODE_WORDS, 40) && !has(p, NO_SHARE) && !ScamSpanish.householdCode(p))
             out += Proof("code", "Asks you to send a code or PIN. A code you receive is only for you; whoever asks for it is trying to get into your account.", true)
-        if (has(p, MISTAKE) && has(p, RETURN) && (amount || has(p, MONEY_ASK) || has(p, MONEY)))
+        if (has(p, MISTAKE) && has(p, RETURN) && !noReturn.containsMatchIn(p) && (amount || has(p, MONEY_ASK) || has(p, MONEY)))
             out += Proof("reversal", "Says money was sent to you by mistake and asks you to send it back. Check your real balance in your own banking or wallet app first; the \"payment\" is usually fake.", true)
         if (near(p, PAY_WORDS, VOUCHER, 60) && (has(p, AGENCY) || has(p, THREAT) || near(p, SEND_WORDS, CODE_WORDS, 60) || has(p, listOf("urgent", "urgente", "dringend", "срочно", "急", "급하게", "haraka"))))
             out += Proof("giftpay", "Asks you to pay with gift cards or vouchers. No real agency, company or bank takes payment that way.", true)
@@ -465,6 +599,10 @@ internal object ScamWorld {
             if (((demand && (channel || threat)) || (threat && agencyLink != null)) && !(govLink && offLinks.isEmpty() && !threat))
                 out += Proof("gov", if (payLink || agencyLink != null) "Says it's from a government office about a payment, fine, refund or case, but the link isn't an official government site. Agencies don't collect payments through links in texts."
                     else "Says it's from a government office, police or the courts and demands money or threatens you. They don't do that by text or chat.", true)
+        }
+        if (!alert && p.length <= 600 && offLinks.any { it.reputationTier == "UNKNOWN" } &&
+            has(p, PARCEL) && deliveryProblem.containsMatchIn(p) && deliveryUpdate.containsMatchIn(p)) {
+            out += Proof("delivery", "A parcel message asks you to update personal details through an unfamiliar link. Check directly with the carrier.", false)
         }
         if (has(p, PARCEL) && (has(p, FEE) || has(p, ADDRESS)) && offLinks.isNotEmpty()) {
             if (badLink != null) out += Proof("delivery", "Says a delivery needs a fee or your address and links to ${badLink.displayHost}, which isn't a delivery company's site.", true)

@@ -1,9 +1,12 @@
 package app.vigil.security.workspace
 
+import app.vigil.security.i18n.raw
+import app.vigil.security.i18n.tr
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import app.vigil.security.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -41,7 +44,7 @@ internal fun PageReview(doc: Document, start: Int, busy: Boolean, export: (List<
             failed = bitmap == null
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(doc.record.name,style = MaterialTheme.typography.titleMedium)
+            Text(raw(doc.record.name),style = MaterialTheme.typography.titleMedium)
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton({ index-- },enabled = !busy && index > 0) { Text("Previous") }
                 Text("Page ${index+1} of ${pages.size}")
@@ -52,14 +55,14 @@ internal fun PageReview(doc: Document, start: Int, busy: Boolean, export: (List<
             val b = bitmap
             if (b != null) {
                 Box(Modifier.fillMaxWidth().aspectRatio(b.width.toFloat()/b.height)) {
-                    Image(b.asImageBitmap(),"Page ${index+1}",Modifier.fillMaxSize())
+                    Image(b.asImageBitmap(),tr("Page ${index+1}"),Modifier.fillMaxSize())
                     if (!original) Canvas(Modifier.matchParentSize().semantics {
                         val count = when (boxes.size) {
                             0 -> "No redaction boxes"
                             1 -> "One redaction box"
                             else -> "${boxes.size} redaction boxes"
                         }
-                        contentDescription = if (first == null) count else "$count. First corner selected."
+                        contentDescription = tr(count) + if (first == null) "" else ". " + tr("First corner selected.")
                     }.pointerInput(boxes,busy) {
                         if (!busy) detectTapGestures { point ->
                             val p = Offset((point.x/size.width).coerceIn(0f,1f),(point.y/size.height).coerceIn(0f,1f))
@@ -93,7 +96,7 @@ internal fun PageReview(doc: Document, start: Int, busy: Boolean, export: (List<
                 }
                 Text("Boxes reset when you leave. Incomplete scans cannot be exported here.")
                 Text("Extracted from original",style = MaterialTheme.typography.titleMedium)
-                Text(page.text)
+                Text(raw(page.text))
             } else if (failed) Text("Could not render this page.") else CircularProgressIndicator()
         }
     }
@@ -104,7 +107,7 @@ internal fun ExpenseEditor(doc: Document, busy: Boolean, view: () -> Unit, save:
     val text = remember(doc) { doc.record.pages.joinToString("\n") { it.text } }
     var row by remember(doc) { mutableStateOf(doc.record.expense ?: Expense.suggest(text)) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(doc.record.name,style = MaterialTheme.typography.titleMedium)
+        Text(raw(doc.record.name),style = MaterialTheme.typography.titleMedium)
         TextButton(view,enabled = !busy) { Text("View original · save edits first") }
         Text("Check each suggestion against the receipt. Use a minus sign for refunds. Leave tax empty if unknown.")
         @Composable fun field(label: String, value: String, edit: (String) -> Expense) {
@@ -121,6 +124,6 @@ internal fun ExpenseEditor(doc: Document, busy: Boolean, view: () -> Unit, save:
             Button({ save(row.copy(approved = true)) },enabled = !busy && row.valid()) { Text("Approve row") }
         }
         Text("Receipt text",style = MaterialTheme.typography.titleMedium)
-        Text(text.take(8000))
+        Text(raw(text.take(8000)))
     }
 }

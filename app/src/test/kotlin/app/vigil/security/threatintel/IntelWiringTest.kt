@@ -29,10 +29,10 @@ class IntelWiringTest {
     @Test fun `a proven listing makes an ordinary looking link high risk`() {
         val before = UrlAnalyzer.analyze(null, ordinary)
         assertTrue("the test needs a link the checker finds safe by itself", before.safe)
-        ThreatIntelEngine.applyPack(listOf(signed("domain", ordinaryHost, 95, "URL list", "Vigil reports")), 1)
+        ThreatIntelEngine.applyPack(listOf(signed("domain", ordinaryHost, 95, "URL list", "ShieldLark reports")), 1)
         val after = UrlAnalyzer.analyze(null, ordinary)
         assertEquals(Severity.CRITICAL, after.severity)
-        assertEquals("This site is listed by 2 threat sources: URL list, Vigil reports", after.reasons.first())
+        assertEquals("This site is listed by 2 threat sources: URL list, ShieldLark reports", after.reasons.first())
         assertTrue(after.score >= before.score)
         assertEquals("80 to 89 is high risk, not critical", Severity.HIGH, run {
             ThreatIntelEngine.applyPack(listOf(signed("domain", ordinaryHost, 82)), 2); UrlAnalyzer.analyze(null, ordinary).severity })

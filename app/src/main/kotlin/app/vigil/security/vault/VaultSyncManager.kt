@@ -47,7 +47,7 @@ object VaultSyncManager {
     private var retries = 0
     @Volatile private var lastFinished = 0L
     private val clock = VaultSyncProtocol.Clock({ System.currentTimeMillis() }, { Thread.sleep(it) })
-    private val transport by lazy { VaultSyncHttp({ EnterpriseClient.baseUrl() }, { EnterpriseClient.authHeaders(app) }, "Vigil/${BuildConfig.VERSION_NAME}") }
+    private val transport by lazy { VaultSyncHttp({ EnterpriseClient.baseUrl() }, { EnterpriseClient.authHeaders(app) }, "ShieldLark/${BuildConfig.VERSION_NAME}") }
 
     private val _running = MutableStateFlow(false)
     /** True while Vigil is talking to the server about the vault. */

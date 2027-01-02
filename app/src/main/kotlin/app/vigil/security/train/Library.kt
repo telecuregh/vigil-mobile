@@ -92,7 +92,7 @@ internal object Library {
         val named = shelf.filter { it.name == f.name }
         val same = named.filter { l -> l.from == from && lesson(ctx, l.id).let { it.parts == parts && it.examples == examples } }
         val rest = shelf - same.toSet()
-        if (from != 0L && (rest.size >= MAX_SENT || rest.sumOf { it.chars } + parts.sumOf { it.length } > MAX_SENT_CHARS || rest.sumOf { it.scams + it.reals } + examples.size > MAX_SENT_EXAMPLES)) throw Full("There is no more room for files from Vigil.")
+        if (from != 0L && (rest.size >= MAX_SENT || rest.sumOf { it.chars } + parts.sumOf { it.length } > MAX_SENT_CHARS || rest.sumOf { it.scams + it.reals } + examples.size > MAX_SENT_EXAMPLES)) throw Full("There is no more room for files from ShieldLark.")
         if (rest.size >= MAX_LESSONS) throw Full("I have learned from $MAX_LESSONS files, which is as many as I can hold. Forget one first.")
         if (rest.sumOf { it.chars } + parts.sumOf { it.length } > MAX_CHARS) throw Full("There is no more room for documents. Forget one first.")
         if (rest.sumOf { it.scams + it.reals } + examples.size > MAX_ALL_EXAMPLES) throw Full("There is no more room for examples. Forget a file of examples first.")

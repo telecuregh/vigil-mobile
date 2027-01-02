@@ -30,14 +30,14 @@ import java.io.File
 /** Checks of the air around the phone: networks, trackers, drones, cell towers and smart devices. */
 internal object LifeRadar {
     private const val DAY = 86_400_000L
-    private const val ON_SCREEN = "Android lets this start only while Vigil is on screen. Open it and turn it on here."
+    private const val ON_SCREEN = "Android lets this start only while ShieldLark is on screen. Open it and turn it on here."
     /** Where Vigil asks for the radar permissions: Threat Radar when the plan has it. */
     private fun radarRoute(own: String) = if (Licensing.has(Feature.THREAT_RADAR)) "threat_radar" else own
 
     private val radar = FeatureLink("threat_radar", listOf("radar", "network check"),
         facts = Life.facts(Feature.THREAT_RADAR) {
             NetworkThreatDetector.lastScanMs.value.let { at ->
-                if (at == 0L) say("The network has not been checked since Vigil started.")
+                if (at == 0L) say("The network has not been checked since ShieldLark started.")
                 else { say("Network last checked: ${PersonalAi.time(at)}"); say("Problems found on the network: ${NetworkThreatDetector.threats.value.size}") }
             }
             say("Cell towers learned so far: ${NetworkThreatDetector.knownTowerCount()}")
@@ -88,18 +88,37 @@ internal object LifeRadar {
 
     // ── Smart devices ────────────────────────────────────────────────
 
-    /** The screen keeps no list either, so only the last check the assistant made is known, until Vigil closes. */
+    /** The assistant keeps only totals. The separate encrypted home history is opt-in. */
     @Volatile private var iotLast: Triple<Long, Int, Int>? = null
-    private val iot = FeatureLink("iot", listOf("smart home scanner", "smart devices", "smart device scanner", "devices on my network"),
+    private val iot = FeatureLink("iot", listOf("smart home scanner", "smart devices", "smart device scanner", "devices on my network", "iot passwords", "smart device passwords", "factory passwords", "factory password", "default credentials", "default password", "default passwords"),
         facts = Life.facts(Feature.IOT_SCANNER) { ctx ->
             iotLast?.let { (at, net, near) -> say("Last device scan by the assistant: ${PersonalAi.time(at)}"); say("Devices on your network: $net"); say("Other devices nearby: $near") }
-                ?: say("No device scan has been kept. Results are shown only while you look at them.")
-            if (RadarPermissions.missing(ctx).isNotEmpty()) say("Some permissions this scan needs are missing, so it would not see everything.")
+                ?: say("The assistant has no device count for this session.")
+            val watch = app.vigil.security.iot.HomeGuardian.status.value
+            when {
+                watch.error -> say("Home Guardian could not open its history.")
+                !watch.loaded -> say("Home Guardian status is unavailable.")
+                watch.home == null -> say("Home Guardian is off.")
+                else -> {
+                    if (app.vigil.security.identity.PrivacyActivity.paused.value) say("Optional home checks are paused.")
+                    say("Saved device profiles: ${watch.home.devices.size}. Home changes to review: ${watch.home.pending}.")
+                    val devices = watch.home.devices
+                    val review = devices.count { it.passwordSignal.risk != null || it.factoryListed }
+                    val documented = devices.count { it.factoryListed }
+                    if (documented > 0) say("Models supplied with a factory password according to the maker: $documented.")
+                    val factory = devices.count { it.passwordNote?.choice == app.vigil.security.iot.PasswordChoice.FACTORY }
+                    say("Saved password warnings: $review. Profiles you marked as using factory settings: $factory.")
+                    say("ShieldLark never logs in. Current device passwords are unverified.")
+                    if (watch.home.lastLook != 0L) say("Last home service check: ${PersonalAi.time(watch.home.lastLook)}")
+                    say("A service can belong to an existing device. The scan cannot confirm a break-in.")
+                }
+            }
+            if (RadarPermissions.missingForHome(ctx).isNotEmpty()) say("Some permissions this scan needs are missing, so it would not see everything.")
         },
         actions = listOf(FeatureAction("scan", "Scan my smart devices", listOf("smart home scan", "smart device scan", "iot scan", "scan for smart devices", "scan my smart home", "check my smart devices", "check my smart home", "what is on my network", "scan the devices on my network")) { ctx ->
             when {
                 !Licensing.has(Feature.IOT_SCANNER) -> Life.noPlan(Feature.IOT_SCANNER)
-                RadarPermissions.missing(ctx).isNotEmpty() -> Outcome.NeedsYou("This scan needs a few permissions. Tap Scan now here to allow them.", "iot")
+                RadarPermissions.missingForHome(ctx).isNotEmpty() -> Outcome.NeedsYou("This scan needs a few permissions. Open IoT scan and tap Scan now to allow them.", "iot")
                 else -> try {
                     val found = IotDiscovery.scan(ctx)
                     iotLast = Triple(System.currentTimeMillis(), found.count { it.onNetwork }, found.count { !it.onNetwork })
@@ -110,7 +129,7 @@ internal object LifeRadar {
     internal fun devices(found: List<DiscoveredDevice>, notes: List<String>) = Life.lines("Devices on your network: ${found.count { it.onNetwork }}", "Other devices nearby: ${found.count { !it.onNetwork }}",
         // A note with an error from Android in it says nothing to a person.
         *notes.filter { "failed" !in it }.take(3).toTypedArray(),
-        "They were only counted. To check them for known flaws and weak passwords, tap Scan now on the screen. That asks Vigil's server.")
+        "They were only counted. For firmware and factory password warnings, open IoT scan and tap Scan now. That asks ShieldLark's server.")
 
     // ── Trackers ─────────────────────────────────────────────────────
 
@@ -119,7 +138,7 @@ internal object LifeRadar {
 
     private val followed = FeatureLink("followed", listOf("trackers", "tracker check", "hidden trackers", "airtag check"),
         facts = Life.facts {
-            say(if (BluetoothTracker.monitoring.value) "Vigil is watching for tracker tags now." else "Vigil is not watching for tracker tags now.")
+            say(if (BluetoothTracker.monitoring.value) "ShieldLark is watching for tracker tags now." else "ShieldLark is not watching for tracker tags now.")
             say("Trackers that seem to follow you: ${following()}")
             if (BluetoothTracker.monitoring.value) say("Tracker tags near you now: ${tagsNear()}")
             if (BluetoothTracker.lastScanResultMs.value > 0) say("Last heard a Bluetooth device: ${PersonalAi.time(BluetoothTracker.lastScanResultMs.value)}")
@@ -129,13 +148,13 @@ internal object LifeRadar {
             { (Prefs.trackerWatch && BluetoothTracker.monitoring.value) || Life.starting("trackers") },
             { ctx ->
                 if (!BluetoothTracker.hasScanPermission(ctx) || !Life.granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION))
-                    Outcome.NeedsYou("Tracker watch needs the Location and Nearby devices permissions. Allow them for Vigil first.", radarRoute("followed"))
+                    Outcome.NeedsYou("Tracker watch needs the Location and Nearby devices permissions. Allow them for ShieldLark first.", radarRoute("followed"))
                 else if (!ForegroundStart.locationAllowed(ctx)) Outcome.NeedsYou(ON_SCREEN, "followed")
-                else Life.service("trackers", { BluetoothTracker.monitoring.value }, { TrackerWatchService.start(ctx) }, "Tracker watch is on. You will only hear from Vigil if a tracker follows you.",
+                else Life.service("trackers", { BluetoothTracker.monitoring.value }, { TrackerWatchService.start(ctx) }, "Tracker watch is on. You will only hear from ShieldLark if a tracker follows you.",
                     { Outcome.NeedsYou("Tracker watch could not start. Check that Bluetooth is on, then try here.", "followed") })
             })),
         actions = listOf(FeatureAction("scan", "Scan for trackers", listOf("tracker scan", "check for trackers", "look for trackers", "bluetooth tracker scan", "scan for airtags", "check for airtags", "find trackers near me")) { ctx ->
-            if (!BluetoothTracker.hasScanPermission(ctx)) Outcome.NeedsYou("A tracker scan needs the Nearby devices permission. Allow it for Vigil first.", radarRoute("followed")) else trackers(ctx)
+            if (!BluetoothTracker.hasScanPermission(ctx)) Outcome.NeedsYou("A tracker scan needs the Nearby devices permission. Allow it for ShieldLark first.", radarRoute("followed")) else trackers(ctx)
         }))
 
     private suspend fun trackers(ctx: Context): Outcome {
@@ -158,20 +177,20 @@ internal object LifeRadar {
             val all = BluetoothTracker.devices.value.filter { !it.dismissed }
             say("Tracker tags on record: ${all.count { BluetoothTracker.isTag(it.type) }}")
             say("Devices heard at more than one place: ${all.count { it.distinctLocations > 1 }}")
-            if (!Life.granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION)) say("Location is not allowed for Vigil, so nothing can be put on the map.")
+            if (!Life.granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION)) say("Location is not allowed for ShieldLark, so nothing can be put on the map.")
         })
 
     private val map = FeatureLink("map", listOf("offline map", "map", "aerial map"),
         facts = Life.facts { ctx ->
             val bytes = File(ctx.filesDir, "osmdroid/tiles").listFiles().orEmpty().sumOf { it.length() }
             say("Map pictures kept on this phone, in MB: ${bytes / 1_048_576}")
-            say(if (Life.granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION)) "The map can show where you are." else "Location is not allowed for Vigil, so the map cannot show where you are.")
+            say(if (Life.granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION)) "The map can show where you are." else "Location is not allowed for ShieldLark, so the map cannot show where you are.")
             say("Saved areas work without a signal. Aerial pictures are detailed only in the United States.")
         })
 
     private val drones = FeatureLink("drone_watch", listOf("drones", "drone detector"),
         facts = Life.facts(Feature.THREAT_RADAR) {
-            say(if (DroneWatch.scanning.value) "Vigil is listening for drones now." else "Vigil is not listening for drones now.")
+            say(if (DroneWatch.scanning.value) "ShieldLark is listening for drones now." else "ShieldLark is not listening for drones now.")
             say("Drones heard near you: ${DroneWatch.drones.value.size}")
             say(if (Prefs.trackerWatch) "Tracker watch is on, and it also listens for drones in the background." else "In the background, drones are heard only while tracker watch is on.")
         },
@@ -184,7 +203,7 @@ internal object LifeRadar {
         }))
     private suspend fun listenForDrones(ctx: Context): Outcome {
         val mine = !DroneWatch.scanning.value
-        if (mine && !Life.onMain { DroneWatch.start(ctx) }) return Outcome.Cannot("Vigil could not listen for drones. Turn on Bluetooth and try again.", "drone_watch")
+        if (mine && !Life.onMain { DroneWatch.start(ctx) }) return Outcome.Cannot("ShieldLark could not listen for drones. Turn on Bluetooth and try again.", "drone_watch")
         try { delay(17_000) } finally { if (mine) Life.onMain { DroneWatch.stop(ctx) } }
         return Outcome.Done(DroneWatch.drones.value.size.let { if (it == 0) "No drone is broadcasting near you. A drone with its ID switched off cannot be heard." else Life.lines("Drones broadcasting near you: $it", "Open Drone Watch and listen there to see where they and their pilots are.") })
     }
@@ -194,12 +213,12 @@ internal object LifeRadar {
     private val cell = FeatureLink("cell_guard", listOf("fake tower guard", "cell towers", "stingray guard"),
         facts = Life.facts { ctx ->
             CellGuard.init(ctx)
-            say(if (CellGuard.running.value) "Vigil is watching your cell connection now." else "Vigil is not watching your cell connection now.")
+            say(if (CellGuard.running.value) "ShieldLark is watching your cell connection now." else "ShieldLark is not watching your cell connection now.")
             CellGuard.live.value?.let { l -> outside("Connected now: ${raw(listOfNotNull(l.gen, l.operator?.takeIf { it.isNotBlank() }).joinToString())}") }
             val recent = CellGuard.findings.value.filter { it.level != CgLevel.INFO && System.currentTimeMillis() - it.ts < 30 * DAY }
             say("Alerts and warnings in the last 30 days: ${recent.size}")
             recent.maxOfOrNull { it.ts }?.let { say("Newest cell warning: ${PersonalAi.time(it)}") }
-            if (Edition.FULL && Prefs.cellGuard && !CellGuard.hasBackgroundLocation(ctx)) say("Allow location all the time for Vigil, so it keeps watching with the screen off.")
+            if (Edition.FULL && Prefs.cellGuard && !CellGuard.hasBackgroundLocation(ctx)) say("Allow location all the time for ShieldLark, so it keeps watching with the screen off.")
         },
         switches = listOf(FeatureSwitch("watch", "Watch my cell connection", listOf("cell guard", "cell tower watch", "fake tower alerts", "fake cell tower alerts", "stingray detection", "2g alerts"),
             { CellGuard.running.value || Life.starting("cell") },

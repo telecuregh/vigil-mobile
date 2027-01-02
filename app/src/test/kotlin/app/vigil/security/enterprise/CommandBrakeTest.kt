@@ -252,7 +252,7 @@ class CommandBrakeTest {
         for (ok in listOf("device locked", "wipe initiated", "locked", "wiped", "unenrolled", "location reported", "shown", "ok", "update check triggered", "ringing for up to 60 s"))
             assertTrue(ok, CommandBrake.tookEffect(ok))
         for (not in listOf("device admin not activated — cannot lock the device (vault-only lock still available)", "lock failed: boom", "wipe failed: boom",
-            "error: timeout", "unknown command", "could not ring: notifications are turned off for Vigil on this phone", "", "refused: too old"))
+            "error: timeout", "unknown command", "could not ring: notifications are turned off for ShieldLark on this phone", "", "refused: too old"))
             assertEquals(not, false, CommandBrake.tookEffect(not))
     }
 
@@ -296,7 +296,7 @@ class CommandBrakeTest {
         val b = brake()
         val unsigned = order(21, "LOCK_DEVICE", t0, t0 + hour, null)
         assertTrue(refusal(b.claim(unsigned, t0)).startsWith("refused: not signed"))
-        assertEquals(Verdict.Replay("refused: not signed by the Vigil server"), b.claim(unsigned, t0 + 1_000))
+        assertEquals(Verdict.Replay("refused: not signed by the ShieldLark server"), b.claim(unsigned, t0 + 1_000))
         assertEquals(0, b.ranInLastHour("LOCK_DEVICE", t0 + 2_000))
     }
 
@@ -351,7 +351,7 @@ class CommandBrakeTest {
         assertEquals(Enrollment.PERSONAL, recorded)
         assertTrue(refusal(brake().claim(order(1, "WIPE_VAULT", t0 - 1_000, t0 + hour, true, on = recorded), t0, t0)).contains("personal phones"))
         // And if the name was changed before the update that brought the record, the phone asks its owner and refuses meanwhile.
-        assertEquals(Enrollment.UNCONFIRMED, Enrollment.settle(registered = true, groupName = "Acme Corp", log = listOf("Reconnected to the Vigil console", "Device registered with the Vigil console")))
+        assertEquals(Enrollment.UNCONFIRMED, Enrollment.settle(registered = true, groupName = "Acme Corp", log = listOf("Reconnected to the ShieldLark console", "Device registered with the ShieldLark console")))
     }
 
     @Test fun aPhoneFromBeforeTheRecordIsSettledFromItsOwnLog() {

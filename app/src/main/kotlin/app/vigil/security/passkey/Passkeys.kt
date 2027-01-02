@@ -74,7 +74,7 @@ object Passkeys {
         if (!VaultStore.upsert(VaultItem(type = ItemType.PASSKEY, title = passkey.title, fields = PasskeyFields.toFields(passkey)))) return false
         rememberCount(ctx)
         EventLog.add(EventKind.VAULT, Severity.INFO, "Passkey created",
-            "Vigil saved a passkey for " + siteLabel(passkey.title, passkey.rpId) + " in your vault." +
+            "ShieldLark saved a passkey for " + siteLabel(passkey.title, passkey.rpId) + " in your vault." +
                 (if (passkey.replaces.isEmpty()) "" else " Your earlier passkey there stays until the new one has worked."),
             source = passkey.rpId)
         return true

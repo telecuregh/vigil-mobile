@@ -17,9 +17,14 @@ class FreshMessagesTest {
     private class Row(val id: String, val channel: String, val scam: Boolean, val stranger: Boolean, val text: String)
     companion object {
         @BeforeClass @JvmStatic fun load() {
+            for (name in listOf("host", "request"))
+                ThreatSignals.loadForTest(name) { File("src/main/assets/models/security/$it").readLines() }
+            RoutineLanguage.loadForTest(File("src/main/assets/models/routine_mail.txt").readText())
+            CampaignFormat.loadForTest(File("src/main/assets/models/campaign_format.tsv").readText())
             fun m(name: String) = LinearModel.fromBytes(File("src/main/assets/models/$name").readBytes())
             Models.loadForTest(m("scam_text.vgm"), m("url_phish.vgm"), m("scam_text_es.vgm"))
             MessageModel.load(File("src/main/assets/models/message.onnx").readBytes(), File("src/main/assets/models/message_words.txt").readLines())
+            MessageIntentModel.loadForTest(File("src/main/assets/models/intent.onnx").readBytes())
             MailContextModel.load(File("src/main/assets/models/mail_context.onnx").readBytes(), File("src/main/assets/models/message_words.txt").readLines())
         }
         /** About 130 friendly words, longer than what the reading model could look past before. */

@@ -41,8 +41,20 @@ internal fun ConversationSettings() {
     val scope = rememberCoroutineScope()
 
     SectionCard("Conversation") {
+        var continuous by remember { mutableStateOf(VoicePrefs.continuous(ctx)) }
+        Row(Modifier.fillMaxWidth().toggleRow(continuous) {
+            continuous = it
+            VoicePrefs.setContinuous(ctx,it)
+        }, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Listen again after each answer")
+                Text("Off by default. Tap for each question. Turn on only in a quiet place because nearby speech can become a follow-up.", style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = continuous, onCheckedChange = null)
+        }
+        HorizontalDivider()
         Text("Read aloud when I ask by voice", style = MaterialTheme.typography.titleMedium)
-        Text("Choose which results Vigil reads automatically. For others, say “Read it aloud” after a message or alert. People nearby may hear the reply.", style = MaterialTheme.typography.bodySmall)
+        Text("Choose which results ShieldLark reads automatically. For others, say “Read it aloud” after a message or alert. People nearby may hear the reply.", style = MaterialTheme.typography.bodySmall)
         for (group in app.vigil.security.voice.ReadingGroup.entries) {
             var enabled by remember(group) { mutableStateOf(VoicePrefs.readAloud(ctx, group)) }
             Row(Modifier.fillMaxWidth().toggleRow(enabled) {
@@ -53,7 +65,7 @@ internal fun ConversationSettings() {
                 Switch(checked = enabled, onCheckedChange = null)
             }
         }
-        Text("Unlock your phone to hear private results. Vigil masks codes, long numbers and links.", style = MaterialTheme.typography.bodySmall)
+        Text("Unlock your phone to hear private results. ShieldLark masks codes, long numbers and links.", style = MaterialTheme.typography.bodySmall)
         HorizontalDivider()
         Text("Wait this long after you stop talking")
         Text(raw("%.1f s".format(pause)), style = MaterialTheme.typography.labelMedium)
@@ -62,19 +74,19 @@ internal fun ConversationSettings() {
             modifier = Modifier.semantics { contentDescription = tr("Wait this long after you stop talking") })
         Row(Modifier.fillMaxWidth().toggleRow(talkOver) { talkOver = it; VoicePrefs.setTalkOver(ctx, it) }, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Interrupt Vigil by talking")
+                Text("Interrupt ShieldLark by talking")
                 Text("Works best with headphones. On the speaker it depends on the phone. Tapping the orb always works.", style = MaterialTheme.typography.bodySmall)
             }
             Switch(checked = talkOver, onCheckedChange = null)
         }
         Row(Modifier.fillMaxWidth().toggleRow(on) { on = it; ConversationMemory.setEnabled(ctx, it) }, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Remember what I tell Vigil")
+                Text("Remember what I tell ShieldLark")
                 Text("Kept encrypted on this phone. Passwords, codes and card or ID numbers are not kept. Say \"forget that\" to remove the last thing. Teach an answer with \"when I say ..., say ...\".", style = MaterialTheme.typography.bodySmall)
             }
             Switch(checked = on, onCheckedChange = null)
         }
-        TextButton({ show = !show }) { Text(if (show) "Hide what Vigil remembers" else "See what Vigil remembers") }
+        TextButton({ show = !show }) { Text(if (show) "Hide what ShieldLark remembers" else "See what ShieldLark remembers") }
         if (show) {
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search") }, singleLine = true)
             val found = remember(entries, query) { MemoryRules.search(entries, query) }
@@ -97,7 +109,7 @@ internal fun ConversationSettings() {
         }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
-        title = { Text("Delete everything Vigil remembers?") },
+        title = { Text("Delete everything ShieldLark remembers?") },
         text = { Text("This cannot be undone.") },
         confirmButton = { TextButton({ confirm = false; scope.launch(Dispatchers.IO) { ConversationMemory.clear(ctx) } }) { Text("Delete everything") } },
         dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } })

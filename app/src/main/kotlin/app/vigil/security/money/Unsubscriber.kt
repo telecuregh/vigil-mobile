@@ -2,7 +2,15 @@ package app.vigil.security.money
 
 import android.content.Context
 import app.vigil.security.core.CrashReporter
-import app.vigil.security.core.SecureHttp
+import okhttp3.CookieJar
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
 import app.vigil.security.email.ImapMail
 import app.vigil.security.i18n.tr
 import app.vigil.security.ml.UrlAnalyzer
@@ -34,16 +42,20 @@ object Unsubscriber {
         data class Asked(val byMail: Boolean) : Result
         /** Nothing can be done without the person: [uri] has to be opened. */
         data class Finish(val uri: String, val email: Boolean) : Result
+        object Unsafe : Result
         object Offline : Result
         object None : Result
     }
 
     /** [approved]: the very letter the person was shown and sent off with a tap. */
     suspend fun run(ctx: Context, list: MailList, approved: Letter? = null): Result = withContext(Dispatchers.IO) {
+        if (fit(list.url) && !checkedPage(list.url)) return@withContext Result.Unsafe
         val account = ImapMail.accounts(ctx).firstOrNull { it.email.equals(list.via, true) && outgoing(it.host) != null }
-        val result = go(list, ::post, account?.let { a -> { to, subject, body -> send(a, to, subject, body) } }, account?.email.orEmpty(), approved)
-        if (result is Result.Asked) mark(ctx, list) { it.copy(done = LocalDate.now().toString(), asked = "") }
-        else if (result is Result.Finish) mark(ctx, list) { it.copy(asked = LocalDate.now().toString()) }
+        // A legacy record may predate signature coverage. Use a user-driven handoff for those.
+        val result = go(list.copy(oneClick = list.oneClick && list.covered), ::post, account?.let { a -> { to, subject, body -> send(a, to, subject, body) } }, account?.email.orEmpty(), approved)
+        if (result is Result.Asked) withContext(kotlinx.coroutines.NonCancellable) {
+            mark(ctx, list) { it.copy(done = LocalDate.now().toString(), asked = "", userFinished = "") }
+        }
         result
     }
 
@@ -66,19 +78,56 @@ object Unsubscriber {
         return Result.None
     }
 
+    /** Evaluate the header link locally. Never preview it with a GET, which could itself opt out. */
+    private fun checkedPage(url: String): Boolean {
+        val check = UrlAnalyzer.analyze(null, url)
+        return check.url == url && check.safe
+    }
+
+    internal suspend fun manual(list: MailList, action: Result.Finish): Result = withContext(Dispatchers.IO) {
+        when {
+            action.email && action == draft(list) -> action
+            !action.email && action == web(list) && checkedPage(action.uri) -> action
+            else -> Result.Unsafe
+        }
+    }
+
+    /** The browser or email app must actually launch before a handoff can be recorded. */
+    internal suspend fun handoff(ctx: Context, list: MailList, action: Result.Finish, open: ((String, Boolean) -> Boolean)?): Boolean {
+        if (open == null || !open(action.uri, action.email)) return false
+        withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+            mark(ctx, list) { it.copy(asked = LocalDate.now().toString()) }
+        }
+        return true
+    }
+
+    internal fun web(list: MailList) = list.url.takeIf(::fit)?.let { Result.Finish(it, false) }
+    internal fun draft(list: MailList) = letter(list.mailto)?.let {
+        Result.Finish(CancelRoutes.mailto(it.first, it.second, it.third), true)
+    }
+
     /** What to tell the person. */
     fun say(list: MailList, r: Result): String = when (r) {
         // All that is known is that the request went out or was accepted, so that is all that is said.
         is Result.Asked -> tr("Unsubscribe request sent to") + " ${CancelRoutes.clean(list.name)}. " + tr("It can take a few days until the last mail has come.")
-        is Result.Review -> tr("This sender only takes an email. Vigil has not sent it. Read it first, then send it with a tap in Subscriptions, under Mailing lists.") + "\n" + shown(r.letter)
-        is Result.Finish -> if (r.email) tr("This sender only takes an email. It is written: press Send in your mail app.") else tr("This sender wants it done on its own page. Finish there.")
-        Result.Offline -> tr("There is no connection right now. Try again in a moment.")
-        Result.None -> tr("This sender gave no working way to unsubscribe. Mark its next mail as spam, and it stops reaching your inbox.")
+        is Result.Review -> tr("This sender only takes an email. ShieldLark has not sent it. Read it first, then send it with a tap in Subscriptions, under Mailing lists.") + "\n" + shown(r.letter)
+        is Result.Finish -> if (r.email) tr("Check the sending account, then tap Send in your mail app.") else tr("Finish unsubscribing on the sender’s page.")
+        Result.Unsafe -> tr("ShieldLark flagged the unsubscribe link. Use the provider’s official app.")
+        Result.Offline -> tr("No response from the sender. Try again or use another option.")
+        Result.None -> tr("No usable unsubscribe address. Check the latest email in your inbox.")
     }
 
     fun shown(l: Letter): String = tr("From:") + " ${l.from}\n" + tr("To:") + " ${l.to}\n" + tr("Subject:") + " ${l.subject}\n" + tr("Text:") + " ${l.body}"
 
-    private fun fit(url: String): Boolean = url.startsWith("https://", true) && runCatching { java.net.URI(url).host }.getOrNull().let { !it.isNullOrBlank() && !UrlAnalyzer.isPrivateHost(it) }
+    internal fun fit(url: String): Boolean {
+        if (url.length !in 10..4000 || !url.startsWith("https://", true) || '\\' in url ||
+            url.any { it.isWhitespace() || it.isISOControl() }) return false
+        val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+        val normalized = url.toHttpUrlOrNull() ?: return false
+        val host = uri.host?.trimEnd('.') ?: return false
+        return uri.rawUserInfo == null && normalized.host.equals(uri.host, true) &&
+            normalized.port == 443 && host.contains('.') && host.last().isLetter() && !UrlAnalyzer.isPrivateHost(host)
+    }
 
     /** Address, subject and text of a "mailto:" from the header, or null when it is not one plain address. */
     internal fun letter(mailto: String): Triple<String, String, String>? {
@@ -90,23 +139,44 @@ object Unsubscriber {
         return Triple(to, fields["subject"].orEmpty().take(500).ifEmpty { "unsubscribe" }, fields["body"].orEmpty().take(1000).ifEmpty { "unsubscribe" })
     }
 
+    // Validate the actual DNS answers used for this connection. No second resolution,
+    // automatic retry, redirect, ambient cookies or provider login data.
+    private val client by lazy {
+        OkHttpClient.Builder().cookieJar(CookieJar.NO_COOKIES).followRedirects(false).followSslRedirects(false)
+            .proxy(java.net.Proxy.NO_PROXY).retryOnConnectionFailure(false).callTimeout(18, TimeUnit.SECONDS)
+            .dns(object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> {
+                    val addresses = Dns.SYSTEM.lookup(hostname)
+                    if (addresses.isEmpty() || addresses.any { !publicAddress(it) })
+                        throw UnknownHostException("Unavailable unsubscribe destination")
+                    return addresses
+                }
+            }).build()
+    }
+
+    internal fun publicAddress(ip: InetAddress): Boolean {
+        if (ip.isLoopbackAddress || ip.isAnyLocalAddress || ip.isLinkLocalAddress ||
+            ip.isSiteLocalAddress || ip.isMulticastAddress) return false
+        val bytes = ip.address
+        val first = bytes[0].toInt() and 255
+        val second = bytes[1].toInt() and 255
+        return if (bytes.size == 16) first in 0x20..0x3f else first in 1..223 &&
+            !(first == 100 && second in 64..127) && !(first == 198 && second in 18..19)
+    }
+
+    internal fun request(url: String): Request {
+        require(fit(url))
+        return Request.Builder().url(url).header("User-Agent", "ShieldLark")
+            .post("List-Unsubscribe=One-Click".toRequestBody("application/x-www-form-urlencoded".toMediaType()))
+            .build()
+    }
+
     private fun post(url: String): Boolean? = try {
-        // The name must not lead into the person's own network.
-        val at = InetAddress.getAllByName(java.net.URI(url).host)
-        if (at.any { it.isLoopbackAddress || it.isAnyLocalAddress || it.isLinkLocalAddress || it.isSiteLocalAddress || it.isMulticastAddress }) false
-        else {
-            val c = SecureHttp.openConnection(url)
-            try {
-                c.requestMethod = "POST"; c.doOutput = true; c.instanceFollowRedirects = false
-                c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded"); c.setRequestProperty("User-Agent", "Vigil")
-                c.outputStream.use { it.write("List-Unsubscribe=One-Click".toByteArray()) }
-                c.responseCode in 200..299
-            } finally { c.disconnect() }
-        }
-    } catch (_: java.net.UnknownHostException) { null }
-    catch (_: java.net.ConnectException) { null }
-    catch (_: java.net.SocketTimeoutException) { null }
-    catch (e: Exception) { CrashReporter.recordCaught("Unsubscriber.post", e); false }
+        val message = request(url)
+        app.vigil.security.traffic.TrafficWatch.request(message.url.host, "Unsubscribe")
+        client.newCall(message).execute().use { it.isSuccessful }
+    } catch (_: java.io.IOException) { null }
+    catch (_: IllegalArgumentException) { false }
 
     /** Where a mailbox sends from, by where it is read. */
     internal fun outgoing(imap: String): Pair<String, Int>? = when (imap.lowercase()) {
@@ -136,10 +206,15 @@ object Unsubscriber {
     }
 
     private fun mark(ctx: Context, list: MailList, change: (MailList) -> MailList) =
-        Money.update(ctx) { s -> s.copy(lists = s.lists.map { if (it.listKey == list.listKey) change(it) else it }) }
+        Money.update(ctx) { s -> s.copy(lists = s.lists.map { if (it.listKey == list.listKey && it.url == list.url && it.mailto == list.mailto) change(it) else it }) }
 
     /** Mail that still comes a week and more after it was asked to stop. */
-    fun ignored(list: MailList): Boolean = list.done.isNotEmpty() && runCatching { LocalDate.parse(list.lastSeen).isAfter(LocalDate.parse(list.done).plusDays(10)) }.getOrDefault(false)
+    fun ignored(list: MailList): Boolean {
+        val sent = maxOf(list.done, list.userFinished)
+        return sent.isNotEmpty() && runCatching {
+            LocalDate.parse(list.lastSeen).isAfter(LocalDate.parse(sent).plusDays(10))
+        }.getOrDefault(false)
+    }
 
     // ---- "Unsubscribe from Target", typed or spoken
 
@@ -163,7 +238,7 @@ object Unsubscriber {
         if (found.size > 1) return tr("Several lists match. Choose the account in Subscriptions.") + "\n" + found.take(8).joinToString("\n") { "• ${it.name} (${it.address}) · ${it.inbox}" }
         return found.map { l ->
             val r = run(ctx, l)
-            val status = if (r is Result.Finish && (open == null || !open(r.uri, r.email))) tr("Open Subscriptions to finish with") + " ${CancelRoutes.clean(l.name)}." else say(l, r)
+            val status = if (r is Result.Finish && !handoff(ctx, l, r, open)) tr("Open Subscriptions to finish with") + " ${CancelRoutes.clean(l.name)}." else say(l, r)
             "$status\nFrom: ${l.address}\nReceived in: ${l.inbox}"
         }.joinToString("\n")
     }

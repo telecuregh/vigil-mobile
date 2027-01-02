@@ -42,8 +42,8 @@ object DeviceAdmin {
     fun requestActivationIntent(ctx: Context): Intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
         putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, component(ctx))
         // Shown by Android on its own confirmation screen, so it says plainly what turning this on allows.
-        putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Lets your organization lock this phone, or erase everything on it, from the Vigil console if it is lost or stolen. Erasing cannot be undone. " +
-            "Vigil only obeys a lock or erase command that the Vigil server signed for this phone, and it tells you each time. You can turn this off again in Android's Settings under Device admin apps.")
+        putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Lets your organization lock this phone, or erase everything on it, from the ShieldLark console if it is lost or stolen. Erasing cannot be undone. " +
+            "ShieldLark only obeys a lock or erase command that the ShieldLark server signed for this phone, and it tells you each time. You can turn this off again in Android's Settings under Device admin apps.")
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 

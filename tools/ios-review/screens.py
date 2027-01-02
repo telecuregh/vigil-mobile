@@ -10,7 +10,7 @@ folder = root / "attachments"
 manifest = json.loads((folder / "manifest.json").read_text())
 out = root / "screens"
 out.mkdir()
-for label in ("01-check", "02-findings", "03-next-steps", "04-privacy"):
+for label in ("01-home", "02-traffic", "03-findings", "04-scan", "05-assistant", "06-cases", "07-protect", "08-next-steps"):
     candidates = [a for test in manifest for a in test.get("attachments", [])
                   if a.get("suggestedHumanReadableName", "").startswith(label)]
     if len(candidates) != 1:

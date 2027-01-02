@@ -69,8 +69,8 @@ object CallStory {
                 "Banks, police and the government never send someone to collect cash or gold, and never ask you to feed cash into a machine. Hang up and call someone you trust.")
             if (c.end == 0L && c.incoming && on(Sign.CODE)) out += Chain("code", Risk.STOP, "Do not read this code to the caller",
                 listOf(base, "A security code just arrived while you were talking."), "The code opens your account. Whoever asks for it on the phone is breaking in, even if they say they are your bank.")
-            if (on(Sign.PROTECTION_OFF) && came) out += Chain("protection", Risk.STOP, "Vigil was switched off during this call",
-                listOf(base, "A Vigil protection was turned off while you were talking."), "Scammers ask for this first. Hang up, then turn it back on.")
+            if (on(Sign.PROTECTION_OFF) && came) out += Chain("protection", Risk.STOP, "ShieldLark was switched off during this call",
+                listOf(base, "A ShieldLark protection was turned off while you were talking."), "Scammers ask for this first. Hang up, then turn it back on.")
             if (coached && on(Sign.REMOTE_TOOL)) out += Chain("remote", Risk.STOP, "Someone may be controlling this phone",
                 listOf(base, "A remote-control app was opened or installed during the call."), "Hang up, close that app and turn on airplane mode. Then change your bank password from another device.")
             // A money message first, the stranger's call after it: "I sent it by mistake, please send it back".
@@ -80,13 +80,13 @@ object CallStory {
                 "Those messages are often fake. Check your real balance in the app, not the message. Never send it back yourself: tell them to ask their own provider to reverse it, and never give your PIN.")
             val msg = facts.lastOrNull { it.sign == Sign.SCAM_MESSAGE && c.start - it.at in 0..12 * 60 * MIN }
             if (msg != null && c.incoming) out += Chain("followup", if (on(Sign.MONEY_APP)) Risk.STOP else Risk.WARN, "This call may belong to the scam message you got",
-                listOf("Vigil warned you about a message earlier.", "Then $who called you, not in your contacts."), "Scammers send a message first and call to follow it up. Hang up and call the real company yourself.")
+                listOf("ShieldLark warned you about a message earlier.", "Then $who called you, not in your contacts."), "Scammers send a message first and call to follow it up. Hang up and call the real company yourself.")
             if (c.end == 0L && coached && left && out.none { it.risk == Risk.STOP }) out += Chain("coached", Risk.WARN, "Is the caller sending you somewhere?",
                 listOf(base, leftText), "If they asked you to go to a store, a bank or a cash machine and stay on the line, it is a scam. Hang up. A real company will let you call back.")
             if (c.end == 0L && coached && on(Sign.MONEY_APP)) out += Chain("moneyapp", Risk.WARN, "A long call, and now a money app",
                 listOf(base, "You opened a money app during the call."), PauseRules.ADVICE)
             if (c.end == 0L && came && m >= VERY_LONG && !left) out += Chain("long", Risk.LOOK, "A long call with a stranger",
-                listOf(base), "Is anyone asking for money, a code, or to keep this secret? If yes, hang up. If you know them, save the number and Vigil will not ask again.")
+                listOf(base), "Is anyone asking for money, a code, or to keep this secret? If yes, hang up. If you know them, save the number and ShieldLark will not ask again.")
         }
         // One "department" hands over to the next: tech support, then the bank, then the government.
         val relay = day.filter { it.incoming && it.minutes(now) >= 5 }

@@ -137,6 +137,7 @@ fun PasskeySettingsScreen(onBack: () -> Unit = {}) {
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = app.vigil.security.ui.securityBarColors(),
                 title = { Text("Passkeys", modifier = Modifier.asHeading(), fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
             )
@@ -149,7 +150,7 @@ fun PasskeySettingsScreen(onBack: () -> Unit = {}) {
         ) {
             if (!allowed) item("plan") {
                 SectionCard("Your plan does not include the vault") {
-                    Text("Passkeys are kept in Vigil's vault, and the vault is not part of your current plan. Until it is, Vigil does not save passkeys and does not offer itself to Android as a passkey provider.",
+                    Text("Passkeys are kept in ShieldLark's vault, and the vault is not part of your current plan. Until it is, ShieldLark does not save passkeys and does not offer itself to Android as a passkey provider.",
                         style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = { EventNav.request.value = "license" }) { Text("See plans") }
                 }
@@ -157,7 +158,7 @@ fun PasskeySettingsScreen(onBack: () -> Unit = {}) {
 
             if (!supported) item("android") {
                 SectionCard("Passkeys need Android 14 or newer") {
-                    Text("This phone runs Android ${Build.VERSION.RELEASE}. Android only lets apps like Vigil provide passkeys from version 14 on, so Vigil can't create or use passkeys on this phone. Passwords still work with Vigil's autofill.",
+                    Text("This phone runs Android ${Build.VERSION.RELEASE}. Android only lets apps like ShieldLark provide passkeys from version 14 on, so ShieldLark can't create or use passkeys on this phone. Passwords still work with ShieldLark's autofill.",
                         style = MaterialTheme.typography.bodyMedium)
                     Text("Passkeys you saved on another phone stay safe in your vault and are listed below.", style = MaterialTheme.typography.bodyMedium)
                 }
@@ -165,14 +166,14 @@ fun PasskeySettingsScreen(onBack: () -> Unit = {}) {
 
             if (allowed && status != null) item("provider") {
                 SectionCard(when (status) {
-                    ProviderStatus.ON -> "Vigil is turned on for passkeys"
-                    ProviderStatus.OFF -> "Vigil is not turned on yet"
-                    ProviderStatus.UNKNOWN -> "Check that Vigil is turned on"
+                    ProviderStatus.ON -> "ShieldLark is turned on for passkeys"
+                    ProviderStatus.OFF -> "ShieldLark is not turned on yet"
+                    ProviderStatus.UNKNOWN -> "Check that ShieldLark is turned on"
                 }) {
                     Text(when (status) {
-                        ProviderStatus.ON -> "Apps and websites on this phone can save passkeys in Vigil and sign in with them."
-                        ProviderStatus.OFF -> "Android only asks the passkey providers you turn on. Tap the button, then switch on Vigil."
-                        ProviderStatus.UNKNOWN -> "This version of Android does not reliably tell Vigil whether it is turned on. Tap the button and make sure the switch next to Vigil is on."
+                        ProviderStatus.ON -> "Apps and websites on this phone can save passkeys in ShieldLark and sign in with them."
+                        ProviderStatus.OFF -> "Android only asks the passkey providers you turn on. Tap the button, then switch on ShieldLark."
+                        ProviderStatus.UNKNOWN -> "This version of Android does not reliably tell ShieldLark whether it is turned on. Tap the button and make sure the switch next to ShieldLark is on."
                     }, style = MaterialTheme.typography.bodyMedium)
                     Text("In Android's Settings this is under \"Passwords, passkeys and accounts\". On Samsung phones look in General management for \"Passwords, passkeys and autofill\".",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -197,7 +198,7 @@ fun PasskeySettingsScreen(onBack: () -> Unit = {}) {
                         SectionCard("Your vault is locked") { VaultUnlockPanel("Unlock your vault to see your passkeys.", onUnlocked = {}) }
                     }
                     saved.isEmpty() -> item("none") {
-                        Text("No passkeys yet. When a website or app offers to create a passkey, choose Vigil as the place to save it.",
+                        Text("No passkeys yet. When a website or app offers to create a passkey, choose ShieldLark as the place to save it.",
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     else -> items(saved, key = { it.item.id }) { entry -> PasskeyRow(entry, onDelete = { askDelete = entry }) }
@@ -208,10 +209,10 @@ fun PasskeySettingsScreen(onBack: () -> Unit = {}) {
                 SectionCard("What is a passkey?") {
                     Bullet("A passkey replaces a password. The website keeps a public key and the matching private key stays in your vault, so there is nothing to type or remember.")
                     Bullet("A passkey only works on the real website or app it was made for. A look-alike site gets nothing.")
-                    Bullet("Each time, Vigil asks for your fingerprint, face, screen lock or master password before it uses a passkey.")
+                    Bullet("Each time, ShieldLark asks for your fingerprint, face, screen lock or master password before it uses a passkey.")
                     Bullet("The private keys are encrypted with your master password, like everything else in the vault. They leave this phone only inside your own encrypted backup or sync.")
-                    Bullet("When an app (not a browser) asks for a passkey, Vigil first asks that app's website whether the app really belongs to it. The question says nothing about you.")
-                    Bullet("Vigil handles passkeys here. Passwords are still filled in by Vigil's autofill.")
+                    Bullet("When an app (not a browser) asks for a passkey, ShieldLark first asks that app's website whether the app really belongs to it. The question says nothing about you.")
+                    Bullet("ShieldLark handles passkeys here. Passwords are still filled in by ShieldLark's autofill.")
                 }
             }
         }
@@ -226,7 +227,7 @@ private fun PasskeyRow(entry: Passkeys.Saved, onDelete: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(raw(entry.item.title.ifBlank { passkey?.rpId.orEmpty() }), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (passkey == null) {
-                    Text("This version of Vigil can't use this passkey. Updating Vigil may help.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    Text("This version of ShieldLark can't use this passkey. Updating ShieldLark may help.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 } else {
                     if (passkey.rpId != entry.item.title) Text(raw(passkey.rpId), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(raw(passkey.accountLabel), style = MaterialTheme.typography.bodyMedium)

@@ -154,7 +154,7 @@ object DroneWatch {
         val f = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.LONG)
         append("First heard: ").append(f.format(Date(d.firstSeen))).append('\n')
         append("Last heard: ").append(f.format(Date(d.lastSeen))).append('\n')
-        append("Received over ").append(d.via).append(" by Vigil. Remote ID is a public broadcast required by aviation rules.")
+        append("Received over ").append(d.via).append(" by ShieldLark. Remote ID is a public broadcast required by aviation rules.")
     }
 
     /** Starts listening while the Drone Watch screen is open. Bluetooth 4, Bluetooth 5 long range, and Wi-Fi beacons. */
@@ -168,7 +168,7 @@ object DroneWatch {
             // Bluetooth 5 long-range broadcasts are "extended" advertisements on the coded radio mode.
             .setLegacy(false).setPhy(ScanSettings.PHY_LE_ALL_SUPPORTED).build()
         val ok = runCatching { scanner.startScan(listOf(ScanFilter.Builder().setServiceData(SERVICE, byteArrayOf(RemoteId.APP_CODE.toByte()), byteArrayOf(0xFF.toByte())).build()), settings, callback) }
-            .onFailure { _error.value = "Vigil needs the Nearby devices and Location permissions to listen for drones." }.isSuccess
+            .onFailure { _error.value = "ShieldLark needs the Nearby devices and Location permissions to listen for drones." }.isSuccess
         if (!ok) return false
         _scanning.value = true
         job = scope.launch {

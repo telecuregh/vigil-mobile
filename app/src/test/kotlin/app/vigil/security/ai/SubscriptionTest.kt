@@ -78,9 +78,17 @@ class SubscriptionTest {
         assertEquals("Netflix", single("Netflix: Your subscription ends on 3 Aug 2027").service)
     }
 
+    @Test fun undatedNoticesShowTheirEvidenceWithoutSchedulingReminders() {
+        val item = Subscription("Service", "", Milestone.BILL, "Manual", confirmed = true)
+        assertTrue(item.copy(charged = true).description(today).endsWith("Payment reported"))
+        assertTrue(item.copy(cancelNotice = true).description(today).endsWith("Cancellation notice"))
+        assertTrue(Subscriptions.due(listOf(item), today).isEmpty())
+    }
+
     @Test fun neverInferTermFromPurchaseOrInvitation() {
         val row = single("Your Acme subscription is now active. Purchased on 2028-02-27.")
         assertEquals("", row.date)
+        assertTrue(row.description(today).contains("Add a date for reminders"))
         assertTrue(Subscriptions.due(listOf(row.copy(confirmed = true)), today).isEmpty())
         assertTrue(parse("Your Spotify subscription has expired. Renew on May 3, 2027").isEmpty())
         assertEquals(Milestone.RENEW, single("Your Acme subscription will renew on 2028-03-01").kind)
